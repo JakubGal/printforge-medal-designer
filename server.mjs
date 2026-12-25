@@ -61,6 +61,9 @@ const types = {
   '.webm': 'video/webm',
   '.vtt': 'text/vtt; charset=utf-8',
   '.wasm': 'application/wasm',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+  '.tgz': 'application/gzip',
 };
 
 const commonHeaders = {
@@ -89,6 +92,25 @@ const contentSecurityPolicy = [
 const stepWorkerContentSecurityPolicy = contentSecurityPolicy.replace(
   "script-src 'self' 'wasm-unsafe-eval'",
   "script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'",
+);
+
+// Trailtile draws real places, so its page and its workers may also ask these
+// public map services. Keep the list in step with `_headers`.
+export const TRAILTILE_SERVICES = Object.freeze([
+  'https://tiles.openfreemap.org',
+  'https://tiles.mapterhorn.com',
+  'https://s3.amazonaws.com/elevation-tiles-prod/',
+  'https://photon.komoot.io',
+  'https://nominatim.openstreetmap.org',
+  'https://valhalla1.openstreetmap.de',
+  'https://brouter.de',
+  'https://routing.openstreetmap.de',
+  'https://hiking.waymarkedtrails.org',
+  'https://tile.waymarkedtrails.org',
+]);
+const trailtileContentSecurityPolicy = contentSecurityPolicy.replace(
+  "connect-src 'self'",
+  `connect-src 'self' ${TRAILTILE_SERVICES.join(' ')}`,
 );
 
 const STYLE_PROMPTS = {
@@ -871,9 +893,28 @@ function publicJob(job) {
   };
 }
 
-function staticCacheControl(file) {
+/** The security headers of one served file; `servedPath` is relative to the static root and uses forward slashes. */
+function staticSecurityHeaders(servedPath) {
+  if (['assets/medals/cad-step-worker.js', 'assets/voronoi/lattice-worker.js'].includes(servedPath)) return { 'Content-Security-Policy': stepWorkerContentSecurityPolicy };
+  // The map services ask to be told which site uses them. They get its origin, never the address of a map.
+  if (servedPath.startsWith('workspaces/trailtile/')) return { 'Content-Security-Policy': trailtileContentSecurityPolicy, 'Referrer-Policy': 'strict-origin-when-cross-origin' };
+  return { 'Content-Security-Policy': contentSecurityPolicy };
+}
+
+/** The bytes a `Range` header asks for, `null` for the whole file, or `false` when they lie outside of it. */
+function requestedBytes(header, size) {
+  const match = /^bytes=(\d*)-(\d*)$/u.exec(header || '');
+  if (!match || !(match[1] || match[2]) || (match[1] && match[2] && Number(match[2]) < Number(match[1]))) return null;
+  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  return start < size && { start, end };
+}
+
+function staticCacheControl(file, servedPath) {
   const extension = extname(file).toLocaleLowerCase('en-US');
   if (extension === '.html') return 'no-cache';
+  // Trailtile's modules load each other without a release key, so a new release must not meet old cached files.
+  if (servedPath.startsWith('workspaces/trailtile/') && ['.js', '.css', '.json'].includes(extension)) return 'no-cache';
   if (extension === '.wasm') return 'public, max-age=86400, must-revalidate';
   if (['.js', '.css', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.mp4', '.webm', '.vtt'].includes(extension)) return 'public, max-age=3600';
   return 'no-store';
@@ -913,15 +954,26 @@ async function serveStatic(req, res, root) {
     if (fromRoot.startsWith('..') || isAbsolute(fromRoot)) throw new Error('Invalid path');
     await stat(file);
     const body = await readFile(file);
-    res.writeHead(200, {
+    const servedPath = fromRoot.replaceAll('\\', '/');
+    const headers = {
       ...commonHeaders,
-      'Cache-Control': staticCacheControl(file),
+      'Cache-Control': staticCacheControl(file, servedPath),
       'Content-Type': types[extname(file).toLocaleLowerCase('en-US')] || 'application/octet-stream',
-      'Content-Security-Policy': ['assets/medals/cad-step-worker.js','assets/voronoi/lattice-worker.js'].includes(requestedFile)
-        ? stepWorkerContentSecurityPolicy
-        : contentSecurityPolicy,
-    });
-    res.end(req.method === 'HEAD' ? undefined : body);
+      ...staticSecurityHeaders(servedPath),
+    };
+    // Browsers read films in parts. Without this, nobody can jump to a chapter of a video guide.
+    const isFilm = headers['Content-Type'].startsWith('video/');
+    const bytes = isFilm ? requestedBytes(req.headers.range, body.length) : null;
+    if (isFilm) headers['Accept-Ranges'] = 'bytes';
+    if (bytes === false) {
+      res.writeHead(416, { ...headers, 'Content-Range': `bytes */${body.length}` });
+      res.end();
+      return;
+    }
+    if (bytes) headers['Content-Range'] = `bytes ${bytes.start}-${bytes.end}/${body.length}`;
+    const served = bytes ? body.subarray(bytes.start, bytes.end + 1) : body;
+    res.writeHead(bytes ? 206 : 200, { ...headers, 'Content-Length': served.length });
+    res.end(req.method === 'HEAD' ? undefined : served);
   } catch {
     try {
       const body = await readFile(resolve(root, '404.html'));

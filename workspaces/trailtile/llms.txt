@@ -1,0 +1,91 @@
+# Trailtile
+
+> A website that turns a run, a hike, a city or any place into a 3D map for a 3D printer, with a frame that carries the name, distance, climb, time and date. You can make a finished map with nothing but a link.
+
+If a person asks you for a 3D map, write a link like the ones below and give it to them. It opens the map in 3D in their browser, where they can turn it, change everything by hand and download the print file. You need no account, no key and no tool.
+
+## How to write a link
+
+`https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#` followed by `word=value` pairs, joined with `&`. Several values are separated by `|`. Write special letters as they are or percent-encoded; always encode `&` as %26, `#` as %23, `%` as %25 and spaces as %20. Start with exactly one of `via`, `trail`, `line` or `place`. Everything else is optional and has good defaults.
+
+- A hike there and back: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#via=%C5%A0trbsk%C3%A9%20Pleso|Rysy&way=return&title=Rysy&palette=wall
+- A loop on a poster: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#via=Rifugio%20Auronzo|Rifugio%20Lavaredo|Rifugio%20Locatelli|Malga%20Langalm&way=loop&near=Tre%20Cime%20di%20Lavaredo&title=Tre%20Cime&shape=poster&palette=hiking
+- A marathon, with the official distance and the runner's time: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#via=Brandenburger%20Tor|Alexanderplatz|Potsdamer%20Platz|Brandenburger%20Tor&near=Berlin&title=Berlin&km=42.2&time=3:58:12&date=2026-09-27&style=city&detail=fine
+- A city without a route: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#place=Starom%C4%9Bstsk%C3%A9%20n%C3%A1m%C4%9Bst%C3%AD,%20Praha&width=2.2&title=Praha&style=city&detail=fine&palette=rose
+
+## What makes a good map
+
+- Use local spellings and add the region or `near` when a name is common. If you know the coordinates, "lat,lon" is safest.
+- Two to six places in `via` are usually enough; the line between them follows real paths. Add places where the route would otherwise take another way.
+- A title has room for about 16 letters on a 200 mm hexagon in standard detail. Longer ones are cut.
+- Mountains: `style=relief` with `detail=standard`. Cities: `style=city` with `detail=fine` and 1.5 to 4 km across, so houses stay visible.
+- You can't see the result from a link, so tell the person what you chose and offer to change it. To change it, write the link again with other values.
+
+## Words
+
+### What the map shows
+- `via` (several, separated by |): Route through these places, in this order. Each one is a name ("Rysy") or "lat,lon". Between them the line follows real paths and streets, so two to six places are usually enough.
+- `way`: For via: loop = back to the start on paths, return = back the same way. Default: oneway
+- `trail`: A marked hiking trail by its name, for example "Tour du Mont Blanc". Add near if the name is common.
+- `near`: A place that helps to find the right via, trail or place when names are common.
+- `line` (several, separated by |): The route as an encoded polyline with precision 5.
+- `place`: A map around this place, without a route.
+- `width`: Kilometres shown across the map. Left out: the route fits nicely, or a width that suits the place.
+
+### The frame
+- `title`: Name on the frame. Left out: a peak, lake or town on the route.
+- `subtitle`: Second, smaller line on the frame.
+- `km`: Distance to print, if it should differ from the measured one, for example the official 42.195.
+- `climb`: Metres climbed to print, if they should differ from the measured ones.
+- `time`: Finish time, like 4:05:30.
+- `date`: Date, like 2026-05-17.
+- `runs` (several, separated by |): Several runs on the same route, each with a label and a time: "2024 4:12:07". They are all listed on the one frame.
+- `frame`: text = name, distance, climb, time and date; slim = a narrow border; none = only the map. Default: text
+- `font`: Letters on the frame: clear, sign (like trail signs), round, slab, bib (like race numbers). Default: clear
+- `facts` (several, separated by |): Numbers on the frame and their order, any of: km, climb, pace, time, date.
+- `units`: Default: km One of: km, mi.
+- `format`: How numbers and dates are written on the frame: point = 26.3 KM, 5 APR 2026; comma = 26,3 KM, 5. 4. 2026, as in most of Europe. Default: point
+- `flag`: Flag of a country on the frame, in its own colours: the name of the country or its code. Left out: no flag. There are AD, AR, AU, AT, BE, BA, BR, BG, CA, CL, CN, CO, CR, HR, CZ, DK, GB-ENG, EE, ET, EU, FI, FR, GE, DE, GR, HU, IS, IN, ID, IE, IT, JP, KE, LV, LI, LT, LU, MC, MA, NL, NZ, NO, PE, PL, PT, RO, GB-SCT, RS, SK, SI, ZA, ES, SE, CH, TH, TR, UA, GB, US, VN.
+
+### Look
+- `style`: relief = real terrain with forests, rivers and lakes; city = buildings with their real heights, streets, parks; steps = stacked contour plates, like cut plywood; facets = folded paper mountains; line = your route on a plain plate. Left out: city where the print would show the houses, relief elsewhere.
+- `palette`: Colours: wall (dark grey, brown and green, white text, red route), meadow (soft greens and cream, orange route), hiking (light green and yellow like a paper map, red route), snow (white and pale grey, red route), glacier (blues and white, orange route), forest (deep greens and sand, yellow route), night (almost black, yellow route), nordic (blue grey and white, amber route), desert (red rock and sand, white route), autumn (brown, rust and gold, white route), dusk (violet and pink, yellow route), rose (rose and white, dark red route), riso (sand and teal, hot pink route), blueprint (blue with white lines), white (all white, red route), gold (all black, gold route).
+- `colors` (several, separated by |): Single parts in other colours, such as "route:#ff3300". Parts: low, mid, high, peak, forest, forest2, water, stream, ground, road, wall, roof, flat, green, route, names, frame, label, accent.
+- `filaments`: At most this many colours, 2 to 12. Fewer colours print faster and cost less.
+- `height`: Height of the mountains or buildings: 1 = normal, 0.3 to 2.5.
+- `turn`: Degrees the map is turned, 0 = north up.
+
+### Piece
+- `shape`: Outline of the piece. A poster has room for a height profile and more text. Default: hexagon One of: hexagon, circle, square, poster.
+- `size`: Width in mm, 60 to 340: 80 fridge magnet, 120 small, 160 desk, 200 shelf, 250 large, 300 wall. Default: 200
+- `detail`: standard = 0.4 mm nozzle, quick and cheaper, for mountains and big pieces. fine = 0.2 mm nozzle, shows small houses and narrow streets, takes about four times as long, for cities and small pieces.
+- `back`: What is on the back: a slot for a nail, holes for magnets, feet for a desk, or nothing. Default: nail One of: nail, magnets, stand, plain.
+- `message`: A personal message for the back of the piece, such as For Dad, Christmas 2026. It is cut into the underside. Up to 160 letters
+
+### Names on the map
+- `names` (several, separated by |): Extra places to mark on the map.
+- `count`: How many names are chosen automatically, 0 to 30.
+- `hide` (several, separated by |): Names that should not be shown.
+- `lang`: Language of the names, two letters such as en, de or sk. Default: as on local maps.
+
+### Privacy
+- `trim`: Metres hidden at both ends of the route, so nobody sees where it starts.
+
+## If the person has a recorded run
+
+A link can't carry their file. They can drop the GPX, FIT or TCX file onto https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/ themselves; it is read in their browser and not sent anywhere. With Claude Code or Claude Desktop you can read the file yourself, see below.
+
+## If you can use a browser
+
+Open https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/ and run this on the page. Both functions wait until the map is ready and return a short text with its size, price, print time and colours. `trailtile.link()` returns a link that keeps every detail, also what the person changed by hand.
+
+    await trailtile.make({ via: ['Štrbské Pleso', 'Rysy'], way: 'return', palette: 'wall' })
+    await trailtile.change({ title: 'Rysy 2026', hide: ['Satan'], size: 250 })
+    trailtile.link()
+
+## If you run on the person's computer (Claude Code, Claude Desktop)
+
+An MCP server makes maps from words or from run files, shows you pictures of them and saves files for the printer. It runs on the person's computer and needs Node.js 20 or newer.
+
+- Claude Code: `claude mcp add --scope user trailtile -- npx -y https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/mcp/trailtile.tgz`
+- Claude Desktop: download https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/mcp/trailtile.mcpb and open it.

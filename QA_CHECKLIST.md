@@ -21,6 +21,8 @@ ephemeral `?qa=` fixtures for repeatable interaction tests.
 - [ ] The PrintForge hub loads without console errors at `/`.
 - [ ] Medal Studio is visibly marked **Ready now** and opens
   `/workspaces/medals/`.
+- [ ] Trailtile is marked **Ready now** and opens `/workspaces/trailtile/`, in
+  Slovak when Slovak or Czech is chosen in the gallery and in English otherwise.
 - [ ] Skådis Organizer Studio and Custom Product Studio are clearly marked as
   planned and cannot be mistaken for working links.
 - [ ] Every header, hero, card, and footer Medal Studio link opens the same
@@ -164,6 +166,24 @@ ephemeral `?qa=` fixtures for repeatable interaction tests.
   material/color information, weight, quantity, unit/total price, and warnings.
 - [ ] 3MF/STL are manifold and use aligned origins; STEP imports as exact solids;
   all formats match the on-screen front and back.
+
+## Trailtile
+
+- [ ] `npm test` in `workspaces/trailtile` completes with no failures. It builds
+  real maps and needs the internet.
+- [ ] A GPX, a FIT, and a TCX file each open as a map with the right distance,
+  climb, time, and date.
+- [ ] A drawn route follows paths, a marked trail can be picked, and a place
+  without a route works.
+- [ ] Style, colors, frame, names, size, and detail change the 3D view, the
+  price, and the print time; Undo and Redo restore them.
+- [ ] The 3MF opens in a slicer with its colors, and a shared link opens the same
+  map in a fresh browser profile.
+- [ ] The video guide plays in both languages, and every chapter opens at its
+  place. After a visible change it is filmed again (see its README).
+- [ ] **Use with Claude** shows the public address, and its `npx` command starts.
+- [ ] The console shows no message about the security policy on
+  `http://127.0.0.1:4173/` and on every host that applies `_headers`.
 
 ## Release sign-off record
 

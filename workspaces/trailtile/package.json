@@ -1,0 +1,19 @@
+{
+  "name": "trailtile",
+  "version": "1.0.0",
+  "description": "Design 3D-printable maps of runs, hikes and cities. A static website and an MCP server that share one engine.",
+  "type": "module",
+  "bin": {
+    "trailtile": "mcp/server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "build": "node scripts/llms.mjs && node scripts/bundle.mjs",
+    "test": "node test/all.mjs"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}

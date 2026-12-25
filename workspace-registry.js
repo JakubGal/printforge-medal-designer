@@ -22,6 +22,17 @@ export const WORKSPACES = Object.freeze([
     capabilities: ['STL import', '3D volume & surface lattices', 'Binary STL'],
   }),
   Object.freeze({
+    id: 'trailtile',
+    name: 'Trailtile',
+    category: 'Runs & places',
+    description: 'Turn a run, a hike, or a city into a 3D map for the wall. Upload the file from your watch or draw a route, choose colors and a frame, and see every detail that will print.',
+    href: './workspaces/trailtile/',
+    status: 'ready',
+    action: 'Open studio',
+    visual: 'trailtile',
+    capabilities: ['GPX · FIT · TCX import', 'Mountains & city buildings', '3MF · STL'],
+  }),
+  Object.freeze({
     id: 'skadis',
     name: 'Skådis Organizer Studio',
     category: 'Home & workshop',

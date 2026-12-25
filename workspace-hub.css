@@ -62,8 +62,10 @@ main { overflow: hidden; }
 .section-heading { display: flex; max-width: 1300px; margin: 0 auto 42px; align-items: end; justify-content: space-between; gap: 50px; }
 .section-heading h2, .workflow h2 { max-width: 760px; margin: 12px 0 0; font-size: clamp(32px, 3.7vw, 52px); line-height: 1.03; letter-spacing: -.052em; }
 .section-heading > p { max-width: 410px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
-.workspace-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; max-width: 1300px; margin: 0 auto; }
-.workspace-card { overflow: hidden; border: 1px solid rgba(34,46,40,.11); border-radius: 22px; background: var(--panel); box-shadow: 0 10px 30px rgba(35,48,41,.055); }
+/* Ready studios stand in rows of three, planned ones in pairs below them. */
+.workspace-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px; max-width: 1300px; margin: 0 auto; }
+.workspace-card { grid-column: span 2; overflow: hidden; border: 1px solid rgba(34,46,40,.11); border-radius: 22px; background: var(--panel); box-shadow: 0 10px 30px rgba(35,48,41,.055); }
+.workspace-card.planned { grid-column: span 3; }
 .workspace-card.ready { border-color: rgba(47,98,243,.3); box-shadow: 0 18px 45px rgba(47,98,243,.11); }
 .workspace-visual { position: relative; height: 174px; overflow: hidden; background: #dce3dc; }
 .workspace-visual::after { position: absolute; inset: auto 0 0; height: 60%; content: ""; background: linear-gradient(transparent, rgba(21,28,25,.12)); }
@@ -88,6 +90,9 @@ main { overflow: hidden; }
 .lattice-depth { stroke: #508f79; stroke-width: 3.5; opacity: .8; }
 .lattice-connectors { stroke: #8bc793; stroke-width: 3; opacity: .85; }
 .lattice-front { stroke: #d5f3a9; stroke-width: 4.8; }
+.workspace-visual.trailtile { background: radial-gradient(ellipse at 50% 28%, #78919d, #2d3f48 80%); }
+.workspace-visual.trailtile span { position: absolute; z-index: 1; inset: 8px 12px; background: url('./workspace-trailtile.webp') center / contain no-repeat; transition: transform .35s ease; }
+.workspace-card[data-workspace='trailtile']:hover .workspace-visual span { transform: translateY(-3px); }
 .workspace-card-body { padding: 22px; }
 .workspace-meta { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
 .workspace-meta em { padding: 5px 8px; border-radius: 999px; color: #4f5e57; background: #ebeee9; font-style: normal; }
@@ -118,6 +123,8 @@ footer strong { color: var(--ink); } footer a { color: var(--accent); font-weigh
   .hero-preview { min-height: 440px; max-width: 720px; }
   .hero-preview img { min-height: 440px; }
   .workspace-grid { grid-template-columns: 1fr 1fr; }
+  .workspace-card, .workspace-card.planned { grid-column: auto; }
+  .workspace-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .workflow ol { grid-template-columns: 1fr 1fr; }
 }
 

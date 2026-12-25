@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.mcpb binary
+*.tgz binary
+*.wasm binary
+*.webp binary
+*.woff2 binary
+*.ttf binary
+*.fit binary
+*.gz binary
+*.kmz binary
+*.zip binary

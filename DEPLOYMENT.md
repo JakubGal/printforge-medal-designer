@@ -37,6 +37,9 @@ The generated `public/` directory contains:
 
 - the PrintForge multi-workspace landing page;
 - the complete Medal Studio at `/workspaces/medals/`;
+- Trailtile at `/workspaces/trailtile/`, with its video guide, its guide for
+  assistants (`llms.txt`), and the two packages in `mcp/` that let Claude Code
+  and Claude Desktop make maps;
 - client-side 3D viewing and direct editing;
 - image upload, cleanup, segmentation, color separation, and object placement;
 - deterministic text-to-medal concepts generated in the browser;
@@ -80,6 +83,11 @@ ephemeral local port and verifies status codes, redirects, MIME types, cache
 headers, CSP, 404s, and private-file boundaries. Neither command packages
 `.env`, `.git`, `package.json`, or local AI model files.
 
+Trailtile keeps its own folder layout in the artifact, and its modules load each
+other without a release key. `pnpm test` runs only its quick tests. The complete
+ones build real maps from the internet: run `npm test` in `workspaces/trailtile`
+before a release that changes it.
+
 Preview the exact artifact locally with:
 
 ```powershell
@@ -113,9 +121,12 @@ Recommended rollout:
    and mobile.
 4. Add the supplied domain only after preview sign-off. Prefer one canonical
    hostname (for example `app.example.com`) and redirect the alternative host.
-5. Let Cloudflare provision HTTPS, then verify the apex/`www` redirect, the
+5. Tell Trailtile its new address, because maps made by Claude open there: run
+   `node scripts/address.mjs https://<domain>/workspaces/trailtile/` and then
+   `node scripts/llms.mjs` in `workspaces/trailtile`, and commit the result.
+6. Let Cloudflare provision HTTPS, then verify the apex/`www` redirect, the
    workspace URL, downloads, and a real 404 before announcing the site.
-6. Keep the previous successful deployment available for instant rollback.
+7. Keep the previous successful deployment available for instant rollback.
 
 The explicit `PNPM_VERSION` matters because Cloudflare's current build image
 does not infer this repository's pnpm version automatically. See the official
@@ -123,9 +134,11 @@ does not infer this repository's pnpm version automatically. See the official
 
 The repository's `_headers` file sets general security headers everywhere,
 strict page policies for the hub and Medal Studio, and the narrower
-`unsafe-eval` exception required only by the OpenCascade STEP worker. A physical
-top-level `404.html` prevents Cloudflare's automatic SPA fallback from rewriting
-missing asset requests to HTML.
+`unsafe-eval` exception required only by the OpenCascade STEP worker. Trailtile
+has a policy of its own, because it may also ask public map services; the same
+list is in `server.mjs`, and a test compares both with the addresses that
+Trailtile uses. A physical top-level `404.html` prevents Cloudflare's automatic
+SPA fallback from rewriting missing asset requests to HTML.
 
 ## GitHub Pages preview setup
 

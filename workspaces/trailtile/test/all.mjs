@@ -1,0 +1,6 @@
+// Runs all tests, three at a time:  node test/all.mjs   (about a minute, needs the internet for the map data)
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const jobs = [['offline', 'numbers'], ['lang'], ['mcp'], ['offline', 'flags'], ['offline', 'files'], ['print', 'mountains'], ['print', 'city'], ['words'], ['print', 'layers'], ['print', 'line']], here = fileURLToPath(new URL('.', import.meta.url)), t0 = performance.now(); let failed = 0;
+const one = ([f, ...a]) => new Promise(ok => { const t = performance.now(), p = spawn(process.execPath, [here + f + '.mjs', ...a]); let out = ''; for (const s of [p.stdout, p.stderr]) s.on('data', b => { out += b; }); p.on('close', code => { const l = out.trim().split('\n'); if (code) failed++; console.log(`${code ? 'FAILED' : 'passed'}  ${[f, ...a].join(' ')}  ${((performance.now() - t) / 1000).toFixed(0)} s  ${l.at(-1)}`); if (code) console.log(l.filter(x => !x.startsWith('ok')).map(x => '    ' + x).join('\n')); ok(); }); });
+const run = async () => { while (jobs.length) await one(jobs.shift()); }; await Promise.all([run(), run(), run()]); console.log(`${failed ? `${failed} failed` : 'Everything passed'} in ${((performance.now() - t0) / 1000).toFixed(0)} s`); process.exit(failed ? 1 : 0);

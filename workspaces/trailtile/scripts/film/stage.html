@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Film stage</title>
+<!-- The app runs in a frame below a line of words. film.mjs moves the pointer, the words and the camera, and takes the pictures. -->
+<link rel="stylesheet" href="/vendor/fonts/fonts.css">
+<style>
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #16181a; }
+#mark { position: absolute; left: 0; top: 0; background: #000; z-index: 9; }        /* the number of the picture, cut off later */
+#film { position: absolute; left: 0; overflow: hidden; }
+body { font-family: "Fira Sans Condensed", "Fira Sans", sans-serif; color: #fff; }
+#words { position: absolute; inset: 0 0 auto; height: var(--band); display: flex; align-items: center; background: #16181a; z-index: 3; }
+#words .now { position: absolute; inset: 0; display: flex; align-items: center; gap: 20px; padding: 0 26px 0 0; }
+#words .now:not(:has(.part)) { padding-left: 24px; }
+#words .part { flex: none; align-self: center; height: 23px; display: flex; align-items: center; padding: 0 19px 0 10px; background: #ffcb05; color: #16181a; font-weight: 700; font-size: 14.5px; line-height: 1; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%); }
+#words p { font-weight: 500; font-size: 23px; line-height: 1.16; letter-spacing: .002em; text-wrap: balance; }
+#words small { margin-left: auto; font: 400 13.5px/1.3 "Fira Sans", sans-serif; color: #b9c1c6; }
+#window { position: absolute; left: 0; right: 0; top: var(--band); bottom: 0; overflow: hidden; background: #e4e8ea; z-index: 1; }
+#app { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #e4e8ea; }
+#over { position: absolute; left: 0; right: 0; top: var(--band); bottom: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+#over > * { position: absolute; left: 0; top: 0; }
+#ring { width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; border: 4px solid #ffcb05; box-shadow: 0 0 0 1.5px rgba(22, 24, 26, .75), inset 0 0 0 1.5px rgba(22, 24, 26, .75); opacity: 0; }
+#mouse { filter: drop-shadow(0 1.5px 2px rgba(0, 0, 0, .38)); transform-origin: 2px 2px; }
+#finger, #finger2 { width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: rgba(22, 24, 26, .34); border: 2.5px solid #fff; box-shadow: 0 0 0 1.5px rgba(22, 24, 26, .55), 0 2px 8px rgba(0, 0, 0, .35); opacity: 0; }
+#file { display: flex; align-items: center; gap: 10px; padding: 9px 16px 9px 11px; border-radius: 9px; background: #fff; color: #16181a; font: 500 17px/1.15 "Fira Sans", sans-serif; box-shadow: 0 8px 26px rgba(22, 24, 26, .38), 0 0 0 1px rgba(22, 24, 26, .12); opacity: 0; white-space: nowrap; }
+#file small { display: block; font-size: 13px; font-weight: 400; color: #586066; }
+#bubble { max-width: 430px; padding: 15px 20px 16px; border-radius: 16px 16px 16px 4px; background: #fff; color: #16181a; font: 400 19px/1.36 "Fira Sans", sans-serif; box-shadow: 0 10px 34px rgba(22, 24, 26, .36); opacity: 0; }
+#bubble b { display: block; margin-bottom: 3px; font: 600 14px/1.3 "Fira Sans", sans-serif; color: #586066; }
+#fade { position: absolute; inset: 0; background: #e4e8ea; opacity: 0; pointer-events: none; z-index: 2; }
+#end { position: absolute; inset: 0; z-index: 4; display: none; place-content: center; justify-items: center; text-align: center; background: radial-gradient(75% 75% at 50% 45%, #f3f5f6, #e4e8ea 85%); color: #16181a; }
+.tall #words .now { flex-direction: column; align-items: flex-start; justify-content: center; gap: 7px; padding: 0 16px; }
+.tall #words .part { align-self: flex-start; margin-left: -16px; padding-left: 16px; }
+.tall #words p { font-size: 18.5px; line-height: 1.13; min-height: 42px; }
+.tall #words small { margin: 0; font-size: 12px; } .tall #file { font-size: 15px; } .tall #bubble { max-width: 300px; font-size: 17px; }
+</style>
+</head>
+<body>
+<canvas id="mark" width="170" height="1"></canvas>
+<div id="film">
+<div id="words"></div>
+<div id="window"><iframe id="app" title="Trailtile"></iframe></div>
+<div id="fade"></div>
+<div id="over"><div id="ring"></div><div id="file"></div><div id="bubble"></div><div id="finger2"></div><div id="finger"></div>
+<svg id="mouse" width="26" height="34" viewBox="0 0 26 34"><path d="M2 2v23.500l5.700-5 3.700 8.700 4.700-2-3.700-8.500h7.600z" fill="#16181a" stroke="#fff" stroke-width="2.200" stroke-linejoin="round"/></svg></div>
+</div>
+<script>
+const $ = id => document.getElementById(id), S = window.stage = { k: 1, at: [0, 0], mouse: null, down: 0, hits: [], card: null };
+/** Sets the sizes. w, h: the app in its own pixels; band: height of the words; tall: the phone film. */
+S.setup = o => {
+  Object.assign(S, o); S.fit = o.width / o.w; S.top = 4 / o.dpr; Object.assign($('film').style, { top: S.top + 'px', width: o.width + 'px', height: o.height + 'px' }); $('mark').style.height = S.top + 'px'; document.documentElement.style.setProperty('--band', o.band + 'px'); document.body.classList.toggle('tall', !!o.tall);
+  const f = $('app'); f.style.width = o.w + 'px'; f.style.height = o.h + 'px'; S.look(1, o.w / 2, o.h / 2); $('mouse').style.display = o.tall ? 'none' : ''; return Promise.all(['700 19px "Fira Sans Condensed"', '500 23px "Fira Sans Condensed"', '500 17px "Fira Sans"', '400 19px "Fira Sans"', '600 14px "Fira Sans"'].map(q => document.fonts.load(q, 'AČ'))).then(() => [innerWidth, innerHeight, devicePixelRatio]);
+};
+S.win = () => $('app').contentWindow;
+/** The camera: k times closer, with this point of the app in the middle as far as the edges allow. */
+S.look = (k, x, y) => { const s = S.fit * k, vw = S.w / k, vh = S.h / k, l = Math.max(0, Math.min(S.w - vw, x - vw / 2)), t = Math.max(0, Math.min(S.h - vh, y - vh / 2)); S.k = k; S.at = [l, t]; $('app').style.transform = `translate(${-l * s}px, ${-t * s}px) scale(${s})`; };
+/** From a point in the app to one on the stage and back. */
+S.out = (x, y) => [(x - S.at[0]) * S.fit * S.k, (y - S.at[1]) * S.fit * S.k + S.band + S.top];
+const ink = $('mark').getContext('2d'); $('mark').style.width = '170px';
+/** The number of the picture goes on one real frame later, when everything else is surely on the screen. */
+S.mark = n => new Promise(ok => window.__clock.real.frame(() => { for (let i = 0; i < 16; i++) { ink.fillStyle = n >> i & 1 ? '#fff' : '#000'; ink.fillRect(i * 10, 0, 10, 1); } ok(); }));
+/** Everything a part of the film needs to begin where the last one ended. */
+S.save = () => { const w = S.win(), a = w.trailtile, v = a.viewer, g = w.document.querySelector('.pages'); return { screen: w.document.body.dataset.screen, d: a.store.d, tab: a.panel?.tab || null, top: g?.scrollTop || 0, cam: [...v.cam.position.toArray(), ...v.ctl.target.toArray()], moved: !!v.byHand, title: a.state.fileTitle || '' }; };
+S.load = s => { const a = S.win().trailtile; if (s.screen !== 'edit') return; a.state.hinted = true; a.open(s.d, s.tab); a.open(s.d, s.tab); a.state.fileTitle = s.title; };
+S.back = s => { const w = S.win(), v = w.trailtile.viewer, T = v.cam.position.constructor; if (s.screen !== 'edit') return; v.anim = null; v.rise = v.fade = 0; v.U.uRise.value = 1; v.sun.shadow.intensity = 1; v.shadow = true; if (s.cam[2] < 0) v.view('back', 0); else { v.cam.position.copy(new T(...s.cam.slice(0, 3))); v.ctl.target.copy(new T(...s.cam.slice(3))); v.ctl.update(); } v.moved = s.moved; v.draw(); w.document.querySelector('.pages')?.scrollTo({ top: s.top, behavior: 'instant' }); };
+/** Chrome leaves a picture out now and then. A new dot beside the number makes it send one more. */
+S.poke = () => { ink.fillStyle = (S.odd = !S.odd) ? '#888' : '#000'; ink.fillRect(162, 0, 6, 1); };
+/** Where to point: at a part of the map with this role, near a point; at a name in the 3D view; at a place on the map screen. */
+S.part = (role, [x, y], far = 260) => { const v = S.win().trailtile.viewer; for (let r = 0; r < far; r += 7) for (let a = 0, n = Math.max(1, Math.round(r * 0.9)); a < n; a++) { const p = [x + r * Math.cos(a / n * 6.283), y + r * Math.sin(a / n * 6.283)]; if (v.roleAt({ clientX: p[0], clientY: p[1], pointerType: 'mouse' }) === role && !v.nameAt({ clientX: p[0], clientY: p[1] }) && !v.textAt({ clientX: p[0], clientY: p[1] })) return p; } return null; };
+/** The nearest spot of the ground without a name, to take hold of the map. */
+S.clear = ([x, y]) => { const v = S.win().trailtile.viewer; for (let r = 0; r < 200; r += 6) for (let a = 0; a < 12; a++) { const e = { clientX: x + r * Math.cos(a / 12 * 6.283), clientY: y + r * Math.sin(a / 12 * 6.283) }; if (v.ground(v.ray(e)) && [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]].every(([i, j]) => !v.nameAt({ clientX: e.clientX + i, clientY: e.clientY + j }, 3)) && !v.textAt(e)) return [e.clientX, e.clientY]; } return [x, y]; };
+S.name = t => { const v = S.win().trailtile.viewer, it = v.items.find(i => i.name.toLowerCase().includes(t.toLowerCase())); if (!it) return null; v.cam.updateMatrixWorld(); const p = new v.cam.position.constructor(it.x + it.w / 2, it.y + it.h / 2, it.z).project(v.cam), b = v.el.getBoundingClientRect(); return [b.left + (p.x + 1) / 2 * b.width, b.top + (1 - p.y) / 2 * b.height]; };
+S.place = p => { const m = S.win().trailtile.map.map, q = m.project(p), b = m.getContainer().getBoundingClientRect(); return [b.left + q.x, b.top + q.y]; };
+let old = null;
+S.say = (part, text, small = '') => {
+  const b = document.createElement('div'); b.className = 'now'; if (part) { const s = document.createElement('span'); s.className = 'part'; s.textContent = part; b.append(s); } const p = document.createElement('p'); p.textContent = text; b.append(p); if (small) { const s = document.createElement('small'); s.textContent = small; b.append(s); }
+  const was = old, same = was?.dataset.part === part; b.dataset.part = part || ''; $('words').append(b); old = b; const T = { duration: 260, easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'both' };
+  const inn = [{ opacity: 0, transform: 'translateY(9px)' }, { opacity: 1, transform: 'none' }], out = [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-9px)' }];
+  if (was) { const parts = same ? [was.querySelector('p')] : [was]; for (const q of parts) q.animate(out, { ...T, duration: 170 }); setTimeout(() => was.remove(), 180); }
+  p.animate(inn, { ...T, delay: was ? 110 : 0 }); if (!same) b.querySelector('.part')?.animate([{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }], { ...T, delay: was ? 110 : 0 }); else if (was) { const s = was.querySelector('.part'); if (s) s.style.visibility = 'hidden'; }
+};
+/** One picture further: where the pointer is (in the app), whether it is pressed, then the time moves on. */
+S.next = o => {
+  if (o.look) S.look(...o.look);
+  const clock = window.__clock; let busy = 0; for (let i = 0; i < o.steps; i++) busy = clock.step(o.ms);
+  if (o.at) { const [x, y] = S.out(...o.at), top = S.band + S.top; if (S.tall) for (const [id, p] of [['finger', o.at], ['finger2', o.two]]) { const f = $(id).style; f.opacity = p ? o.show : 0; if (p) { const [u, v] = S.out(...p); f.transform = `translate(${u}px, ${v - top}px) scale(${1 - 0.22 * o.press})`; } } else $('mouse').style.transform = `translate(${x - 2}px, ${y - top - 2}px) scale(${1 - 0.14 * o.press})`; $('mouse').style.opacity = S.tall ? 0 : o.show; if (o.hit) S.hits.push([clock.now, o.at]); }
+  const h = S.hits.at(-1), a = h ? (clock.now - h[0]) / 520 : 1, r = $('ring').style; if (a < 1) { const [x, y] = S.out(...h[1]); r.opacity = (1 - a) ** 1.3; r.transform = `translate(${x}px, ${y - S.band - S.top}px) scale(${0.25 + 0.75 * (1 - (1 - a) ** 3)})`; } else r.opacity = 0;
+  for (const k of ['file', 'bubble', 'fade']) if (o[k] !== undefined) { const e = $(k), v = o[k]; if (k === 'fade') { e.style.opacity = v; continue; } if (!v) { e.style.opacity = 0; continue; } if (v.html !== undefined && e.dataset.html !== v.html) { e.innerHTML = v.html; e.dataset.html = v.html; } e.style.opacity = v.show ?? 1; e.style.transform = `translate(${v.x}px, ${v.y - S.band - S.top}px) scale(${v.k ?? 1})`; }
+  const told = { busy, errors: clock.errors.splice(0) }; return o.n ? S.mark(o.n).then(() => told) : told;
+};
+</script>
+</body>
+</html>

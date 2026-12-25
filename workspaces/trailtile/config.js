@@ -1,0 +1,17 @@
+// Settings of this site. Change the prices to your own before you take orders.
+export const CONFIG = {
+  name: 'Trailtile',
+  // The address of this studio. Links made by the Claude server lead there, and Claude Code gets the server from there.
+  // If it moves: node scripts/address.mjs <new address>, then node scripts/llms.mjs
+  site: 'https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/',
+  // Trailtile is one of the studios of PrintForge: the way back to the gallery, and where the browser keeps the language chosen there.
+  partOf: { name: 'PrintForge', href: '../../', lang: 'printforge-language-v1' },
+  // Where orders go. Empty = people can only download the files or copy a link.
+  orderEmail: '',
+  currency: '€',
+  // How a price is made: base + filament + machine time + colour changes, for each nozzle. Example numbers.
+  price: {
+    standard: { base: 12, perGram: 0.03, perHour: 1.1, perColour: 0.8, atLeast: 19 },
+    fine: { base: 16, perGram: 0.04, perHour: 1.3, perColour: 0.8, atLeast: 29 },
+  },
+};

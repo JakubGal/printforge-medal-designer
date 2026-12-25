@@ -1,0 +1,7 @@
+node_modules/
+# packed from this folder by scripts/bundle.mjs; PrintForge makes them fresh for every release
+mcp/trailtile.mcpb
+mcp/trailtile.tgz
+.DS_Store
+Thumbs.db
+*.log
