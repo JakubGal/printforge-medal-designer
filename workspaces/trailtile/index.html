@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trailtile: your run as a 3D map</title>
+<meta name="description" content="Upload a run or draw any route, choose the style and colours, see it in 3D and get a file for a 3D printer. Free, in your browser.">
+<meta name="theme-color" content="#e4e8ea">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="llms.txt" title="How an AI assistant can make a map here">
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+<link rel="preload" href="vendor/fonts/fira-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/fonts/fira-sans-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="vendor/three.js">
+</head>
+<body data-screen="start">
+<a class="skip" href="#panel">Skip to the settings</a>
+<header id="bar"></header>
+<main id="main">
+  <section id="stage" aria-label="Your map in 3D">
+    <div id="view"></div>
+    <div id="over"></div>
+  </section>
+  <aside id="panel" tabindex="-1" aria-label="Settings"></aside>
+  <section id="start"></section>
+</main>
+<section id="about"></section>
+<noscript><p class="noscript">This page draws your map in the browser, so it needs JavaScript.<br><span lang="sk">Táto stránka kreslí mapu vo vašom prehliadači, preto potrebuje JavaScript.</span></p></noscript>
+<script type="module" src="src/ui/app.js"></script>
+</body>
+</html>

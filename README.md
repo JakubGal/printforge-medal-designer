@@ -1,7 +1,8 @@
 # PrintForge
 
 PrintForge is a local-first platform for focused, parametric 3D-product studios.
-The root page is a workspace gallery with Medal Studio and Voronoi lattice.
+The root page is a workspace gallery with Medal Studio, Voronoi lattice, and
+Trailtile, which turns runs, hikes, and cities into 3D maps.
 Future studios can reuse the same browser geometry, materials, image
 cleanup, pricing, validation, storage, and export foundation while exposing only
 the controls that matter for their product.
@@ -129,6 +130,28 @@ polygonal STL approximations, and very thick rods can merge adjacent cells.
 Use the displayed resolution and mesh diagnostics to choose suitable settings
 and inspect the exported STL in a slicer. These checks describe the mesh;
 they do not certify structural strength or replace mechanical simulation.
+
+### Trailtile
+
+Trailtile turns a run, a hike, a city, or any other place into a 3D map for a
+3D printer. Open **Trailtile** in the gallery, or visit
+[http://127.0.0.1:4173/workspaces/trailtile/](http://127.0.0.1:4173/workspaces/trailtile/).
+It is in English and Slovak, and a video guide on its start page shows the whole
+way. [Its own README](./workspaces/trailtile/README.md) describes it in detail.
+
+- Upload a GPX, FIT, or TCX file, draw a route that follows real paths and
+  streets, or choose a place without a route.
+- Choose a style, colors, a frame, names, a size, and the detail of a 0.4 mm or
+  a 0.2 mm nozzle. The 3D view shows the parts that will be printed, with
+  mountains, water, forests, streets, and buildings.
+- Download a multicolor 3MF or STL files, or send a link that opens the same map.
+- Claude can make maps too. Claude Code and Claude Desktop get a tool from the
+  site; other Claude chats read a short guide and answer with a link.
+
+The file of a run stays in the browser. Map data comes from public services
+while a map is made; [PRIVACY.md](./PRIVACY.md) lists what they are asked. The
+prices in `workspaces/trailtile/config.js` are examples, and ordering by email
+stays off until an address is set there.
 
 ### Medal Studio
 

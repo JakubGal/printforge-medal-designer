@@ -44,6 +44,35 @@ try {
   assert.match(rodWorker.headers.get('content-security-policy') || '', /(?:^|\s)'unsafe-eval'(?:;|\s|$)/u);
   assert.doesNotMatch(voronoi.headers.get('content-security-policy') || '', /(?:^|\s)'unsafe-eval'(?:;|\s|$)/u);
 
+  const trailtile = await request('/workspaces/trailtile/');
+  assert.equal(trailtile.status, 200);
+  assert.match(await trailtile.text(), /Trailtile/u);
+  const trailtilePolicy = trailtile.headers.get('content-security-policy') || '';
+  assert.match(trailtilePolicy, /connect-src 'self' https:\/\/tiles\.openfreemap\.org /u);
+  assert.doesNotMatch(trailtilePolicy, /(?:^|\s)'unsafe-eval'(?:;|\s|$)/u);
+  for (const other of [hub, studio, voronoi]) assert.match(other.headers.get('content-security-policy') || '', /connect-src 'self';/u, 'only Trailtile may ask outside services');
+  const trailtileCanonical = await request('/workspaces/trailtile?lang=sk');
+  assert.equal(trailtileCanonical.status, 308);
+  assert.equal(trailtileCanonical.headers.get('location'), '/workspaces/trailtile/?lang=sk');
+  for (const [asset, type] of [
+    ['src/ui/app.js', /^text\/javascript/u], ['src/worker.js', /^text\/javascript/u], ['style.css', /^text\/css/u], ['llms.txt', /^text\/plain/u],
+    ['vendor/manifold/manifold.wasm', /^application\/wasm/u], ['vendor/fonts/fira-sans-latin-400-normal.woff2', /^font\/woff2/u], ['assets/examples/tatry.webp', /^image\/webp/u],
+    ['assets/guide/guide-wide.mp4', /^video\/mp4/u], ['mcp/trailtile.tgz', /^application\/gzip/u], ['mcp/trailtile.mcpb', /^application\/octet-stream/u],
+  ]) {
+    const response = await request(`/workspaces/trailtile/${asset}`, { method: 'HEAD' });
+    assert.equal(response.status, 200, `${asset} must be served`);
+    assert.match(response.headers.get('content-type') || '', type);
+    assert.equal(response.headers.get('content-security-policy'), trailtilePolicy, `${asset} must share the policy of its page, because workers bring their own`);
+  }
+  assert.equal((await request('/workspaces/trailtile/src/ui/app.js', { method: 'HEAD' })).headers.get('cache-control'), 'no-cache');
+  assert.equal((await request('/workspace-trailtile.webp', { method: 'HEAD' })).headers.get('content-type'), 'image/webp');
+  const filmPart = await request('/workspaces/trailtile/assets/guide/guide-wide.mp4', { headers: { Range: 'bytes=100-199' } });
+  assert.equal(filmPart.status, 206, 'films must be served in parts, or their chapters cannot be opened');
+  assert.match(filmPart.headers.get('content-range') || '', /^bytes 100-199\/\d{6,}$/u);
+  assert.equal((await filmPart.arrayBuffer()).byteLength, 100);
+  assert.equal((await request('/workspaces/trailtile/assets/guide/guide-wide.mp4', { headers: { Range: 'bytes=99999999999-' } })).status, 416);
+  for (const unpublished of ['package.json', 'README.md', 'mcp/server.mjs', 'test/all.mjs']) assert.equal((await request(`/workspaces/trailtile/${unpublished}`)).status, 404, `${unpublished} of Trailtile must stay in the repository`);
+
   const canonical = await request('/workspaces/medals?qa=workflow&runtime=static');
   assert.equal(canonical.status, 308);
   assert.equal(canonical.headers.get('location'), '/workspaces/medals/?qa=workflow&runtime=static');
@@ -71,7 +100,7 @@ try {
   assert.equal(wrongMethod.status, 405);
   assert.equal(wrongMethod.headers.get('allow'), 'GET, HEAD');
 
-  console.log('Live static server smoke passed: routes, redirect, MIME, cache, CSP, 404, and private-file boundaries.');
+  console.log('Live static server smoke passed: routes, redirect, MIME, cache, CSP, film parts, 404, and private-file boundaries.');
 } finally {
   server.close();
   await once(server, 'close');

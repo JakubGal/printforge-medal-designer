@@ -1,9 +1,11 @@
+import { execFile } from 'node:child_process';
 import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { promisify } from 'node:util';
 
 const root = process.cwd();
 const destination = join(root, 'public');
-const releaseTag = '20260910-release47';
+const releaseTag = '20261225-release48';
 const rootFiles = [
   'index.html',
   '404.html',
@@ -13,6 +15,7 @@ const rootFiles = [
   'workspace-registry.js',
   'localization.js',
   'localization-runtime.js',
+  'workspace-trailtile.webp',
   'og.png',
   '.nojekyll',
   '_headers',
@@ -20,7 +23,13 @@ const rootFiles = [
 const workspaceFiles = [
   'workspaces/medals/index.html',
   'workspaces/voronoi/index.html',
+  'workspaces/trailtile/index.html',
 ];
+// Trailtile keeps its own folder layout, because its modules, workers, fonts,
+// and pictures find each other by relative addresses. Its tests, scripts, and
+// documents are not published.
+const trailtileFiles = ['style.css', 'config.js', 'llms.txt'];
+const trailtileFolders = ['assets', 'src', 'vendor'];
 const voronoiFiles = [
   'lattice-app.js',
   'lattice.css',
@@ -69,6 +78,8 @@ const medalFiles = [
 const medalAssetDestination = join(destination, 'assets', 'medals');
 const guideAssetDestination = join(medalAssetDestination, 'guides');
 const guideAssetSource = join(root, 'guides');
+const trailtileSource = join(root, 'workspaces', 'trailtile');
+const trailtileDestination = join(destination, 'workspaces', 'trailtile');
 const cadKernelDestination = join(medalAssetDestination, 'cad-kernel');
 const cadKernelSource = join(root, 'node_modules', 'replicad-opencascadejs');
 
@@ -88,6 +99,11 @@ const rodKernelDestination = join(destination, 'assets', 'voronoi', 'manifold');
 await mkdir(rodKernelDestination, { recursive: true });
 await Promise.all(['manifold.js','manifold.wasm','LICENSE'].map(file => copyFile(join(root,'node_modules','manifold-3d',file),join(rodKernelDestination,file))));
 await cp(guideAssetSource, guideAssetDestination, { recursive: true, force: true });
+await Promise.all(trailtileFiles.map(file => copyProjectFile(join('workspaces', 'trailtile', file))));
+await Promise.all(trailtileFolders.map(folder => cp(join(trailtileSource, folder), join(trailtileDestination, folder), { recursive: true })));
+// The Claude Code package and the Claude Desktop extension hold the same engine
+// as the page, so they are packed fresh from the source for every release.
+await promisify(execFile)(process.execPath, [join(trailtileSource, 'scripts', 'bundle.mjs'), join(trailtileDestination, 'mcp')]);
 const browserModules = [
   ...rootFiles.filter(file => file.endsWith('.js')).map(file => join(destination, file)),
   ...medalFiles.filter(file => file.endsWith('.js')).map(file => join(medalAssetDestination, file)),
@@ -107,4 +123,4 @@ await Promise.all([
   copyFile(join(cadKernelSource, 'dist', 'replicad_single.wasm'), join(cadKernelDestination, 'replicad_single.wasm')),
   copyFile(join(cadKernelSource, 'LICENSE'), join(cadKernelDestination, 'LICENSE.txt')),
 ]);
-console.log(`Synced the workspace hub, ${workspaceFiles.length} studios, ${medalFiles.length} medal assets, ${voronoiFiles.length} Voronoi assets, eight quick guides, and the lazy OpenCascade kernel to public/.`);
+console.log(`Synced the workspace hub, ${workspaceFiles.length} studios, ${medalFiles.length} medal assets, ${voronoiFiles.length} Voronoi assets, eight quick guides, Trailtile with its two Claude packages, and the lazy OpenCascade kernel to public/.`);

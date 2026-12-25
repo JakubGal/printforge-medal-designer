@@ -1,0 +1,50 @@
+// Small helpers to build the page without a framework.
+import { tx } from './lang.js';
+
+export function el(tag, props, ...kids) {
+  const [name, ...cls] = tag.split('.'), e = document.createElement(name || 'div'); if (cls.length) e.className = cls.join(' ');
+  if (props && (props instanceof Node || typeof props !== 'object' || Array.isArray(props))) { kids.unshift(props); props = null; }
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === undefined || v === null || (v === false && k !== 'spellcheck' && k !== 'draggable')) continue;      // these two are on unless they are told otherwise
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'style' && typeof v === 'object') for (const s in v) e.style.setProperty(s, v[s]); else if (k === 'class') e.className += ' ' + v; else if (k in e && !k.includes('-') && !['list', 'form', 'width', 'height'].includes(k)) e[k] = v; else e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...kids.flat(3).filter(k => k !== null && k !== undefined && k !== false)); return e;
+}
+const NS = 'http://www.w3.org/2000/svg';
+export function svg(tag, props = {}, ...kids) { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(props)) if (v !== undefined && v !== null) e.setAttribute(k, v); e.append(...kids.flat(3).filter(Boolean)); return e; }
+
+const ICONS = {
+  route: 'M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
+  look: 'M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9L12 3ZM4.4 13.2l4-3.4 3.2 2.6 3.6-4.6 4.4 4.6',
+  frame: 'M4 4.5h16v15H4zM8 9.5h8M8 14h5',
+  names: 'M12 21s6.5-5.6 6.5-11a6.5 6.5 0 0 0-13 0C5.5 15.4 12 21 12 21ZM12 12.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8Z',
+  print: 'M5 3.5h14v4H5zM9.5 7.5v3l2.5 3 2.5-3v-3M7 17h10M4 20.5h16',
+  upload: 'M12 16.5V4.5M7 9.5l5-5 5 5M5 20h14', download: 'M12 4v12M7 11l5 5 5-5M5 20h14',
+  draw: 'M4 20l1-4.2L16.2 4.6a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19 4 20ZM14.2 6.6l3.2 3.2',
+  map: 'M9 4L3.5 6.4v13.2L9 17.2l6 2.8 5.5-2.4V4.4L15 6.8 9 4ZM9 4v13.2M15 6.8V20',
+  undo: 'M8.5 5l-4.5 4.5L8.5 14M4 9.5h9.5a5.5 5.5 0 0 1 0 11H10', redo: 'M15.5 5l4.5 4.5-4.5 4.5M20 9.5h-9.5a5.5 5.5 0 0 0 0 11H14',
+  copy: 'M9 9h11v11H9zM15 9V4H4v11h5',
+  link: 'M10 13.8a4 4 0 0 0 5.7 0l3.1-3.1a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10.2a4 4 0 0 0-5.7 0l-3.1 3.1a4 4 0 0 0 5.7 5.7l1.2-1.2',
+  play: 'M8.5 5.5v13L19 12 8.5 5.5Z', close: 'M6 6l12 12M18 6L6 18', search: 'M10.5 16.5a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM15 15l5 5', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5',
+  trash: 'M5 7h14M10 7V4.5h4V7M7 7l.9 12.5h8.2L17 7', edit: 'M5 19l.8-3.4L15.6 5.8l2.6 2.6-9.8 9.8L5 19Z', chevron: 'M7 10l5 5 5-5', back: 'M4 9h14l-4-4M20 15H6l4 4', loop: 'M19 12a7 7 0 1 1-2.2-5.1M19 4v4h-4',
+  flip: 'M12 3.5v2M12 8.5v2M12 13.5v2M12 18.5v2M9 7L3.5 17H9ZM15 7l5.5 10H15Z', gift: 'M4.5 11.5h15V20h-15zM3 7.5h18v4H3zM12 7.5V20M12 7.5S10.8 3.2 8.3 3.2a2.1 2.1 0 0 0 0 4.3H12ZM12 7.5s1.2-4.3 3.7-4.3a2.1 2.1 0 0 1 0 4.3H12Z',
+  whole: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', above: 'M12 4l7 4v8l-7 4-7-4V8l7-4ZM12 12h.01', side: 'M3 17h18M5 17l5-8 3 4 2-2.6L19 17', close_up: 'M10.5 16.5a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM15 15l5 5M10.5 8v5M8 10.5h5',
+  camera: 'M4 8h3.5L9 5.5h6L16.5 8H20v11H4zM12 16.4a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z', target: 'M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM12 2.5V7M12 17v4.5M2.5 12H7M17 12h4.5', turn: 'M12 4a8 8 0 1 0 8 8M12 4l3-2.2M12 4l3 2.4M12 8v5l3 2', lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3', text: 'M5 6V4.5h14V6M12 4.5v15M9 19.5h6', plug: 'M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v4', mail: 'M4 6h16v12H4zM4 7l8 6.5L20 7',
+};
+export const icon = (name, size = 22) => svg('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, svg('path', { d: ICONS[name] || ICONS.map }));
+
+/** The narrow layout with the panel below; the same words stand in style.css. */
+export const narrow = matchMedia('(max-width: 860px) and (min-height: 501px), (max-width: 860px) and (orientation: portrait)');
+/** Fingers tap, mice click. */
+export const touch = matchMedia('(pointer: coarse)').matches, Tap = touch ? tx('Tap') : tx('Click');
+export const debounce = (fn, ms) => { let t; const f = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; f.now = (...a) => { clearTimeout(t); fn(...a); }; f.stop = () => clearTimeout(t); return f; };
+export function save(data, name, type = 'application/octet-stream') { const u = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type })), a = el('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000); }
+export async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { const t = el('textarea', { value: text, style: { position: 'fixed', opacity: 0 } }); document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok; }
+}
+/** A short message at the bottom of the screen. */
+export function toast(text, { bad = false, action, ms = action ? 9000 : 4200, onaction } = {}) {
+  let box = document.getElementById('toasts'); if (!box) document.body.append(box = el('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }));
+  if (box.matches(':popover-open')) box.hidePopover(); box.popover = 'manual'; box.showPopover?.();
+  const t = el('div.toast', { class: bad ? 'bad' : '' }, el('span', text), action && el('button', { type: 'button', onclick: () => { onaction?.(); t.remove(); } }, action)); while (box.children.length > 2) box.firstChild.remove(); box.append(t); let timer; const gone = () => { t.remove(); if (!box.children.length) box.hidePopover?.(); }, wait = n => { clearTimeout(timer); timer = setTimeout(gone, n); }; t.onpointerenter = () => clearTimeout(timer); t.onpointerleave = () => wait(4000); wait(bad ? ms * 1.8 : ms); return gone;      // it stays while the pointer rests on it
+}

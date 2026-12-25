@@ -13,6 +13,26 @@ The WebAssembly and JavaScript runtime are lazy-loaded only when exact STEP
 generation needs them. Preserve the packaged license and comply with the LGPL's
 source/relinking requirements when distributing the site.
 
+## Trailtile
+
+Trailtile packages these parts in `public/workspaces/trailtile/vendor/`, each
+with its license next to it:
+
+| Part | License | Packaged license |
+| --- | --- | --- |
+| three.js 0.188.0 | MIT | `three.LICENSE` |
+| Manifold 4.0.0 | Apache-2.0 | `manifold/LICENSE` |
+| MapLibre GL JS 6.23.1 | BSD-3-Clause | `maplibre/LICENSE.txt` |
+| fflate 0.8.4 | MIT | `fflate.LICENSE` |
+| Fira Sans, Fira Sans Condensed, Open Sans, Nunito, Zilla Slab, Saira Semi Condensed | OFL-1.1 | `fonts/OFL.txt` |
+
+Its maps are made from OpenStreetMap data (© OpenStreetMap contributors, ODbL)
+in tiles by OpenFreeMap and OpenMapTiles, with heights from Mapterhorn and
+Terrain Tiles. Keep the credits on its start page. Its README explains the
+credit that has to go with printed maps that are sold.
+
+## Everything else
+
 Development/build dependencies are recorded in `package.json` and
 `pnpm-lock.yaml`; they are not copied wholesale into the static `public/`
 artifact. Before a commercial launch, generate and review a complete dependency
