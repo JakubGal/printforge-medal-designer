@@ -5,6 +5,7 @@
 // Every address, licence and year is in SOURCES. Nothing here throws: without an answer the map simply keeps what it knows.
 import { decodeImage } from './images.js';
 import { ringArea } from './geo.js';
+import { helm, juts, square } from './crown.js';
 
 const R = 6378137, RAD = Math.PI / 180, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), sum = l => l.reduce((a, b) => a + b, 0);
 const mercX = lon => R * lon * RAD, mercY = lat => R * Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2));
@@ -191,11 +192,11 @@ const PLANS = [
 const kept = [];
 /**
  * The measured surface of a box {south, west, north, east}, or null where no open source covers it or none answers in time.
- * step: metres that the smallest visible thing of the print is wide. -> { source, credit, year, step, at(lng, lat), ground(lng, lat), grid, plane, top, base, blocks }
+ * step: metres that the smallest visible thing of the print is wide. known: only what is here already. -> { source, credit, year, step, at(lng, lat), ground(lng, lat), grid, plane, top, base, blocks }
  */
-export async function loadSurface(bounds, { step = 1, signal, onProgress = () => {}, limit = LIMIT } = {}) {
+export async function loadSurface(bounds, { step = 1, signal, known = false, onProgress = () => {}, limit = LIMIT } = {}) {
   signal?.throwIfAborted(); const b = ['south', 'west', 'north', 'east'].map(k => +bounds?.[k]), P = planeOf({ south: b[0], west: b[1], north: b[2], east: b[3] }); if (!(P.half[0] > 0 && P.half[1] > 0 && Math.max(...P.half) < 1600)) return null;
-  const old = kept.find(k => (k.asked <= step * 1.01 || step >= 0.4 && k.step <= Math.max(1, step) * 1.01) && k.box[0] <= b[0] + 1e-7 && k.box[1] <= b[1] + 1e-7 && k.box[2] >= b[2] - 1e-7 && k.box[3] >= b[3] - 1e-7 && k.half[0] * k.half[1] < P.half[0] * P.half[1] * 6 + 4e4); if (old) { onProgress(1); return old.surface; }
+  const old = kept.find(k => (k.asked <= step * 1.01 || step >= 0.4 && k.step <= Math.max(1, step) * 1.01) && k.box[0] <= b[0] + 1e-7 && k.box[1] <= b[1] + 1e-7 && k.box[2] >= b[2] - 1e-7 && k.box[3] >= b[3] - 1e-7 && k.half[0] * k.half[1] < P.half[0] * P.half[1] * 6 + 4e4); if (old) { onProgress(1); return old.surface; } if (known) return null;
   const late = AbortSignal.timeout(limit), stop = signal ? AbortSignal.any([signal, late]) : late, half = P.half.map(v => v + 15); let done = 0;
   for (const plan of PLANS) {
     const door = plan.on(P, half); if (!door) continue; done = 0; const r = await plan.load(P, half, step, plan.share ? AbortSignal.any([stop, AbortSignal.timeout(limit * plan.share)]) : stop, v => onProgress(Math.min(0.99, done += v)), door).catch(() => null); signal?.throwIfAborted(); if (!r) continue; r.base = groundOf(r.base, half, r.cloud);
@@ -330,7 +331,8 @@ function roofFor(rings, W, S, tol) {
   const { x, y, z } = S, n = z.length, flat = level(z, tol), list = [{ shape: 'flat', eaves: flat.a, top: flat.a, c: flat.c, of: () => flat.a }], all = roofs(rings, W, x, y), { f, T } = all[0];
   for (const q of all) { const r = line(q.f, z, tol, STEEP[q.shape]), H = r ? r.b * q.T : 0; if (H > 0.8 && (q.shape !== 'skillion' || H < 5)) list.push({ shape: q.shape, eaves: r.a, top: r.a + H, dir: q.dir, along: q.along, c: r.c + DEAR[q.shape], of: i => r.a + r.b * q.f[i] }); }
   if (T > 2.5) { let H = 4.5, r = null, g = null; for (let i = 0; i < 2; i++) { g = f.map(d => mansard(d, T, H)); r = line(g, z, tol, 14); if (!r) break; H = clamp(r.b, 1.5, 12); } if (r && r.b > 2.2) list.push({ shape: 'mansard', eaves: r.a, top: r.a + r.b, dir: null, along: null, c: r.c + DEAR.mansard, of: i => r.a + r.b * g[i] }); }
-  list.sort((p, q) => p.c - q.c); const best = list[0]; let off = 0; for (let i = 0; i < n; i++) off += Math.min(5, Math.abs(z[i] - best.of(i))); return { ...best, off: off / n, list };
+  // where no roof fits well, a wide house has rather a ridge than one slope from wall to wall
+  list.sort((p, q) => p.c - q.c); const doubt = T > 3.5 ? 0.14 * clamp((list[0].c - 0.45) / 0.2, 0, 1) : 0, worth = q => q.c + (q.shape === 'skillion' ? doubt : 0); if (doubt) list.sort((p, q) => worth(p) - worth(q)); const best = list[0]; let off = 0; for (let i = 0; i < n; i++) off += Math.min(5, Math.abs(z[i] - best.of(i))); return { ...best, off: off / n, list };
 }
 
 /** Cuts an outline along the line x cos t + y sin t = c: the pieces before it and those behind it, each with its yards. */
@@ -364,12 +366,14 @@ function pieces(rings, walls, S, fitter, least, few = 30) {
 }
 function split(rings, walls, S, fit, fitter, least, depth, few) {
   const whole = [{ rings, walls, fit }], n = S.z.length, side = Math.min(6, Math.floor(few / 4)); if (depth > 4 || n < few || fit.off < least) return whole;
-  const a = grain(walls), tries = []; for (const t of [a, a + Math.PI / 2]) {
+  const a = grain(walls), tries = [], wings = []; for (const t of [a, a + Math.PI / 2]) {
     const C = Math.cos(t), s = Math.sin(t), p = Array.from(S.z, (z, i) => [S.x[i] * C + S.y[i] * s, z]).sort((q, r) => q[0] - r[0]), Z = sum(p.map(q => q[1])), gain = []; let left = 0; for (let i = 0; i < n - 1; i++) { left += p[i][1]; const k = i + 1; gain.push(left * left / k + (Z - left) ** 2 / (n - k) - Z * Z / n); }
     // a jump near a corner of the outline is a jump at that corner
     for (let k = 0; k < 2; k++) { let j = -1; for (let i = side; i < n - 1 - side; i++) if (gain[i] > (j < 0 ? 0 : gain[j]) && p[i + 1][0] - p[i][0] > 1e-6 && tries.every(q => q.t !== t || Math.abs(q.c - p[i][0]) > 2)) j = i; if (j < 0) break; const at = (p[j][0] + p[j + 1][0]) / 2; let c = at, near = 1.1; for (const r of rings) for (const q of r) { const v = q[0] * C + q[1] * s; if (Math.abs(v - at) < near) { near = Math.abs(v - at); c = v; } } tries.push({ t, c, gain: gain[j] }); }
+    // and where a wing meets the house, the outline has a corner that points inwards
+    for (const r of rings) r.forEach((q, i) => { const a = r[(i + r.length - 1) % r.length], b = r[(i + 1) % r.length], ux = q[0] - a[0], uy = q[1] - a[1], vx = b[0] - q[0], vy = b[1] - q[1], c = q[0] * C + q[1] * s; if (ux * vy - uy * vx > -0.5 * Math.hypot(ux, uy) * Math.hypot(vx, vy) || wings.concat(tries).some(o => o.t === t && Math.abs(o.c - c) < 1)) return; const j = p.findIndex(o => o[0] > c) - 1; if (j >= side && j < n - 1 - side) wings.push({ t, c, gain: gain[j] }); });
   }
-  let best = null; for (const { t, c } of tries.sort((p, q) => q.gain - p.gain).slice(0, 3)) {
+  const most = (l, k) => l.sort((p, q) => q.gain - p.gain).slice(0, k); let best = null; for (const { t, c } of [...most(tries, 3), ...most(wings, 3)]) {
     const parts = cut(rings, t, c).flat().map(r => ({ rings: r, walls: wallsOf(r) })); if (parts.length < 2 || parts.length > 5 || parts.some(q => { const m = sum(q.rings.map(ringArea)); return m < 9 || 4 * m / sum(q.walls.map(w => w.l)) < 1.9; })) continue;
     let off = 0, seen = 0; for (const q of parts) { q.S = only(S, i => holds(q.rings, S.x[i], S.y[i])); if (q.S.z.length < Math.min(5, side)) { off = 1e9; break; } q.fit = fitter(q.rings, q.walls, q.S); off += q.fit.off * q.S.z.length; seen += q.S.z.length; } off /= seen || 1; if (off < (best ? best.off : fit.off - Math.max(0.2, fit.off * 0.18))) best = { off, parts };
   }
@@ -400,18 +404,23 @@ const middle = l => l.slice().sort((a, b) => a - b)[l.length >> 1];
 const exact = b => b.known && !b.measured && (b.exact ?? !(b.levels > 0 && (Math.abs((b.h - b.roof.h) / b.levels - 3.1) < 0.01 || Math.abs(b.h * 10 - Math.round(b.h * 10)) > 0.02)));
 
 /**
- * Gives the records of osm.js (rings in mm on the piece) the heights and roofs that were measured: sets h, roof {shape, h, dir, along}, known and measured in place. toLngLat(x, y) -> [lon, lat].
+ * Gives the records of osm.js (rings in mm on the piece) the heights and roofs that were measured: sets h, roof {shape, h, dir, along}, known and measured in place. toLngLat(x, y) -> [lon, lat]; flat: how
+ * usual flat roofs are in this part of the world, see flatRoofs in city.js.
  * A house that is not in the scan, or that no simple roof fits, keeps what it had, and so does a part whose height the map knows, unless that is wrong by more than a third.
  * -> { n: how many got a height, roofs: how many a roof, source, credit, shift: how far the outlines lay beside the scan }
  */
-export function measure(records, surface, { toLngLat, groundAt } = {}) {
+export function measure(records, surface, { toLngLat, groundAt, flat = 0 } = {}) {
   const out = { n: 0, roofs: 0, source: surface?.source || '', credit: surface?.credit || '', shift: [0, 0] }; if (!surface?.plane || !records?.length || !toLngLat) return out;
-  const { plane: P, top, base, blocks: B } = surface, list = [];
+  // whole metres and a flat roof are a guess; where the scan is fine it knows better
+  const { plane: P, top, base, blocks: B } = surface, list = [], rough = top?.d <= 1.2;
+  // a tower that is only guessed from the height on the map waits: where the house was measured, the scan knows better
+  const made = records.filter(b => b.made); for (const b of made) records.splice(records.indexOf(b), 1);
   records.forEach((b, i) => { try {
     const rings = b.rings.map(r => r.map(p => P.xy(...toLngLat(p[0], p[1])))), [x, y] = b.rings[0][0], a = P.xy(...toLngLat(x, y)), c = P.xy(...toLngLat(x + 1, y)), ux = c[0] - a[0], uy = c[1] - a[1], k = ux * ux + uy * uy; if (rings[0].length < 3 || !rings.flat(2).every(Number.isFinite)) return;
     // the way back to the piece, for outlines that get cut
-    list.push({ b, i, rings, walls: wallsOf(rings), turn: Math.atan2(uy, ux), m2: b.area * k, sure: b.part && exact(b), drawn: { ...b.roof }, mm: p => { const u = p[0] - out.shift[0] - a[0], v = p[1] - out.shift[1] - a[1]; return [x + (u * ux + v * uy) / k, y + (v * ux - u * uy) / k]; }, k });
+    list.push({ b, i, rings, walls: wallsOf(rings), turn: Math.atan2(uy, ux), m2: b.area * k, sure: b.part && exact(b) && !(rough && Number.isInteger(b.h) && /^(flat)?$/.test(b.roof.shape)), drawn: { ...b.roof, ...(b.roof.guess && rough ? { shape: '' } : {}) }, mm: p => { const u = p[0] - out.shift[0] - a[0], v = p[1] - out.shift[1] - a[1]; return [x + (u * ux + v * uy) / k, y + (v * ux - u * uy) / k]; }, k });
   } catch { /* a record without an outline */ } });
+  for (const o of list) o.made = !o.b.part && made.find(b => b.of === o.b.of) || null;
   const land = base ? (x, y) => base.at(x, y) : groundAt ? (x, y) => groundAt(...P.back(x, y)) : null, block = B && ((x, y) => { const i = Math.round((x - B.x0) / B.d), j = Math.round((y - B.y0) / B.d); return i < 0 || j < 0 || i >= B.w || j >= B.h ? 0 : B.id[j * B.w + i]; });
   out.shift = shiftOf(list, B ? (x, y) => +!!block(x, y) : top && land ? (x, y) => clamp((top.at(x, y) - land(x, y) - 1) / 4, 0, 1) : () => 0);
   for (const o of list) { for (const r of o.rings) for (const p of r) { p[0] += out.shift[0]; p[1] += out.shift[1]; } for (const w of o.walls) { w.x += out.shift[0]; w.y += out.shift[1]; } }
@@ -426,9 +435,10 @@ export function measure(records, surface, { toLngLat, groundAt } = {}) {
   const share = (o, parts) => { const m2 = q => sum(q.rings.map(ringArea)), [first, ...rest] = parts.sort((p, q) => m2(q) - m2(p)), to = (q, w) => { q.b = w; w.rings = q.rings.map(r => r.map(o.mm)); w.area = m2(q) / o.k; q.m2 = m2(q); q.turn = o.turn; q.mm = o.mm; q.k = o.k; q.up = o; q.drawn = o.drawn; q.wide = 4 * q.m2 / sum(q.walls.map(l => l.l)); q.g = foot(q); return q; }, more = rest.map(q => { const w = { ...o.b, roof: { ...o.b.roof }, levels: 0 }; q.i = records.push(w) - 1; return to(q, w); }); Object.assign(o, first); to(o, o.b); o.up = null; list.push(...more); return [o, ...more]; };
   // narrow parts show the scan nothing of themselves, and of parts that stand over each other it sees only the highest
   for (const o of list) { const { b } = o; o.g = foot(o); o.was = b.h; o.wide = 4 * o.m2 / Math.max(1, sum(o.walls.map(w => w.l))); o.fixed = o.sure && (o.wide < 8 || list.some(q => q !== o && q.b.part && q.b.of === b.of && holds(o.rings, ...inside(q)))) || /tower|chimney/.test(b.kind) && exact(b) || b.part && b.known && o.wide < 4; }
-  for (const step of [() => B && official(list, B, block, land, set), () => top && land && (top.d <= 1.2 ? scanned : blurred)(list, top, land, set, share, records)]) try { step(); } catch { /* what was measured so far is still true */ }
+  for (const step of [() => B && official(list, B, block, land, set), () => top && land && (top.d <= 1.2 ? scanned : blurred)(list, top, land, set, share, records, flat)]) try { step(); } catch { /* what was measured so far is still true */ }
   // a turret or a porch of which only the floors are known gets floors as high as those of the house it belongs to
   for (const o of list) if (o.b.part && o.b.known && !o.b.measured && !o.sure) { const [x, y] = inside(o); let on = null, near = 25; for (const q of list) if (q !== o && !q.up && q.b.of === o.b.of && q.b.measured && q.wide >= 4) { const d = holds(q.rings, x, y) ? 0 : toWall(x, y, q.walls); if (d < near) { near = d; on = q; } } if (!on) continue; const k = clamp(on.b.h / on.was, 0.75, 1.7), { b } = o; b.h = +(b.h * k).toFixed(2); b.min = +(b.min * k).toFixed(2); b.measured = true; }
+  for (const b of made) if (!records.some(q => q.of === b.of && q.part && q.kind === 'tower' && q.h > 0.6 * b.h) && !list.some(o => o.made === b && (o.b.h > 0.75 * b.h || o.peak < o.b.h + 3))) records.push(b);
   if (surface.tell) surface.tell(list); return out;
 }
 
@@ -457,38 +467,76 @@ function official(list, B, block, land, set) {
   for (const o of list) if (o.high) { const { b } = o; if (o.fixed || steeple(b) || b.part && (o.sure || biggest.get(o.block) !== o)) continue; if (USES[o.use] && /^(other|house|flats|shed|garage)$/.test(b.kind) && !b.part) b.kind = USES[o.use]; set(o, o.high, null); }
 }
 
+/** A tower that is only a point on the map. */
+const pointed = o => o.b.kind === 'tower' && /^n/.test(o.b.id);
+
 /** Heights and roofs out of a fine scan. */
-function scanned(list, top, land, set, share) {
-  // every spot belongs to the smallest outline around it, so a tower that is a part of its own does not lift the church
-  const who = new Int32Array(top.w * top.h).fill(-1), spots = new Map(); for (const o of list.slice().sort((p, q) => q.m2 - p.m2)) put(top, who, o.rings, o.i); for (let k = 0; k < who.length; k++) if (who[k] >= 0) { const l = spots.get(who[k]); if (l) l.push(k); else spots.set(who[k], [k]); }
-  for (const o of list.slice()) {
+function scanned(list, top, land, set, share, records) {
+  // every spot belongs to the smallest outline around it, so a tower that is a part of its own does not lift the church. Of a tower that is a point nobody knows the outline
+  const who = new Int32Array(top.w * top.h).fill(-1), spots = new Map(); for (const o of list.slice().sort((p, q) => q.m2 - p.m2)) if (!pointed(o)) put(top, who, o.rings, o.i); for (let k = 0; k < who.length; k++) if (who[k] >= 0) { const l = spots.get(who[k]); if (l) l.push(k); else spots.set(who[k], [k]); }
+  const done = []; for (const o of list.slice()) {
     const all = spots.get(o.i) || [], { g } = o; if (o.fixed || all.length < 6 || !(g === g) || o.b.part && o.b.known && all.length * top.d * top.d < o.m2 * 0.5) continue;
     // not too near to the walls, where the scan is half roof and half street; and in big buildings not every sample
-    const wide = 4 * o.m2 / Math.max(1, sum(o.walls.map(w => w.l))), edge = Math.min(1, wide * 0.16), take = Math.max(1, Math.ceil(all.length / (top.d < 0.8 ? 600 : 300))), L = [];
-    for (let k = 0; k < all.length; k += take) { const x = top.x0 + all[k] % top.w * top.d, y = top.y0 + Math.floor(all[k] / top.w) * top.d, z = top.z[all[k]]; if (z === z && toWall(x, y, o.walls) >= edge) L.push([x, y, z - g]); }
+    const wide = 4 * o.m2 / Math.max(1, sum(o.walls.map(w => w.l))), edge = Math.min(1, wide * 0.16), take = Math.max(1, Math.ceil(all.length / (top.d < 0.8 ? 600 : 300))), L = [], tall = o.m2 > 60 ? slim(o, all, top) : null;
+    for (let k = 0; k < all.length; k += take) { const x = top.x0 + all[k] % top.w * top.d, y = top.y0 + Math.floor(all[k] / top.w) * top.d, z = top.z[all[k]]; if (z === z && !tall?.has(all[k]) && toWall(x, y, o.walls) >= edge) L.push([x, y, z - g]); }
     const S = samples(L); if (S.z.length < 5 || middle(S.z) < 1.8) continue;      // not there any more, or not yet
     // a narrow tower comes out too low rather than too high: its highest samples count
     if (/tower|chimney/.test(o.b.kind)) { const s = S.z.sort(), h = s[Math.floor(s.length * 0.97)], r = o.drawn; set(o, h, r.shape ? { shape: r.shape, top: h, eaves: h - r.h, way: r.dir, along: r.along } : null); continue; }
     const parts = o.sure || SPECIAL.test(o.drawn.shape) ? [{ fit: roofFor(o.rings, o.walls, S, 0.5) }] : pieces(o.rings, o.walls, S, (r, w, s) => roofFor(r, w, s, 0.5), 0.6);
-    if (parts.length === 1) { o.fit = asDrawn(o, parts[0].fit, 0.12); set(o, o.fit.top, o.fit); } else for (const q of share(o, parts)) { const f = q.fit, d = g - q.g; f.top += d; f.eaves += d; set(q, f.top, f); }
+    if (parts.length === 1) { o.fit = asDrawn(o, parts[0].fit, 0.12); if (o.fit.c > 0.72 && !o.drawn.shape) { const l = S.z.slice().sort(), q = k => l[Math.floor(l.length * k)]; set(o, q(0.93), { shape: '', top: q(0.93), eaves: q(0.3), dir: null, along: null }); } else set(o, o.fit.top, o.fit); done.push([o, all, [o], o.rings]); } else { const { rings } = o, qs = share(o, parts); done.push([o, all, qs, rings]); for (const q of qs) { const f = q.fit, d = g - q.g; f.top += d; f.eaves += d; set(q, f.top, f); } }
+  }
+  for (const [o, all, qs, rings] of done) if (o.m2 > (o.b.part ? 120 : 60) && !/tower|chimney|canopy|glass|garage|shed|hall/.test(o.b.kind) && !SPECIAL.test(o.drawn.shape)) raisedOn(o, all, qs, rings, list, top, who, records);
+}
+
+/** Takes the spots out of a set in groups that hang together. */
+const groups = (over, W) => { const out = []; for (const first of over) { const own = [first]; over.delete(first); for (let i = 0; i < own.length; i++) for (const q of [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1]) if (over.delete(own[i] + q)) own.push(own[i] + q); out.push(own); } return out; };
+/** The spots of whatever rises out of a house by more than it is wide: its roof has to be found without them. */
+function slim(o, all, { w: W, d, z }) {
+  const l = all.filter(k => z[k] === z[k]).map(k => z[k] - o.g).sort((a, b) => a - b), usual = l[Math.floor(l.length * 0.65)]; if (!(usual > 3)) return null;
+  const over = new Set(all.filter(k => z[k] - o.g > usual + Math.max(4, 0.3 * usual))), out = new Set(); if (over.size * d * d < 5) return null;
+  for (const own of groups(over, W)) { const A = own.length * d * d, h = own.map(k => z[k] - o.g).sort((a, b) => a - b)[Math.floor(own.length * 0.9)]; if (A > 5 && A < 0.35 * o.m2 && h - usual > 1.2 * Math.sqrt(A)) for (const k of own) for (let b = -2; b < 3; b++) for (let a = -2; a < 3; a++) out.add(k + a + b * W); } return out.size ? out : null;
+}
+
+/**
+ * Towers in a fine scan that nobody has drawn: what rises far above the roof around it, is as compact as a tower and ends where the house ends. A tree beside the house goes on outside. The roof on it is as high as the samples fall from its middle to its walls.
+ * A tower that the map knows as a point only gets the place and the walls that it really has.
+ */
+function raisedOn(o, all, qs, rings, list, top, who, records) {
+  const { w: W, d } = top, X = k => top.x0 + k % W * d, Y = k => top.y0 + Math.floor(k / W) * d, roof = k => { const q = qs.length < 2 ? o : qs.find(q => holds(q.rings, X(k), Y(k))); return q ? q.b.h + q.g : NaN; }, over = new Set(), body = Math.max(...qs.map(q => q.b.h)); if (body < 3.5) return;
+  for (const k of all) { const r = roof(k); if (top.z[k] > r + Math.max(4, 0.3 * (r - o.g))) over.add(k); } o.peak = Math.max(...all.map(k => top.z[k] === top.z[k] ? top.z[k] : -1e9)) - o.g; if (over.size * d * d < 5) return; const walls = wallsOf(rings), a0 = grain(walls), places = juts(rings[0]); let n = 0, told = o.made;
+  for (const own of groups(over, W).sort((p, q) => q.length - p.length)) {
+    const A = own.length * d * d; if (A < 5 || A > Math.max(60, 0.35 * o.m2) || A > 260) continue;
+    // on both sides of the wall: a crown that hangs over the roof is higher still outside, and what goes on in another outline is the edge of the tower that is drawn there
+    const low = Math.min(...own.map(k => top.z[k])), seen = new Set(own), out = own.slice(); let away = 0, theirs = 0; for (let i = 0; i < out.length && Math.max(away, theirs) * d * d < A; i++) for (const q of [1, -1, W, -W]) { const k = out[i] + q; if (seen.has(k) || k < 0 || k >= top.z.length || !(top.z[k] > low)) continue; seen.add(k); if (who[k] < 0) away++; else if (who[k] !== o.i) theirs++; out.push(k); } if (away * d * d > 0.3 * A + 2 * d * Math.sqrt(A) || theirs * d * d > 0.5 * A + 2 * d * Math.sqrt(A)) continue;
+    const cx = sum(own.map(X)) / own.length, cy = sum(own.map(Y)) / own.length, jut = places.map(q => [Math.hypot(q.x - cx, q.y - cy), q]).sort((p, q) => p[0] - q[0]).find(q => q[0] < 0.3 * q[1].w + 1 && q[1].w ** 2 > 0.6 * A && q[1].w ** 2 < 1.9 * A)?.[1], t = jut ? jut.t : a0, c = Math.cos(t), s = Math.sin(t), edge = l => { l.sort((p, q) => p - q); return [l[Math.floor(l.length * 0.03)] - d / 2, l[Math.ceil(l.length * 0.97) - 1] + d / 2]; };
+    const [u0, u1] = edge(own.map(k => X(k) * c + Y(k) * s)), [v0, v1] = edge(own.map(k => Y(k) * c - X(k) * s)); let wu = u1 - u0, wv = v1 - v0, x = (u0 + u1) / 2 * c - (v0 + v1) / 2 * s, y = (u0 + u1) / 2 * s + (v0 + v1) / 2 * c;
+    const point = list.find(q => pointed(q) && Math.hypot(sum(q.rings[0].map(p => p[0])) / q.rings[0].length - x, sum(q.rings[0].map(p => p[1])) / q.rings[0].length - y) < 0.7 * Math.max(wu, wv)); const known = point?.b || told; if (Math.min(wu, wv) < 1.8 || Math.max(wu, wv) > 2 * Math.min(wu, wv) || A < (known ? 0.3 : 0.55) * wu * wv) continue; if (known && !point) wu = wv = Math.max(Math.sqrt(wu * wv), 0.8 * Math.sqrt(told.area * o.k)); if (Math.max(wu, wv) < 1.3 * Math.min(wu, wv)) wu = wv = Math.sqrt(wu * wv); if (jut) { x = jut.x; y = jut.y; wu = wv = jut.w + 0.3; }
+    // how the roof on it falls from its middle to its walls: a straight line through the samples, whose upper end is the tip that no sample hit
+    const at = own.map(k => [Math.max(Math.abs((X(k) - x) * c + (Y(k) - y) * s) / wu, Math.abs((Y(k) - y) * c - (X(k) - x) * s) / wv) * 2, top.z[k] - o.g]), z = at.map(q => q[1]).sort((p, q) => p - q), in9 = at.filter(q => q[0] < 0.9), m = sum(in9.map(q => q[0])) / in9.length, M = sum(in9.map(q => q[1])) / in9.length, fall = -sum(in9.map(q => (q[0] - m) * (q[1] - M))) / (sum(in9.map(q => (q[0] - m) ** 2)) || 1), top0 = z[Math.floor(z.length * 0.985)], h = in9.length > 5 && fall > 1.5 ? clamp(M + fall * m, top0, top0 + 2.5) : top0, up = in9.length > 5 ? Math.max(0, fall) : 0; if (h < body + 3.5) continue;
+    const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => [x + p * wu / 2 * c - q * wv / 2 * s, y + p * wu / 2 * s + q * wv / 2 * c]);
+    const roofed = up > 1.5 ? { shape: 'pyramidal', h: +Math.min(up, 0.6 * h).toFixed(2), dir: null, along: null } : { shape: 'flat', h: 0, dir: null, along: null }; n++;
+    if (point) { point.b.rings = [ring.map(o.mm)]; point.b.area = wu * wv / o.k; } else if (told) { const w = Math.sqrt(wu * wv), up = told.h - body; records.push({ ...told, rings: [ring.map(o.mm)], area: wu * wv / o.k, roof: { ...told.roof, h: +helm(w, up, o.b).toFixed(2) }, measured: true }); told = null; } else records.push({ ...o.b, part: true, rings: [ring.map(o.mm)], area: wu * wv / o.k, h: +h.toFixed(2), min: 0, levels: 0, roof: roofed, kind: 'tower', known: true, measured: true, made: true }); if (n > 7) return;
   }
 }
 
-/** The tower of a church: what its samples hold more than its roof does, in cubic metres each, says where it stands and how thick it is, and the survey office how high. */
+/** The tower of a church or a town hall: what the samples hold more than the roof does, in cubic metres each, says where it stands and how thick it is, and the survey office how high. A piece that stands out of the outline there is its place exactly. */
 function spire(o, f, cells, records) {
   const best = cells.reduce((p, q) => q.v > p.v ? q : p), near = cells.filter(q => q.v > 0 && Math.hypot(q.x - best.x, q.y - best.y) < 6), V = sum(near.map(q => q.v)); if (V < 40) return;
   let x = sum(near.map(q => q.v * q.x)) / V, y = sum(near.map(q => q.v * q.y)) / V, w = 5; const up = o.high - (f.eaves + f.top) / 2; for (let k = 0; k < 20; k++) w = clamp(Math.sqrt(V / (up - Math.min(1.7 * w, up * 0.6) * 0.67)), 2.5, 10);
+  const jut = juts(o.rings[0]).map(q => [Math.min(Math.hypot(q.x - x, q.y - y), Math.hypot(q.x - best.x, q.y - best.y)) - q.w / 2, q]).sort((p, q) => p[0] - q[0]).find(q => q[0] < 2)?.[1]; let a = grain(o.walls), min = 0; if (jut) { ({ x, y, t: a } = jut); w = jut.w + 0.3; }
   // all of it inside the outline, along its walls
-  const a = grain(o.walls), c = Math.cos(a) * w / 2, s = Math.sin(a) * w / 2, ring = (u, v) => [[u - c + s, v - s - c], [u + c + s, v + s - c], [u + c - s, v + s + c], [u - c - s, v - s + c]], out = (u, v) => sum(ring(u, v).map(p => holds(o.rings, ...p) ? 0 : toWall(...p, o.walls))); let cost = out(x, y);
+  const ring = (u, v) => square(u, v, w, a), out = (u, v) => sum(ring(u, v).map(p => holds(o.rings, ...p) ? 0 : toWall(...p, o.walls))); let cost = jut ? 0 : out(x, y);
   for (let step = 2; step > 0.1; step /= 2) for (let k = 0; k < 4 && cost > 0.2; k++) { let to = null; for (const [p, q] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const v = out(x + p * step, y + q * step); if (v < cost - 1e-6) { cost = v; to = [x + p * step, y + q * step]; } } if (!to) break; [x, y] = to; }
-  const high = Math.min(1.7 * w, up * 0.6); records.push({ ...o.b, part: true, rings: [ring(x, y).map(o.mm)], area: w * w / o.k, h: +o.high.toFixed(2), min: 0, levels: 0, roof: { shape: 'pyramidal', h: +high.toFixed(2), dir: null, along: null }, kind: 'tower', known: true, measured: true });
+  // what is that slender is a turret on the ridge: it stands where the walls are far away, and ends in the roof instead of running down to the ground
+  if (w < 3.4 && o.wide > 1.6 * w && !jut) { let far = toWall(x, y, o.walls), at = [x, y]; for (let k = 0; k < 60; k++) { const r = 0.7 * Math.sqrt(k), p = [x + r * Math.cos(k * 2.4), y + r * Math.sin(k * 2.4)]; if (holds(o.rings, ...p)) { const d = toWall(...p, o.walls); if (d > far + 0.05) { far = d; at = p; } } } [x, y] = at; min = Math.max(0, f.eaves + (f.top - f.eaves) * clamp((far - w * 0.7) / (f.q?.T || far), 0, 1) - 0.8); }
+  const high = helm(w, up, o.b); records.push({ ...o.b, part: true, rings: [ring(x, y).map(o.mm)], area: w * w / o.k, h: +o.high.toFixed(2), min: +min.toFixed(2), levels: 0, roof: { shape: 'pyramidal', h: +high.toFixed(2), dir: null, along: null }, kind: 'tower', known: true, measured: true, made: true });
 }
 
 /**
  * Roofs out of a surface whose samples are as wide as half a house. No sample shows a ridge or a wall there, but each is the average of what lies under it, and that can be worked out for every roof
  * that an outline allows: the one whose averages come closest was measured, as long as it is clearly closer than the others.
  */
-function blurred(list, top, land, set, share, records) {
+function blurred(list, top, land, set, share, records, usual) {
   // each sample is the average of its own square; `tol`: from here on a sample counts as missed, metres
   const BLUR = top.d, tol = 1.5;
   // big houses first: samples more than half a window from the walls see nothing but the own roof, and may show that it is really two houses
@@ -509,8 +557,8 @@ function blurred(list, top, land, set, share, records) {
       // the samples that see this house, and how much of it: each spot of it lies under two or three of them
       const cells = new Map(), under = at.map((k, q) => { const l = [], i0 = Math.ceil((x[q] - half * d - 0.5 * d - top.x0) / top.d), i1 = Math.floor((x[q] + half * d + 0.5 * d - 1e-6 - top.x0) / top.d), j0 = Math.ceil((y[q] - half * d - 0.5 * d - top.y0) / top.d), j1 = Math.floor((y[q] + half * d + 0.5 * d - 1e-6 - top.y0) / top.d); for (let j = Math.max(0, j0); j <= Math.min(top.h - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(top.w - 1, i1); i++) { const c = j * top.w + i; let e = cells.get(c); if (!e) cells.set(c, e = { c, i, j, n: 0, z: 0, f: 0 }); e.n++; e.z += now[k]; l.push(e); } return l; });
       const seen = [...cells.values()].filter(e => { const a = Math.round((top.x0 + e.i * top.d - F.x0) / d - half), b = Math.round((top.y0 + e.j * top.d - F.y0) / d - half); if (e.n < N * 0.3 || a < 0 || b < 0 || a + n > F.w || b + n > F.h) return false; const s = (p, q) => sat[q * (F.w + 1) + p]; e.rest = (top.z[e.c] * N - (s(a + n, b + n) - s(a, b + n) - s(a + n, b) + s(a, b)) + e.z) / N; e.share = e.n / N; return e.rest === e.rest; }); if (seen.length < 4) continue;
-      // the official height of a church is that of its tower
-      const believed = o.high && !steeple(o.b) ? o.g + o.high : NaN, weight = sum(seen.map(e => e.share)), list = [];
+      // the official height of a church is that of its tower, and so is that of a town hall or a school that is much lower for the scan than for the survey office
+      let believed = o.high && !steeple(o.b) && !o.crown ? o.g + o.high : NaN; const weight = sum(seen.map(e => e.share)), plain = middle(seen.map(e => e.rest / e.share)) - o.g, shapes = roofs(o.rings, o.walls, x, y);
       /** The best eaves and pitch for one shape: samples that a tree or a new wing has spoilt lose their say step by step. */
       const solve = (T, dear, more) => {
         let best = null; for (const start of T ? [0.45, 1] : [0]) {
@@ -522,12 +570,21 @@ function blurred(list, top, land, set, share, records) {
           let c = 0; for (const e of seen) c += e.share * Math.min(1, Math.abs(e.rest - e.share * a - e.f * b) / tol); c = c / weight + dear + (believed ? 0.12 * Math.min(1, Math.abs(a + b * T - believed) / 3) : 0); if (!best || c < best.c) best = { eaves: a - o.g, top: a + b * T - o.g, c, ...more };
         } return best;
       };
-      list.push(solve(0, 0, { shape: 'flat' })); for (const q of roofs(o.rings, o.walls, x, y)) { for (const e of seen) e.f = 0; for (let k = 0; k < at.length; k++) for (const e of under[k]) e.f += q.f[k]; for (const e of seen) e.f /= N; const r = solve(q.T, q.shape === 'skillion' ? 0.1 : DEAR[q.shape] * 0.7, { shape: q.shape, dir: q.dir, along: q.along, q }); if (r.top - r.eaves > 1) list.push(r); }
-      list.sort((p, q) => p.c - q.c); let f = list[0]; o.fit = { ...f, list }; if (f.c > 0.8 || f.top < 1.8) continue;
-      // nearly as good with a pitched roof as with a flat one: then it is a pitched one, as most are
-      const rival = list.find(q => q.shape !== 'flat'); if (f.shape === 'flat' && rival && rival.c - f.c < 0.05) f = rival; f = list.find(q => q.shape === o.drawn.shape && q.c < f.c + 0.2) || f; const lift = believed && Math.abs(f.top - o.high) < 1.6 ? o.high : f.top; f.eaves += (lift - f.top) * 0.5; f.top = lift; set(o, f.top, asDrawn(o, { ...f, list: null }, 0));
-      if (round && o.high > f.top + 4 && steeple(o.b)) spire(o, f, seen.map(e => ({ x: top.x0 + e.i * top.d, y: top.y0 + e.j * top.d, v: (e.rest - e.share * (o.g + f.eaves) - (f.q ? e.f * (f.top - f.eaves) / f.q.T : 0)) * top.d * top.d })), records);
-      for (let k = 0; k < at.length; k++) now[at[k]] = o.g + (f.shape === 'flat' ? f.top : f.eaves + (f.top - f.eaves) * f.q.f[k] / f.q.T);
+      const all = () => { const l = [solve(0, 0, { shape: 'flat', mid: 1 })]; for (const q of shapes) { for (const e of seen) e.f = 0; let mid = 0; for (let k = 0; k < at.length; k++) { mid += q.f[k]; for (const e of under[k]) e.f += q.f[k]; } for (const e of seen) e.f /= N; l.push(solve(q.T, DEAR[q.shape] * 0.7, { shape: q.shape, dir: q.dir, along: q.along, q, mid: mid / at.length / (q.T || 1) })); } return l; }, best = l => l.reduce((p, q) => q.c < p.c ? q : p);
+      let list = null, f = null; if (believed && !round && plain > 2 && o.high > 1.2 * plain + 4) {
+        const was = believed; believed = NaN; list = all(); f = best(list); const up = o.high - f.top, peak = Math.max(...seen.map(e => e.rest / e.share)) - o.g - f.top; if (f.c < 0.8 && f.top > 1.8 && up > Math.max(4, 0.15 * f.top) && (peak > 0.3 * up || f.c < 0.45)) o.crown = true; else { believed = was; list = null; }
+      }
+      if (!list) { list = all(); f = best(list); } if (f.c > 0.8 || f.top < 1.8) { o.fit = { ...f, list }; if (o.crown) set(o, plain + 1.5, null); continue; }
+      // samples as wide as half a house say how high it is, but hardly what roof it has: the worse they fit, the more it gets the one that is usual, as steep as carpenters build it, at the height that was measured
+      const old = o.b.year < 1800, box = !old && /^(office|glass|hall|garage|canopy)$/.test(o.b.kind), holy = /church|castle/.test(o.b.kind) || o.b.year < 1650,
+        // a block of eight floors or more has a flat roof: its lifts and chimneys only look like a ridge from that far
+        block = !old && !holy && /^(flats|office|glass|other)$/.test(o.b.kind) && (o.b.levels > 7 || !(o.b.levels > 0) && plain > 26), doubt = block ? 1 : clamp((f.c - 0.06) / 0.2, 0, 1), even = f.c < 0.28 && o.wide > 3 * BLUR && list.every(q => !q.q || q.shape === 'skillion' || q.top - q.eaves < 0.12 * q.q.T), lean = q => q.c + doubt * (q.shape === 'flat' ? usual || even || block || o.m2 > 1500 ? 0 : box ? 0.08 : 0.3 : block ? 0.4 : q.shape === 'skillion' ? o.wide < 6.5 ? 0.05 : 0.3 : box || usual > 1 ? 0.05 : 0);
+      f = list.find(q => q.shape === o.drawn.shape && q.c < f.c + 0.3 * doubt) || list.reduce((p, q) => lean(q) < lean(p) ? q : p); if (f.q && doubt) {
+        const T = f.q.T, b = (f.top - f.eaves) / T, [lo, hi] = f.shape === 'skillion' ? [0.12, 0.45] : box ? [0.15, 0.6] : holy ? [0.8, 1.6] : [0.62, 1.05], at = f.eaves + b * T * f.mid; let rise = Math.min(clamp(b, lo, hi) * T, 0.6 * Math.max(3, at)); if (T > 9 && !holy) rise = Math.min(rise, 7.5); f = { ...f, eaves: at - rise * f.mid, top: at + rise * (1 - f.mid) };
+      }
+      o.fit = { ...f, list }; const lift = believed && Math.abs(f.top - o.high) < 2.4 ? o.high : f.top; f.eaves += (lift - f.top) * 0.6; f.top = lift; set(o, f.top, o.b.kind === 'tower' && !o.drawn.shape ? null : asDrawn(o, { ...f, list: null }, 0));
+      if (round && o.high > f.top + 4 && (steeple(o.b) || o.crown)) spire(o, f, seen.map(e => ({ x: top.x0 + e.i * top.d, y: top.y0 + e.j * top.d, v: (e.rest - e.share * (o.g + f.eaves) - (f.q ? e.f * (f.top - f.eaves) / f.q.T : 0)) * top.d * top.d })), records);
+      for (let k = 0; k < at.length; k++) now[at[k]] = o.g + (!f.q ? f.top : f.eaves + (f.top - f.eaves) * f.q.f[k] / f.q.T);
     }
   }
 }
@@ -555,7 +612,7 @@ function facets(F, rounds, noise = 0.06) {
  * inner: the outlines [ring, hole, ...] of its wings and towers, where the map knows them: their walls run as straight as these, but where the scan has seen them.
  * -> { w, h, d, x0, y0, c, s, z, g }: cells along the direction c, s of its walls, heights in metres above `foot` (the lowest ground around it), NaN outside, and the ground; or null when the scan does not show it.
  */
-function relief(rings, S, { step = 0.25, pad = 3, inner = [] } = {}) {
+export function relief(rings, S, { step = 0.25, pad = 3, inner = [] } = {}) {
   const { top, base, cloud } = S; let W = wallsOf(rings); const land = (x, y) => base.at(x, y), high = (x, y) => clamp((top.at(x, y) - land(x, y) - 1) / 4, 0, 1), m2 = sum(rings.map(ringArea)), as = r => ({ b: {}, m2: clamp(sum(r.map(ringArea)), 41, 3999), walls: wallsOf(r) }), push = (r, [a, b]) => r.map(q => q.map(p => [p[0] + a, p[1] + b])), shift = shiftOf((inner.length ? inner : [rings]).map(as), high, 1.6);
   rings = push(rings, shift); W = wallsOf(rings); const t = grain(W), c = Math.cos(t), s = Math.sin(t), U = rings.map(r => r.map(p => [p[0] * c + p[1] * s, p[1] * c - p[0] * s])), xs = U[0].map(p => p[0]), ys = U[0].map(p => p[1]), x0 = Math.min(...xs) - pad - 1, y0 = Math.min(...ys) - pad - 1, wide = Math.max(...xs) - x0 + pad + 1, deep = Math.max(...ys) - y0 + pad + 1;
   const d = Math.max(step, cloud ? Math.sqrt(1.8 / cloud.dense) : top.d * 0.8, Math.sqrt(wide * deep / 6e5)), w = Math.ceil(wide / d), h = Math.ceil(deep / d), F = new Field(w, h, x0, y0, d), at = (i, j) => { const u = x0 + i * d, v = y0 + j * d; return [u * c - v * s, u * s + v * c]; };
@@ -586,6 +643,22 @@ function finish(F, h) {
     const own = [o]; mark[o] = 1; for (let k = 0; k < own.length; k++) for (const q of [own[k] + 1, own[k] - 1, own[k] + w, own[k] - w]) if (z[q] > from && !mark[q]) { mark[q] = 1; own.push(q); } own.sort((p, q) => z[q] - z[p]); const high = z[own[0]]; if (high < body + (top - body) * 0.75 || own.length * d * d < 3) continue;
     const n = Math.max(3, Math.ceil(own.length * 0.45)), x = Math.round(sum(own.slice(0, n).map(q => q % w)) / n), y = Math.round(sum(own.slice(0, n).map(q => Math.floor(q / w))) / n), v = z[own[n - 1]], r = Math.sqrt(n / Math.PI); for (const q of own) { const e = Math.hypot(q % w - x, Math.floor(q / w) - y) / r; if (e < 1) z[q] = Math.max(z[q], h - (h - v) * e); }
   } return true;
+}
+
+/**
+ * How much of a building its simple roofs already explain, 0 to 1: the share of its spots where the scan lies on them, or close to them. list: what the map and the measuring know of it,
+ * [{ rings: on the plane, h, min, roof }]; of parts that stand over each other the highest counts.
+ */
+export function explained(list, S) {
+  const { top, base } = S, all = list.map(b => { const W = wallsOf(b.rings); return { b: {}, ...b, W, walls: W, m2: clamp(sum(b.rings.map(ringArea)), 41, 3999) }; }), [dx, dy] = shiftOf(all.map(({ walls, m2 }) => ({ b: {}, walls, m2 })), (x, y) => clamp((top.at(x, y) - base.at(x, y) - 1) / 4, 0, 1), 1.6), best = new Map(), d = Math.max(0.5, Math.sqrt(sum(all.map(b => sum(b.rings.map(ringArea)))) / 6000));
+  for (const { rings, W, h, min = 0, roof } of all) {
+    const X = [], Y = [], xs = rings[0].map(p => p[0]), ys = rings[0].map(p => p[1]), foot = sum(rings[0].map(p => base.at(p[0] + dx, p[1] + dy))) / rings[0].length; for (let y = Math.ceil(Math.min(...ys) / d) * d; y < Math.max(...ys); y += d) for (let x = Math.ceil(Math.min(...xs) / d) * d; x < Math.max(...xs); x += d) if (holds(rings, x, y)) { X.push(x); Y.push(y); } if (!X.length || !(foot === foot)) continue;
+    const kind = roof?.shape === 'flat' || !(roof?.h > 0.3) ? 'flat' : /gab|gambrel|round/.test(roof.shape) ? 'gabled' : roof.shape === 'skillion' ? 'skillion' : 'hipped', known = roof?.shape || '', H = kind === 'flat' ? 0 : roof.h, tries = kind === 'flat' ? [{ f: X, T: 1 }] : roofs(rings, W, X, Y).filter(q => q.shape === kind); let use = null;
+    // which way a gable looks is the business of houses.js: here the better way counts
+    for (const q of tries) { const z = X.map((x, i) => foot + h - H + H * Math.min(1, q.f[i] / q.T)), tol = 1.5 + 0.5 * H / q.T; let hit = 0; const ok = X.map((x, i) => { const v = top.at(x + dx, Y[i] + dy), good = known && Math.abs(v - z[i]) < tol; if (good) hit++; return good; }); if (!use || hit > use.hit) use = { hit, z, ok }; }
+    if (use) X.forEach((x, i) => { const k = `${Math.round(x / d)} ${Math.round(Y[i] / d)}`, was = best.get(k); if (!was || use.z[i] > was[0]) best.set(k, [use.z[i], use.ok[i]]); });
+  }
+  let good = 0; for (const [, ok] of best.values()) if (ok) good++; return best.size ? good / best.size : 0;
 }
 
 // ---- the walls of a height field
@@ -678,7 +751,7 @@ function wallsIn({ w, h, d, z, T }) {
 
 /** Cuts a chain of points into straight stretches: [{ a, b (their numbers), x, y (a point of it), c, s (which way it runs), l }], as long as no point lies more than tol beside. Directions that are nearly those of the grid become them. */
 function stretches(P, closed, tol) {
-  const n = closed ? P.length - 1 : P.length, at = k => P[k % n], off = (p, a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return l ? Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / l : Math.hypot(p[0] - a[0], p[1] - a[1]); }; let from = 0, to = n - 1, keys = [0, n - 1];
+  const n = closed ? P.length - 1 : P.length, at = k => P[k % n], off = (p, a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return l ? Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / l : Math.hypot(p[0] - a[0], p[1] - a[1]); }; let from = 0, keys = [0, n - 1];
   // a closed one begins at a corner: the point farthest out in one direction, and the one farthest from it
   if (closed) { for (let i = 1; i < n; i++) if (P[i][0] + P[i][1] * 0.37 < P[from][0] + P[from][1] * 0.37) from = i; let e = 1; for (let i = 1; i < n; i++) if (Math.hypot(at(from + i)[0] - P[from][0], at(from + i)[1] - P[from][1]) > Math.hypot(at(from + e)[0] - P[from][0], at(from + e)[1] - P[from][1])) e = i; keys = [0, e, n]; } const Q = k => at(from + k), todo = keys.slice(1).map((b, i) => [keys[i], b]);
   while (todo.length) { const [a, b] = todo.pop(); let m = -1, v = tol; for (let k = a + 1; k < b; k++) { const q = off(Q(k), Q(a), Q(b)); if (q > v) { v = q; m = k; } } if (m > 0) { keys.push(m); todo.push([a, m], [m, b]); } } keys.sort((a, b) => a - b);
@@ -692,7 +765,7 @@ function stretches(P, closed, tol) {
  * A height field as a closed solid down to `floor`, around the middle at x, y: { pos, tri, walls }. Its walls stand upright, also those between a high roof and a lower one, and run straight wherever they are nearly straight.
  * walls: the straight ones, from a to b with the building on the left: { a, b, top: where the lowest roof above it begins, foot: the ground or the highest roof before it }.
  */
-function fieldSolid(F, { x = 0, y = 0, floor = 0 } = {}) {
+export function fieldSolid(F, { x = 0, y = 0, floor = 0 } = {}) {
   const { w, h, d, x0, y0, z, c, s, g, T = new Float32Array(z.length).fill(WALL) } = F, n = w * h, { pick, tops, knot, walls, chains, OFF } = wallsIn({ w, h, d, z, T }), corner = [0, 1, w + 1, w], dx = new Float32Array(n), dy = new Float32Array(n), set = new Uint8Array(n), flat = [];
   // walls that are nearly straight become it: their cells move onto the line, by little more than a cell at most; the highest walls first, for where three meet the others have to follow
   for (const chain of chains.sort((a, b) => b.drop - a.drop)) {
@@ -752,10 +825,10 @@ function plane(l) {
 
 /**
  * One building as it was photographed from the air, cut out of the open photo model of its city: null where there is none. ringLL: its outline [[lon, lat], ...], or a list of such rings.
- * most: no more triangles than about this; h: its height in metres if somebody knows it, for spires that a photograph has lost; parts: of how many shapes the map draws it. -> { pos, tri } in metres, x east, y north, z up from the ground, the middle of the outline at 0 0; { key, title, author, licence, page, year, credit }; { size, high, away, soil: places on the ground under it and around it }.
+ * most: no more triangles than about this; h: its height in metres if somebody knows it, for spires that a photograph has lost; parts: of how many shapes the map draws it, outlines and drawn: their rings, their heights and roofs. -> { pos, tri } in metres, x east, y north, z up from the ground, the middle of the outline at 0 0; { key, title, author, licence, page, year, credit }; { size, high, away, soil: places on the ground under it and around it }.
  * It is a skin and no solid: open at the bottom, with crumbs in the air, and up to `pad` metres around the outline it also holds what stands there.
  */
-export async function cityMesh(ringLL, { signal, onProgress = () => {}, most = 300000, pad = 2, limit = 2 * LIMIT, h = 0, parts = 0, outlines = [] } = {}) {
+export async function cityMesh(ringLL, { signal, onProgress = () => {}, most = 300000, pad = 2, limit = 2 * LIMIT, h = 0, parts = 0, outlines = [], drawn = [], fine = 0 } = {}) {
   signal?.throwIfAborted(); const rings = (Array.isArray(ringLL?.[0]?.[0]) ? ringLL : [ringLL || []]).map(r => r.filter(p => Number.isFinite(p?.[0]) && Number.isFinite(p?.[1]))).filter(r => r.length > 2); if (!rings.length) return null;
   const all = rings.flat(), b = [0, 1].flatMap(i => [Math.min(...all.map(p => p[i])), Math.max(...all.map(p => p[i]))]), P = planeOf({ west: b[0], east: b[1], south: b[2], north: b[3] }), out = rings.map(r => r.map(p => P.xy(...p))), away = beside(out, wallsOf(out)); if (Math.max(...P.half) > 400) return null;
   const late = AbortSignal.timeout(limit), stop = signal ? AbortSignal.any([signal, late]) : late, X = P.half[0] + pad, Y = P.half[1] + pad;
@@ -778,10 +851,10 @@ export async function cityMesh(ringLL, { signal, onProgress = () => {}, most = 3
     const low = []; for (let i = 0; i < pos.length; i += 3) if (away(pos[i], pos[i + 1]) > 0.5) low.push(pos[i + 2]); if (low.length < 20) for (let i = 2; i < pos.length; i += 3) low.push(pos[i]); low.sort((p, q) => p - q); const g = low[Math.floor(low.length * 0.1)]; let high = 0; for (let i = 2; i < pos.length; i += 3) { pos[i] -= g; high = Math.max(high, pos[i]); }
     onProgress(1); return { pos: new Float32Array(pos), tri: new Uint32Array(tri), key: `${id}-${P.lon.toFixed(5)}-${P.lat.toFixed(5)}`, title: src.name, author: src.by, licence: src.licence, page: src.page, year: src.year, credit: credit(src), size: [2 * P.half[0], 2 * P.half[1]], high, away, soil: around(pos, away, P.half) };
   }
-  // no photo model: a church or a castle as the laser saw it. The Czech surface comes from photographs too, and is worth less than a building that somebody has drawn part by part
+  // no photo model: a church or a castle as the laser saw it. The Czech surface comes from photographs too, and is worth less than a building that somebody has drawn part by part, or that a plain roof explains
   const own = cloudFor(P, P.half.map(v => v + 24)); if (!own && (parts >= 6 || !czech(P.lon, P.lat) || !within(P, SOURCES.cuzk.where))) return null;
   const dx = 9 / R / RAD / P.k, dy = 9 / R / RAD, S = await loadSurface({ west: b[0] - dx, east: b[1] + dx, south: b[2] - dy, north: b[3] + dy }, { step: 0.25, signal, limit, onProgress: v => onProgress(v * 0.8) });
-  if (!S?.top || !S.base || S.top.d > 0.6) return null; const flat = l => l.map(r => r.map(p => S.plane.xy(...p))), F = relief(flat(rings), S, { inner: outlines.map(flat) }); if (!F) return null; if (!S.cloud && finish(F, h)) F.T = steps({ ...F, z: F.z.map((v, o) => v === v ? v : F.g[o]) }); const [mx, my] = S.plane.xy(P.lon, P.lat), x = mx + F.shift[0], y = my + F.shift[1], land = (a, b) => S.base.at(a + x, b + y) - F.foot, low = F.z.reduce((a, v) => v < a ? v : a, 9), m = fieldSolid(F, { x, y, floor: low < 1 ? low - 1 : 0 }), src = SOURCES[S.source === 'laser' ? 'pamiatky' : S.source]; let high = 0; for (let i = 2; i < m.pos.length; i += 3) high = Math.max(high, m.pos[i]);
+  if (!S?.top || !S.base || S.top.d > 0.6) return null; const flat = l => l.map(r => r.map(p => S.plane.xy(...p))); if (!own && drawn.length && explained(drawn.map((b, i) => ({ ...b, rings: flat(outlines[i]) })), S) > 0.6) return null; const F = relief(flat(rings), S, { inner: outlines.map(flat) }); if (!F) return null; const grown = !S.cloud && finish(F, h); if (grown) F.T = steps({ ...F, z: F.z.map((v, o) => v === v ? v : F.g[o]) }); const [mx, my] = S.plane.xy(P.lon, P.lat), x = mx + F.shift[0], y = my + F.shift[1], land = (a, b) => S.base.at(a + x, b + y) - F.foot, low = F.z.reduce((a, v) => v < a ? v : a, 9), solid = { x, y, floor: low < 1 ? low - 1 : 0 }, flatly = (await import('./planes.js')).planar(F, { ...solid, fine }), m = flatly || fieldSolid(F, solid), src = SOURCES[S.source === 'laser' ? 'pamiatky' : S.source]; let high = 0; for (let i = 2; i < m.pos.length; i += 3) { if (grown && m.pos[i] > h) m.pos[i] = h; high = Math.max(high, m.pos[i]); }
   const soil = spots(away, P.half, 4).map(p => [...p, land(...p)]).filter(p => p[2] === p[2]);
-  onProgress(1); return { ...m, solid: true, key: `${S.source}-${P.lon.toFixed(5)}-${P.lat.toFixed(5)}`, title: src.name, author: src.by, licence: src.licence, page: src.page, year: S.year, credit: S.credit, size: [2 * P.half[0], 2 * P.half[1]], high, away, soil, cell: F.d };
+  onProgress(1); return { ...m, solid: true, clean: !!flatly, key: `${S.source}-${P.lon.toFixed(5)}-${P.lat.toFixed(5)}`, title: src.name, author: src.by, licence: src.licence, page: src.page, year: S.year, credit: S.credit, size: [2 * P.half[0], 2 * P.half[1]], high, away, soil, cell: F.d };
 }

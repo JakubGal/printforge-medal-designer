@@ -2,6 +2,8 @@
 // Walls and roofs are cut into triangles right here, without the solid-geometry library, so that a whole old town takes about a second. Close up, from about half a
 // millimetre per metre on, everything that stands out is added: frames, sills, cornices, tiles, dormers, buttresses (second half of this file).
 import { ringArea, simplify } from './geo.js';
+import { treeRows } from './trees.js';
+import { rounded, turned, sure, moved, along, steps, bend, hub } from './round.js';
 
 /** mm, what a resin printer still shows: widths of a window and of the wall beside it, depth of a window, width of a parapet and of the tip of a spire. */
 const MIN = { window: 0.12, pier: 0.12, deep: 0.09, rib: 0.15, tip: 0.2 };
@@ -40,7 +42,7 @@ const touching = (r, q) => r.some((a, i) => q.some((c, j) => meeting(a, r[(i + 1
 function curves(r, least) {
   const n = r.length; if (n < 9) return r; const len = r.map((p, i) => Math.hypot(r[(i + 1) % n][0] - p[0], r[(i + 1) % n][1] - p[1]));
   // corners at which a curve goes on: short walls on both sides, and not much of a turn
-  const on = r.map((p, i) => { const h = (i + n - 1) % n, a = r[h], b = r[(i + 1) % n]; return Math.max(len[h], len[i]) < 1.3 * least && ((p[0] - a[0]) * (b[0] - p[0]) + (p[1] - a[1]) * (b[1] - p[1])) / (len[h] * len[i]) > 0.8; });
+  const on = r.map((p, i) => { const h = (i + n - 1) % n, a = r[h], b = r[(i + 1) % n]; return !p[2] && !a[2] && Math.max(len[h], len[i]) < 1.3 * least && ((p[0] - a[0]) * (b[0] - p[0]) + (p[1] - a[1]) * (b[1] - p[1])) / (len[h] * len[i]) > 0.8; });
   const first = on.indexOf(false), loop = first < 0, at = i => r[((loop ? 0 : first) + i) % n], out = [];
   for (let i = 0, j; i < n; i = j) {
     out.push(at(i)); for (j = i + 1; j < n && on[((loop ? 0 : first) + j) % n]; j++); const way = [0]; for (let q = i; q < j; q++) way.push(way.at(-1) + Math.hypot(at(q + 1)[0] - at(q)[0], at(q + 1)[1] - at(q)[1])); const all = way.at(-1);
@@ -52,19 +54,19 @@ function curves(r, least) {
   }
   return out;
 }
-/** An outline without doubled, needless and crossing points, counter-clockwise; null when nothing useful is left. */
-function neat(ring, least = 0) {
+/** An outline without doubled, needless and crossing points, counter-clockwise; null when nothing useful is left. how: what tells round walls from straight ones, see round.js; they get their bow as a third number. */
+function neat(ring, least = 0, how = null) {
   let r = []; const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); for (const p of ring || []) if (Number.isFinite(p?.[0] + p?.[1]) && (!r.length || far(p, r.at(-1)) > FINE)) r.push([p[0], p[1]]); while (r.length > 1 && far(r[0], r.at(-1)) <= FINE) r.pop();
   if (r.length < 3) return null;
   // simplified in two halves that meet at points which are corners for certain
   const most = k => { let d = -1, j = 0; r.forEach((p, i) => { const q = far(p, r[k]); if (q > d) { d = q; j = i; } }); return j; }, a = most(0), b = most(a), i = Math.min(a, b), j = Math.max(a, b); r = [...simplify(r.slice(i, j + 1), FINE).slice(0, -1), ...simplify([...r.slice(j), ...r.slice(0, i + 1)], FINE).slice(0, -1)];
   // steps shorter than a pixel and needles without any width
   for (let k = 0; k < r.length && r.length > 2;) { const n = r.length, p = r[(k + n - 1) % n], q = r[k], s = r[(k + 1) % n], u = far(p, q), v = far(q, s), dot = ((q[0] - p[0]) * (s[0] - q[0]) + (q[1] - p[1]) * (s[1] - q[1])) / (u * v || 1); if (v < 0.025 || dot < -0.9995 || Math.abs(side(p, q, s)) < 1e-9) { r.splice(k, 1); k = Math.max(0, k - 2); } else k++; }
-  if (least) r = curves(r, least);
+  if (how) { if (r.length > 2 && ringArea(r) < 0) r.reverse(); r = rounded(r, { ...how, least }); } if (least) r = curves(r, least);
   // where it crosses itself, only the bigger part stays
   for (let round = 0; r.length > 2; round++) {
     let hit = null; const n = r.length; for (let k = 0; k < n && !hit; k++) for (let m = k + 2; m < n; m++) { if (!k && m === n - 1) continue; const x = meeting(r[k], r[k + 1], r[m], r[(m + 1) % n]); if (x) { hit = [k, m, x]; break; } }
-    if (!hit) return ringArea(r) > 0 ? r : r.reverse(); if (round > 30) return null;
+    if (!hit) return sure(ringArea(r) > 0 ? r : turned(r)); if (round > 30) return null;
     const [k, m, x] = hit, one = [x, ...r.slice(k + 1, m + 1)], two = [x, ...r.slice(m + 1), ...r.slice(0, k + 1)]; r = (Math.abs(ringArea(one)) > Math.abs(ringArea(two)) ? one : two).filter((p, q, l) => far(p, l[(q + 1) % l.length]) > FINE);
   }
   return null;
@@ -75,13 +77,13 @@ function wider(r, d) {
   return neat(o) || r;
 }
 /** Outline and courtyards of a building, clean and apart from each other. Yards too narrow for the resin to run out are filled. */
-function outlines(rings, least, need) {
+function outlines(rings, least, need, how) {
   // a mast or a thin chimney grows first, it is too small to be tidied up
   let raw = rings[0].filter(p => Number.isFinite(p?.[0] + p?.[1])); const w = raw.length > 2 ? widthOf(raw) : 0; if (w > 0.03 && w < 0.12 && w < need && Math.abs(ringArea(raw)) < 2.5 * w * w) { const cx = raw.reduce((s, p) => s + p[0], 0) / raw.length, cy = raw.reduce((s, p) => s + p[1], 0) / raw.length; raw = raw.map(p => [cx + (p[0] - cx) * need / w, cy + (p[1] - cy) * need / w]); }
-  const outer = neat(raw, least); if (!outer || ringArea(outer) < 0.004) return null; const out = [outer];
+  const outer = neat(raw, least, how); if (!outer || ringArea(outer) < 0.004) return null; const out = [outer];
   for (const h of rings.slice(1)) {
-    let r = neat(h, least); if (!r || widthOf(r) < 0.3) continue; const n = r.length, cx = r.reduce((s, p) => s + p[0], 0) / n, cy = r.reduce((s, p) => s + p[1], 0) / n, apart = q => q.every(p => inside(outer, p[0], p[1])) && !out.some((o, i) => touching(q, o) || q.some(p => o.some((a, j) => away(p, a, o[(j + 1) % o.length]) < 0.1)) || o.some(p => q.some((a, j) => away(p, a, q[(j + 1) % q.length]) < 0.1)) || (i && (inside(o, ...q[0]) || inside(q, ...o[0]))));
-    for (const k of [1, 0.95, 0.88, 0.8]) { const q = k < 1 ? r.map(p => [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k]) : r; if (apart(q)) { out.push(q.reverse()); break; } }
+    let r = neat(h, least, how); if (!r || widthOf(r) < 0.3) continue; const n = r.length, cx = r.reduce((s, p) => s + p[0], 0) / n, cy = r.reduce((s, p) => s + p[1], 0) / n, apart = q => q.every(p => inside(outer, p[0], p[1])) && !out.some((o, i) => touching(q, o) || q.some(p => o.some((a, j) => away(p, a, o[(j + 1) % o.length]) < 0.1)) || o.some(p => q.some((a, j) => away(p, a, q[(j + 1) % q.length]) < 0.1)) || (i && (inside(o, ...q[0]) || inside(q, ...o[0]))));
+    for (const k of [1, 0.95, 0.88, 0.8]) { const q = k < 1 ? moved(r, cx * (1 - k), cy * (1 - k), k) : r; if (apart(q)) { out.push(turned(q)); break; } }
   }
   return out;
 }
@@ -111,11 +113,25 @@ class Solid {
       if (this.volume(t0) < 0) for (let i = t0; i < this.t.length; i += 3) { const a = this.t[i + 1]; this.t[i + 1] = this.t[i + 2]; this.t[i + 2] = a; }
     }, into);
   }
+  /** Bends every piece that stands on a round wall, but not the body, which has been bent already. */
+  bow(walls) {
+    const L = this.shells, end = [...L.slice(1).map(q => [q.p, q.t]), [this.d.length, this.t.length]], p = this.p, d = this.d, t = this.t, n0 = end[0][0], put = (to, from, add = 0) => { for (const v of from) to.push(v + add); }, reach = walls.map(w => { const { x, y, r, a, da } = w.bow, P = [a, a + da / 2, a + da].map(q => [x + Math.cos(q) * r, y + Math.sin(q) * r]), m = 1.5 * (w.outer + w.inner); return [Math.min(...P.map(q => q[0])) - m, Math.min(...P.map(q => q[1])) - m, Math.max(...P.map(q => q[0])) + m, Math.max(...P.map(q => q[1])) + m]; });
+    this.p = p.slice(0, n0 * 3); this.d = d.slice(0, n0); this.t = t.slice(0, end[0][1]);
+    for (let i = 1; i < L.length; i++) {
+      const q = L[i], [P, T] = end[i], b = [1e9, 1e9, -1e9, -1e9]; for (let j = q.p * 3; j < P * 3; j += 3) { b[0] = Math.min(b[0], p[j]); b[1] = Math.min(b[1], p[j + 1]); b[2] = Math.max(b[2], p[j]); b[3] = Math.max(b[3], p[j + 1]); }
+      const pos = p.slice(q.p * 3, P * 3), deep = d.slice(q.p, P), tri = t.slice(q.t, T).map(v => v - q.p), near = walls.filter((_, k) => reach[k][0] < b[2] && reach[k][2] > b[0] && reach[k][1] < b[3] && reach[k][3] > b[1]); if (near.length) bend(pos, deep, tri, near); q.p = this.d.length; q.t = this.t.length; put(this.p, pos); put(this.d, deep); put(this.t, tri, q.p);
+    }
+  }
+  /** Takes out the points that no triangle needs any more. */
+  tidy() {
+    const n = this.d.length, used = new Uint8Array(n); for (const v of this.t) used[v] = 1; if (!used.includes(0)) return; const to = new Uint32Array(n + 1), p = this.p, d = this.d; let o = 0;
+    for (let i = 0; i < n; i++) { to[i] = o; if (!used[i]) continue; p[o * 3] = p[i * 3]; p[o * 3 + 1] = p[i * 3 + 1]; p[o * 3 + 2] = p[i * 3 + 2]; d[o++] = d[i]; } to[n] = o; p.length = o * 3; d.length = o; this.t = this.t.map(v => to[v]); for (const q of this.shells) q.p = to[q.p];
+  }
   mesh() { const pos = new Float32Array(this.p.length); for (let i = 0; i < pos.length; i += 3) { pos[i] = this.p[i] + this.x; pos[i + 1] = this.p[i + 1] + this.y; pos[i + 2] = this.p[i + 2]; } return { pos, tri: new Uint32Array(this.t) }; }
 }
 
 /** Cuts a flat area into triangles: rings of [x, y, number], the outer one counter-clockwise, holes clockwise. Gives the numbers, three by three. */
-function tile(rings) {
+export function tile(rings) {
   let r = rings[0]; const rest = rings.slice(1), same = (a, b) => a[0] === b[0] && a[1] === b[1], turn = (l, i, q) => { const a = l[(i + l.length - 1) % l.length], b = l[i], c = l[(i + 1) % l.length], u = side(a, b, q) > 0, v = side(b, c, q) > 0; return side(a, b, c) > 0 ? u && v : u || v; };
   // a hole is joined to the outline by the shortest line that crosses nothing
   while (rest.length) {
@@ -175,7 +191,7 @@ const four = (S, a, b, c, d) => { if (side(a, b, c) > 1e-9 && side(a, c, d) > 1e
  * The outline moving inwards, the way a hipped roof grows. Every edge keeps its direction and runs at its own speed (0: the wall of a gable). Edges that have become
  * too short go away, corners that run into another edge cut the area in two, and each edge leaves its face of the roof behind: always closed, whatever the outline.
  */
-class Front {
+export class Front {
   constructor(rings, rnd) {
     this.pts = []; this.faces = []; this.loops = []; this.t = this.top = 0; let wall = 0;
     for (const r of rings) {
@@ -230,7 +246,7 @@ function rings(ids) {
  * Points closer together than the printer can show become one (seen from above: a steep roof only stretches the gap), and faces that are only a line go away. A corner of a face without any width goes to the face beside it,
  * so that no slivers stay.
  */
-function weld(pts, faces, loops) {
+export function weld(pts, faces, loops) {
   const up = pts.map((_, i) => i), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }; let any = false;
   const join = ids => ids.forEach((p, i) => { const a = root(p), b = root(ids[(i + 1) % ids.length]); if (a !== b && Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]) < NEAR && Math.abs(pts[a][2] - pts[b][2]) < 5 * NEAR) { up[Math.max(a, b)] = Math.min(a, b); any = true; } });
   for (const f of faces) join(f.ids); for (const l of loops) join(l); const thin = ids => rings(ids.map(root).filter((a, i, l) => a !== l[(i + 1) % l.length]));
@@ -249,7 +265,7 @@ const sound = (loops, pts) => {
   return loops.every(l => l.every((k, i) => { const a = pts[l[(i + l.length - 1) % l.length]], b = pts[k], c = pts[l[(i + 1) % l.length]], ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1]; return ux * vx + uy * vy > -0.9995 * Math.hypot(ux, uy) * Math.hypot(vx, vy); }));
 };
 /** Loops as areas: each outer ring with the holes that lie in it. */
-function areas(loops, pts) {
+export function areas(loops, pts) {
   const at = loops.map(l => l.map(i => [pts[i][0], pts[i][1], i])), out = at.filter(l => ringArea(l) > 0).map(l => [l]);
   for (const h of at) if (ringArea(h) <= 0) { const o = out.filter(a => inside(a[0], h[0][0], h[0][1])).sort((a, b) => ringArea(a[0]) - ringArea(b[0]))[0]; if (!o) fail('a hole outside'); o.push(h); }
   return out;
@@ -285,6 +301,9 @@ function rise(b, shape, span, all, rnd) {
   const rest = all - num(b.levels) * 2.7; return b.levels > 0 && !b.part && !(b.min > 0) && WALLS[kind] === HOME && rest > 1.2 ? Math.min(h, rest) : h;
 }
 
+/** How high the roof of a house gets when the map does not say it, metres. */
+export const roofUp = (b, shape, s) => shape === 'flat' ? 0 : rise({ ...b, min: 0 }, shape, widthOf(b.rings[0]) / s, num(b.h, 6), () => 0.5);
+
 /** Which walls carry a gable: party walls and, unless `only` those are wanted, the ends of the wings. */
 function gables(W, faces, b, s, shut, rnd, only) {
   const good = w => w.turn > 0.6 && W[w.n].turn > 0.6 && W[w.p].ux * W[w.n].ux + W[w.p].uy * W[w.n].uy < -0.75, a = b.roof?.dir, dir = a === null || a === undefined || a === '' || !Number.isFinite(+a) ? null : [Math.cos(a * RAD), Math.sin(a * RAD)], fall = w => Math.abs(w.nx * dir[0] + w.ny * dir[1]);
@@ -303,7 +322,7 @@ const PROFILE = { mansard: (H, T) => { const t = clamp(0.7 * H / 2.6, T * 0.06, 
 /** Rings of an onion: [height, width]; it never leans out more than the resin can carry. */
 const ONION = [[0.05, 0.86], [0.13, 0.95], [0.22, 1.02], [0.31, 1.0], [0.41, 0.86], [0.5, 0.64], [0.59, 0.42], [0.69, 0.25], [0.82, 0.13]];
 /** A smooth line through points, with n parts between two of them. */
-const rounded = (l, n) => n < 2 ? l : l.flatMap((p, i) => { const a = l[i - 1] || [0, 1], b = l[i - 2] || a, c = l[i + 1] || p; return Array.from({ length: n }, (_, j) => { const t = (j + 1) / n; return [0, 1].map(k => a[k] + (p[k] - b[k]) * t / 2 + (2 * b[k] - 5 * a[k] + 4 * p[k] - c[k]) * t * t / 2 + (3 * a[k] - b[k] - 3 * p[k] + c[k]) * t * t * t / 2); }); });
+const flowing = (l, n) => n < 2 ? l : l.flatMap((p, i) => { const a = l[i - 1] || [0, 1], b = l[i - 2] || a, c = l[i + 1] || p; return Array.from({ length: n }, (_, j) => { const t = (j + 1) / n; return [0, 1].map(k => a[k] + (p[k] - b[k]) * t / 2 + (2 * b[k] - 5 * a[k] + 4 * p[k] - c[k]) * t * t / 2 + (3 * a[k] - b[k] - 3 * p[k] + c[k]) * t * t * t / 2); }); });
 
 /**
  * A roof on the outline: { pts: [x, y, z], first the corners of the outline; faces: triangles of numbers; hold, ends: faces of the roof and of gables that are still whole }. It throws
@@ -313,7 +332,7 @@ function roofOn(shape, o) {
   const { rs, W, m, rnd, top, tall, s, e, b, shut } = o, n = W.length, corners = rs.flat(); let H = 0;
   const flatTop = (pts, loops, faces) => { for (const q of areas(loops, pts)) faces.push(...tile(q)); return true; };
   if (shape === 'flat') {
-    const faces = [], pts = corners.map(p => [p[0], p[1], top]), all = pts.map((_, i) => i); let at = 0; const plain = rs.map(r => all.slice(at, at += r.length)), high = ['garage', 'shed', 'canopy'].includes(b.kind) ? 0 : Math.min(o.near ? clamp(0.65 * s * e, 0.12, 2) : clamp(0.9 * s * e, 0.08, 0.3), o.room * 0.4);
+    const faces = [], pts = corners.map(p => [p[0], p[1], top]), all = pts.map((_, i) => i); let at = 0; const plain = rs.map(r => all.slice(at, at += r.length)), high = ['garage', 'shed', 'canopy'].includes(b.kind) || m.rib > 1.1 * s ? 0 : Math.min(o.near ? clamp(0.65 * s * e, 0.12, 2) : clamp(0.9 * s * e, 0.08, 0.3), o.room * 0.4);
     if (high > 0.05) for (const wide of [1, 1.15, 1.3]) try {
       const f = new Front(rs, rnd), across = Math.max(m.rib, o.near ? 0.3 * s : 0) * wide; if (!f.run(across) || !f.loops.length) break; const [fs, ls] = weld(f.pts.map(p => [p[0], p[1], 0]), f.faces, f.loops.map(l => l.map(q => q.s))); if (!ls.length || Math.max(...ls.map(l => widthOf(l.map(i => f.pts[i])))) < 0.35) break;
       if (sound(ls, f.pts)) {
@@ -336,7 +355,7 @@ function roofOn(shape, o) {
     const mid = [[cx, cy], peak].find(p => sees(p[0], p[1]) > T0 * 0.4);
     if (mid) {
       const w = 2 * sees(mid[0], mid[1]), tip = Math.min(0.9, m.tip / w); H = tall(w / s); const far = Math.max(...W.map(q => (mid[0] - q.x) * q.nx + (mid[1] - q.y) * q.ny)), round = Math.min(1, 0.8 * H / far);
-      const fine = o.near ? 3 : 1, steps = shape === 'dome' ? Array.from({ length: 9 * fine }, (_, i) => [Math.sin((i + 1) * 9.3 / fine * RAD), Math.cos((i + 1) * 9.3 / fine * RAD)]) : shape === 'onion' ? rounded(ONION, fine).map(([h, k]) => [h, k > 0.8 ? 1 + (k - 1) * round : k]) : []; for (const q of steps) if (q[1] < tip) q[1] = tip;
+      const fine = o.near ? 3 : 1, steps = shape === 'dome' ? Array.from({ length: 9 * fine }, (_, i) => [Math.sin((i + 1) * 9.3 / fine * RAD), Math.cos((i + 1) * 9.3 / fine * RAD)]) : shape === 'onion' ? flowing(ONION, fine).map(([h, k]) => [h, k > 0.8 ? 1 + (k - 1) * round : k]) : []; for (const q of steps) if (q[1] < tip) q[1] = tip;
       const list = [...steps.filter((q, i) => q[1] > tip || !i || steps[i - 1][1] > tip), ...(shape === 'dome' ? [] : [[1, tip]])], z0 = top - H;
       const lift = shape === 'dome' ? 1 / list.at(-1)[0] : 1, levels = list.map(([h, k]) => [z0 + H * Math.min(1, h * lift), k]); levels.foot = z0;
       const tiers = levels => { const pts = corners.map(p => [p[0], p[1], z0]), faces = []; let last = corners.map((_, i) => i); for (const [z, k] of levels) { const ring = r.map(p => pts.push([mid[0] + (p[0] - mid[0]) * k, mid[1] + (p[1] - mid[1]) * k, z]) - 1); ring.forEach((a, i) => { const j = (i + 1) % n; faces.push(last[i], last[j], ring[j], last[i], ring[j], a); }); last = ring; } flatTop(pts, [last], faces); return { pts, faces }; };
@@ -491,7 +510,6 @@ function edge({ u0, u1, z0, z1, arch, n = 6 }) {
 /** The whole edge of an opening, counter-clockwise from its lower left corner. */
 const rim = q => { const [low, high] = edge(q); return [...low, ...high.slice().reverse()]; };
 /** How high an opening is above the point u. */
-const crown = (q, u) => { const h = edge(q)[1]; let i = 0; while (i + 2 < h.length && u > h[i + 1][0]) i++; const a = h[i], b = h[i + 1]; return a[1] + (b[1] - a[1]) * clamp((u - a[0]) / (b[0] - a[0] || 1), 0, 1); };
 
 /** A box in front of a wall. */
 const cube = (S, at, u0, u1, n0, n1, z0, z1, role) => S.loft([n0, n1].map(n => [at(u0, n, z0), at(u1, n, z0), at(u1, n, z1), at(u0, n, z1)]), { role });
@@ -564,24 +582,26 @@ const holy = (list, rnd) => { const text = list.map(b => b.style || '').join(' '
 const PITCHED = /gab|hip|mans|pyr|dome|onion|cone|gambrel/;
 /**
  * One look for all parts of a building: called once with all records it gives `look` to those that have company, because a tower alone cannot know that it stands at a baroque church.
+ * And `round` to a piece of a tower that has only eight corners when the piece above or below it, just as wide, is drawn as a circle.
  */
 export function family(list) {
   const all = new Map(); for (const b of list) { const k = b.of ?? b.id; if (!all.has(k)) all.set(k, []); all.get(k).push(b); }
   for (const [id, l] of all) {
     if (l.length < 2) continue; const has = k => l.some(b => b.kind === k), year = l.map(b => num(b.year)).find(Boolean) || 0, old = year ? year < 1946 : l.some(b => PITCHED.test(b.roof?.shape)), look = has('church') ? holy(l, dice(id, 'holy')) : has('castle') ? 'castle' : old ? 'town' : has('flats') ? 'panel' : has('office') || has('glass') || has('hall') ? 'modern' : ''; for (const b of l) if (look) b.look = look;
+    const hubs = l.map(b => hub(b.rings?.[0])); hubs.forEach((h, i) => { if (h && h.n < 12 && l.some((q, j) => { const g = hubs[j]; return j !== i && g && (g.n > 11 || q.round || q.roof?.shape === 'cone') && Math.max(g.r, h.r) < 1.3 * Math.min(g.r, h.r) && Math.hypot(g.x - h.x, g.y - h.y) < 0.12 * h.r; })) l[i].round = true; });
   }
   return list;
 }
 
 /** The style of a building: from its year or its architecture when the map knows them, else from its kind, its floors, its roof and its neighbours; the rest is thrown once for every house. */
 function styleOf(b, o, shape, next) {
-  const rnd = dice(b.of ?? b.id ?? '', 'style'), kind = b.kind || 'other', year = num(b.year), text = String(b.style || '').toLowerCase(), floors = num(b.levels) || Math.round(o.all / o.k / 3.2), flat = shape === 'flat', old = year ? year < 1946 : !flat, area = o.area / (o.s * o.s); let name;
+  const rnd = dice(b.of ?? b.id ?? '', 'style'), kind = b.kind || 'other', year = num(b.year), text = String(b.style || '').toLowerCase(), floors = num(b.levels) || Math.round(o.all / o.k / 3.2), flat = shape === 'flat', old = year ? year < 1946 : /modern|function|brutal|contemp|international/.test(text) && !/nouveau/.test(text) ? false : /goth|baro|roco|renais|class|nouveau|secess|roman|histori|eclect/.test(text) || !flat, area = o.area / (o.s * o.s); let name;
   if (['garage', 'shed', 'canopy'].includes(kind)) name = 'garage'; else if (kind === 'chimney' || kind === 'glass') name = kind;
-  else if (kind === 'tower') name = b.look && b.look !== 'town' ? b.look : b.look ? 'baroque' : /goth/.test(text) ? 'gothic' : flat && (o.all > 60 || o.span / o.s > 15) ? 'modern' : /onion|dome/.test(shape) ? 'baroque' : 'tower';
+  else if (kind === 'tower') name = b.look && b.look !== 'town' ? b.look : b.fort === 'castle' ? 'castle' : /goth/.test(text) || year && year < 1580 ? 'gothic' : b.look ? 'baroque' : flat && (o.all > 60 || o.span / o.s > 15) ? 'modern' : /onion|dome/.test(shape) ? 'baroque' : 'tower';
   else if (kind === 'hall' && b.look !== 'castle') name = kind; else if (b.look) name = b.look; else if (kind === 'church') name = holy([{ ...b, roof: { shape } }], rnd); else if (kind === 'castle') name = kind;
-  else if (kind === 'office') name = old ? 'town' : 'modern'; else if (kind === 'flats') name = old && !(floors > 6 && !next) ? 'town' : 'panel';
+  else if (kind === 'office') name = old && floors < 10 ? 'town' : 'modern'; else if (kind === 'flats') name = old && !(floors > 6 && !next) ? 'town' : 'panel';
   else name = next > 0 && floors > 1 && old ? 'town' : floors > 4 ? 'panel' : (year ? year > 1955 : rnd() < 0.2) ? 'villa' : kind === 'other' && area > 500 ? (old ? 'town' : 'modern') : 'village';
-  const L = { name, ...LOOKS[name] }; for (const q of ['wide', 'step']) if (L[q]) L[q] = from2(L[q], rnd); if (L.bars) L.bars = pick(L.bars, rnd);
+  const sacred = kind === 'church' || ['gothic', 'baroque', 'chapel'].includes(b.look), L = { name, ...LOOKS[name], clock: !!b.clock || sacred && b.fort !== 'castle' }; if (!sacred) L.buttress = false; for (const q of ['wide', 'step']) if (L[q]) L[q] = from2(L[q], rnd); if (L.bars) L.bars = pick(L.bars, rnd);
   if (name === 'village') { L.trim = rnd() < 0.65 ? L.trim : 0; L.shutters = rnd() < 0.3; L.porch = rnd() < 0.45; }
   if (name === 'town') { L.hood = pick(['flat', 'flat', 'gable', ''], rnd); L.segment = rnd() < 0.2; L.quoins = rnd() < 0.4; L.dormers = rnd() < 0.5; L.shop = next > 0 && kind !== 'office'; L.rustic = !L.shop && rnd() < 0.5; }
   if (name === 'gothic' || name === 'baroque') L.cover = rnd() < 0.8 ? 'tile' : 'seam'; if (name === 'panel' || name === 'modern') { L.balcony = kind !== 'office' && rnd() < 0.5; L.loggia = kind === 'flats' && !L.balcony; }
@@ -607,7 +627,9 @@ function apertures(b, c, o, L) {
   const D = o.deep, clear = w => { const e = (t, v) => { const a = Math.atan2(t.turn, t.bend) / 2; return a > 0 && o.dull(v) ? m.pier / 2 : a > 0 ? (m.pier / 2 + D * Math.sin(a)) / Math.cos(a) : Math.max(m.pier * -Math.sin(a) * 1.4, m.pier / 2 / Math.cos(a)); }; return Math.max(e(w, W[w.p]), e(W[w.n], W[w.n]), Math.min(X(0.4), w.len * 0.16)) + 1e-6; };
   const roof = (w, u) => o.over ? Math.min(o.over(w.x + w.ux * u, w.y + w.uy * u), o.over(w.x + w.ux * u + w.nx * D, w.y + w.uy * u + w.ny * D)) : o.zs[w.a];
   const ok = (w, q) => q.u1 - q.u0 > m.window * 0.99 && q.z1 - q.z0 > m.window * 0.99 && q.z0 > (raised ? from : ground(w, (q.u0 + q.u1) / 2)) + 0.03 && q.z1 < Math.min(roof(w, q.u0), roof(w, q.u1)) - 0.05 && room[w.i].some(r => q.u0 >= r[0] - 1e-6 && q.u1 <= r[1] + 1e-6) && free(w, (q.u0 + q.u1) / 2, (q.z0 + q.z1) / 2) && free(w, q.u0, q.z0) && free(w, q.u1, q.z0) && free(w, (q.u0 + q.u1) / 2, q.z1);
-  const put = (w, row) => { const r = row.filter(q => ok(w, q)); if (r.length) out[w.i].push(r); return r; }, item = (u, V, z0, z1, more) => ({ u0: u - V / 2, u1: u + V / 2, z0, z1, n: clamp(2 * Math.round(V / 0.4), 6, 16), ...more });
+  /** The surround of an opening ends below the eaves as well, or it comes out of the roof as a white dash. */
+  const tuck = (w, q) => { const over = q.trim && o.H ? q.z1 + q.trim + Y(0.12, 2 * m.line) + 0.03 - Math.min(roof(w, q.u0), roof(w, q.u1)) : 0; if (!(over > 0)) return; const d = Math.min(over, 0.3 * (q.z1 - q.z0)); if (q.type === 'window' && q.z0 - d > from + Y(0.5)) q.z0 -= d; q.z1 -= d; if (over > d) q.trim = Math.max(0, q.trim - over + d); };
+  const put = (w, row) => { const r = row.filter(q => { tuck(w, q); return ok(w, q); }); if (r.length) out[w.i].push(r); return r; }, item = (u, V, z0, z1, more) => ({ u0: u - V / 2, u1: u + V / 2, z0, z1, n: clamp(2 * Math.round(V / 0.4), 6, 16), ...more });
   // the front: the wall with the most open space before it, then the longest one. A direction in the record wins
   const wide = w => { let d = 0; for (const q of [2, 4, 7, 11]) { if (![0.3, 0.5, 0.7].every(t => free(w, w.len * t, from + Y(1.5), q * s))) break; d = q; } return d; }, look = Number.isFinite(b.front) ? w => -(w.nx * Math.cos(b.front * RAD) + w.ny * Math.sin(b.front * RAD)) * 40 : () => 0;
   const doors = raised ? [] : W.filter(w => w.a < o.n && w.len > X(2.2) && free(w, w.len / 2, from + Y(1.2))).map(w => [w, look(w) + wide(w) * 1.2 + Math.min(18, w.len / s)]).sort((p, q) => q[1] - p[1]).map(p => p[0]), front = o.front = doors[0] || null;
@@ -621,7 +643,7 @@ function apertures(b, c, o, L) {
     // a band of windows under the roof, broken by posts, and a gate in the shorter wall that is free
     const h = clamp(high * 0.2, m.window, Y(1.8, m.window)), z1 = low - Y(0.7, 0.12), gate = doors.slice().sort((p, q) => p.len - q.len).find(w => w.len > X(7)); if (o.tank) return out;
     for (const w of W) {
-      const P = Math.max(m.pier, X(0.5, m.rib * 1.6)), ax = axes(w, L.step * s - P, L.step * s, clear(w), P), V = Math.min(ax.length > 1 ? ax[1] - ax[0] - P : L.step * s - P, 2 * ((ax[0] || 0) - clear(w))), rows = []; if (!ax.length || V < m.window) continue; o.posts ||= []; if (ax.length > 1) o.posts.push([w, ax.slice(1).map((u, i) => (u + ax[i]) / 2), P * 0.62]);
+      const P = Math.max(m.pier, X(0.5, m.rib * 1.6)), ax = axes(w, L.step * s - P, L.step * s, clear(w), P), V = Math.min(ax.length > 1 ? ax[1] - ax[0] - P : L.step * s - P, 2 * ((ax[0] || 0) - clear(w))); if (!ax.length || V < m.window) continue; o.posts ||= []; if (ax.length > 1) o.posts.push([w, ax.slice(1).map((u, i) => (u + ax[i]) / 2), P * 0.62]);
       if (w === gate && !raised) { const mid = ax.reduce((p, q) => Math.abs(q - w.len / 2) < Math.abs(p - w.len / 2) ? q : p), G = Math.min(V, X(4)), top = Math.min(z1 - h - Y(0.5, 0.2), from + Y(4.2)); if (top - from > Y(2.4)) put(w, [item(mid, G, ground(w, mid) + 0.04, top, { type: 'gate', deep: Math.min(D, X(0.2, m.deep)) })]); }
       if (z1 - h > from + 0.1) put(w, ax.map(u => item(u, V, z1 - h, z1, { type: 'window', bars: 'many' })));
     }
@@ -643,7 +665,8 @@ function apertures(b, c, o, L) {
       ax.forEach((u, j) => { if ((j + off) % 3 || j === at || inner < 2 * m.window || u < bw / 2 || u > w.len - bw / 2 || ![0.05, 0.5, 0.95].every(q => [-0.45, 0, 0.45].every(e => free(w, u + bw * e, from + high * q, p + X(0.6))))) return; away1.add(j); o.stacks.push({ w, u0: u - bw / 2, u1: u + bw / 2, z1: low - Y(0.15, 0.05), out: p, deep: D, rows: F.map(f => (two ? [[t, bw / 2 - t / 2], [bw / 2 + t / 2, bw - t]] : [[t, bw - t]]).map(([u0, u1]) => ({ u0, u1, z0: f.z + Y(1.05), z1: f.z + f.h - Math.max(m.pier * 0.7, Y(0.24)), type: 'loggia', bars: two ? '' : 'two', deep: Math.min(p - 0.04, o.nozzle ? 4 : 2.4) }))).filter(r => r[0].z1 - r[0].z0 > m.window) }); });
     } else if (L.balcony && !raised && F.length > 2 && fine) ax.forEach((u, j) => { if (L.name === 'town' ? j === at : ax.length > 2 && j % 2 === 1 && j !== at) { const p = X(L.name === 'town' ? 0.9 : 1.25), bw = Math.min(gap * 0.94, X(3), 2 * Math.min(u, w.len - u) - X(0.2)); if (p > 2.6 * m.rib && bw > V + 2 * m.rib && [0.4, 0.9].every(q => free(w, u, from + high * q, p + X(1)))) { french.add(j); F.forEach((f, i) => { if (i && (i === 1 || L.name !== 'town')) o.balconies.push({ w, u0: u - bw / 2, u1: u + bw / 2, z: f.z + Y(0.06), out: p }); }); } } });
     F.forEach((f, i) => {
-      const h = Math.max(m.window, Math.min(L.tall * k, f.h * 0.64)), z0 = f.z + Math.max(0.5 * m.pier, Math.min(L.sill * k, (f.h - h) * 0.7)), row = ax.map((u, j) => { const door = french.has(j) && i && (i === 1 || L.name !== 'town'), up = door || !french.has(j) || i + 1 >= F.length || (L.name === 'town' && i) ? z0 + h : Math.min(z0 + h, f.z + f.h - Y(0.7)); return item(u, V, door ? f.z + Y(0.12) : z0, up, { type: 'window', bars: L.bars, arch: L.segment ? 'segment' : '', floor: i, door, trim: trim && fine ? trim : 0 }); });
+      // an old town house has its best rooms on the first floor and low ones under the roof
+      const grade = L.name !== 'town' || F.length < 3 ? 1 : i === 1 ? 1.08 : i === F.length - 1 ? 0.72 : i ? 0.92 : 0.95, h = Math.max(m.window, Math.min(L.tall * grade * k, f.h * 0.66)), z0 = f.z + Math.max(0.5 * m.pier, Math.min(L.sill * k, (f.h - h) * 0.7)), row = ax.map((u, j) => { const door = french.has(j) && i && (i === 1 || L.name !== 'town'), up = door || !french.has(j) || i + 1 >= F.length || (L.name === 'town' && i) ? z0 + h : Math.min(z0 + h, f.z + f.h - Y(0.7)); return item(u, V, door ? f.z + Y(0.12) : z0, up, { type: 'window', bars: L.bars, arch: L.segment ? 'segment' : '', floor: i, door, trim: trim && fine ? trim : 0 }); });
       if (!i && at >= 0) {
         const g = ground(w, ax[at]) + Math.max(0.04, Math.min(f.z - from, Y(0.34))), big = L.gate, dv = big ? Math.min(X(2), gap - P) : Math.min(X(1.1, m.window * 1.4), gap - m.pier), top = big ? Math.min(f.z + f.h - Y(0.55, 0.2), g + Y(3.1)) : Math.max(z0 + h, Math.min(g + Y(2.15), f.z + f.h - Y(0.35, 0.12)));
         if (dense) ax.forEach((u, j) => { if (j !== at) { const v = Math.min(X(2.3), gap - Math.max(m.pier, X(0.4)) - (Math.abs(j - at) === 1 ? 0 : 0)); row[j] = item(u, Math.min(v, 2 * Math.min(u, w.len - u) - 2 * near), g + Y(0.35), Math.min(f.z + f.h - Y(0.85, 0.35), g + Y(3)), { type: 'shop', bars: 'shop', floor: 0 }); } });
@@ -657,7 +680,7 @@ function apertures(b, c, o, L) {
 
 /** The openings of castle towers and walls: few and small ones, that follow the stairs round a tower; real windows only at the top. */
 function keep(b, o, L, { out, X, Y, clear, put, item, doors, raised, mine }) {
-  const { W, m, s, from, span, ground } = o, slim = span < 4.5 * s, F = o.F = storeys(b, o, { ...L, floor: 4.6, steps: 0 });
+  const { W, m, s, span, ground } = o, slim = span < 4.5 * s, F = o.F = storeys(b, o, { ...L, floor: 4.6, steps: 0 });
   for (const w of W) {
     const wide = w.len - 2 * clear(w), us = w.len > X(9) ? axes(w, X(1), X(5.5), clear(w), X(2)) : [w.len / 2]; if (wide < m.window) continue; const gate = w === doors[0] && !raised && w.len > X(2) ? us.length >> 1 : -1;
     F.forEach((f, i) => {
@@ -671,15 +694,16 @@ function keep(b, o, L, { out, X, Y, clear, put, item, doors, raised, mine }) {
 
 /** The openings of churches and towers: tall windows between the buttresses, a portal and a rose in the west front, slits and belfry windows in towers. */
 function church(b, o, L, { out, X, Y, clear, put, item, doors, high, raised, mine }) {
-  const { W, m, s, k, from, low, all, rnd, span, ground } = o, tower = b.kind === 'tower' || (all * s > 2.2 * span * 1 && span / s < 14), arch = L.arch, D = o.deep; o.tower = tower; o.bays = [];
+  const { W, m, s, k, from, low, all, span, ground } = o, tower = b.kind === 'tower' || (all * s > 2.2 * span && span / s < 14 && (b.part || o.area < 130 * s * s)), arch = L.arch, D = o.deep; o.tower = tower; o.bays = [];
   if (tower) {
     // storeys about seven metres high: belfry windows at the top, small ones below, a clock between them
     const n = Math.max(1, Math.round(high / k / 7.5)), h = high / n; o.F = Array.from({ length: n }, (_, i) => ({ z: from + i * h, h }));
     for (const w of W) {
-      const near = clear(w) + (L.buttress ? X(0.5) : X(0.35)), wide = w.len - 2 * near; if (wide < m.window) continue; const top = o.F.at(-1), V = Math.min(X(1.15, m.window * 1.3), wide), two = wide > 2 * V + Math.max(2 * m.pier, X(0.7)), bh = Math.min(Y(3.6), h * 0.55), z1 = top.z + h - Math.max(Y(1, 0.2), h * 0.16), off = two ? Math.min(wide / 2 - V / 2, V * 0.5 + Math.max(m.pier * 1.2, X(0.38))) : 0;
+      const near = clear(w) + (L.buttress ? X(0.5) : X(0.35)), wide = w.len - 2 * near; if (wide < m.window) continue; const top = o.F.at(-1), V = Math.min(X(1.15, m.window * 1.3), wide), two = wide > 2 * V + Math.max(2 * m.pier, X(0.7)), z1 = top.z + h - Math.max(Y(1, 0.2), h * 0.16), bh = Math.max(h * 0.3, Math.min(Y(3.6), h * 0.55, z1 - top.z - (L.clock ? 10.6 * m.bar + Y(0.65) : 0))), off = two ? Math.min(wide / 2 - V / 2, V * 0.5 + Math.max(m.pier * 1.2, X(0.38))) : 0;
       if (n > 1 && o.door !== null && w === doors[0] && !raised) { const v = Math.min(X(1.5, m.window * 1.4), wide), g = ground(w, w.len / 2) + Y(0.3, 0.05), q = item(w.len / 2, v, g, g + Math.min(Y(3), h * 0.55), { arch, type: 'door', big: v > X(1.3), trim: X(0.2, m.bar * 1.3), deep: Math.min(D * 1.6, X(0.4)) }); if (put(w, [q]).length) o.door = { w, q }; }
       for (let i = o.door?.w === w ? 1 : 0; i < n - 1; i++) { if (!mine(w, i)) continue; const v = Math.max(m.window, X(0.55)), hh = Math.max(v * 1.8, Y(1.5)), z = o.F[i].z + h * 0.5; if (wide >= v && hh < h * 0.6) put(w, [item(w.len / 2, v, z - hh / 2, z + hh / 2, { arch, type: 'slit', trim: 0 })]); }
-      if (mine(w)) put(w, (two ? [-off, off] : [0]).map(d => item(w.len / 2 + d, V, z1 - bh, z1, { arch, type: 'bell', bars: 'louvre', trim: X(0.16, m.bar * 1.2) })));
+      // the roof of the nave may reach up to the belfry: then its openings begin above it
+      if (mine(w)) { const us = (two ? [-off, off] : [0]).map(d => w.len / 2 + d), hid = z => us.some(u => !o.free(w, u - V / 2, z) || !o.free(w, u + V / 2, z)); let z0 = z1 - bh; if (hid(z0)) { while (z0 < z1 - V && hid(z0)) z0 += bh / 16; z0 += Y(0.3, 0.1); } put(w, us.map(u => item(u, V, z0, z1, { arch, type: 'bell', bars: 'louvre', trim: X(0.16, m.bar * 1.2) }))); }
     }
     return out;
   }
@@ -746,7 +770,7 @@ function dress(S, w, q, o, L) {
   }
   if (q.portal) for (const [i, r] of [[1, 0.42], [2, 0.8]]) { const g = X(r), path = [...edge(q)[1]].reverse(); path.unshift([right, o.floor]); path.push([left, o.floor]); strip(S, at, path, -(trim + g * 0.6), trim + g * 0.6 + X(0.2, m.bar), -sink, out + i * X(0.09, m.out * 0.7), { bevel: out * 0.4 }); }
   if (['window', 'lancet', 'bell'].includes(q.type) && !q.door) ledge(S, at, left - trim - X(0.05), right + trim + X(0.05), lip(o, q.z0 + 0.014, Y(0.07, 2 * m.line), p, q.type === 'window' ? 0 : p * 0.5));
-  if (L.hood && q.floor === 1 && q.type === 'window' && Y(0.1) * 2 > 2 * m.line) {
+  if (L.hood && q.floor === 1 && q.type === 'window' && Y(0.1) * 2 > 2 * m.line && zt + trim + Y(0.1) + 2 * Y(0.12, 2 * m.line) < o.low) {
     const y = zt + trim + Y(0.1), t = Y(0.09, 2 * m.line), r = X(0.17, m.out * 2), u0 = left - trim - X(0.08), u1 = right + trim + X(0.08), f2 = lip(o, y + t, t, r); ledge(S, at, u0, u1, f2);
     if (L.hood === 'gable') { const rise = (u1 - u0) * 0.24, b2 = Math.max(2 * m.line, X(0.09)); plate(S, at, [[u0, y + t - 0.02], [u1, y + t - 0.02], [mid, y + t + rise]], -sink, r * 0.45); strip(S, at, [[u1, y + t + b2 * 0.3], [mid, y + t + rise + b2 * 0.3], [u0, y + t + b2 * 0.3]], b2 * 0.7, b2 * 0.5, -sink, r); }
   }
@@ -773,14 +797,14 @@ function slice(run, d0, d1) { const out = []; let d = 0; for (const [w, a, b] of
 function crests(P) {
   const who = new Map(), out = []; P.hold.forEach((f, i) => f.ids.forEach((a, j) => who.set(a + ' ' + f.ids[(j + 1) % f.ids.length], i)));
   P.hold.forEach((f, i) => f.ids.forEach((a, j) => {
-    const b = f.ids[(j + 1) % f.ids.length], g = who.get(b + ' ' + a), p = P.pts[a], q = P.pts[b]; if (g === undefined || g <= i || P.hold[g].e.wall === f.e.wall) return; const [ux, uy] = unit(p, q), z = [f, P.hold[g]].map(h => plane(h.ids.map(v => P.pts[v]))), x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2, h = (p[2] + q[2]) / 2;
+    const b = f.ids[(j + 1) % f.ids.length], g = who.get(b + ' ' + a), p = P.pts[a], q = P.pts[b]; if (g === undefined || g <= i || P.hold[g].e.wall === f.e.wall || P.hold[g].e.nx * f.e.nx + P.hold[g].e.ny * f.e.ny > 0.93) return; const [ux, uy] = unit(p, q), z = [f, P.hold[g]].map(h => plane(h.ids.map(v => P.pts[v]))), x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2, h = (p[2] + q[2]) / 2;
     const l = z[0]([x - uy, y + ux]) - h, r = z[1]([x + uy, y - ux]) - h; if (l < -0.05 && r < -0.05) out.push([p, q, l, r]);
   })); return out;
 }
 
 /** Everything that stands out of the walls and the roof. rows: the openings; R: the roof, R.plain: the same without its rows of tiles. */
 function adorn(S, b, c, o, L, rows, R) {
-  const { W, m, s, k, from, low, top, free, ground, sink, under, nozzle } = o, rnd = dice(b.id ?? '', 'adorn'), X = (v, least = 0) => Math.max(v * s, least), Y = (v, least = 0) => Math.max(v * k, least), raised = b.min > 0, P = R.plain, gable = new Set(o.gables), flat = !R.H, tiers = !!R.spokes, all = rows.map(r => r.flat()), line = m.line, highest = Math.max(from, ...all.flat().map(q => q.z1 + (q.trim || 0)));
+  const { W, m, s, k, from, low, top, free, sink, under, nozzle } = o, rnd = dice(b.id ?? '', 'adorn'), X = (v, least = 0) => Math.max(v * s, least), Y = (v, least = 0) => Math.max(v * k, least), raised = b.min > 0, P = R.plain, gable = new Set(o.gables), flat = !R.H, tiers = !!R.spokes, all = rows.map(r => r.flat()), line = m.line, highest = Math.max(from, ...all.flat().map(q => q.z1 + (q.trim || 0)));
   const holes = (w, z0, z1, more = 0) => all[w.i].filter(q => q.z0 < z1 && q.z1 + (q.trim || 0) > z0).map(q => { const d = (q.trim || 0) + more + (q.portal ? X(1.1) + m.bar : 0); return [q.u0 - d, q.u1 + d]; });
   const around = (z, prof, { role = 'wall', gaps = () => [], only = () => true } = {}) => { for (const r of runs(W, W.map(w => only(w) ? openParts(o, w, z, gaps(w)) : []), sink)) belt(S, r, prof, role); };
   for (const w of W) for (const q of all[w.i]) dress(S, w, q, o, L);
@@ -800,7 +824,7 @@ function adorn(S, b, c, o, L, rows, R) {
   // buttresses and pilasters between the windows, posts of a hall
   const strut = (w, u, width, d1, z1, z2, deep = sink) => { const d2 = d1 * 0.62, a = from + (z2 - from) * 0.52; ledge(S, face(w), u - width / 2, u + width / 2, [[-deep, o.floor], [d1, o.floor], [d1, a], [d2, a + (d1 - d2) * 1.4], [d2, z2 - d2 * 1.2], [0, z2 + d2 * 0.2], [-deep, z2 + d2 * 0.2]]); };
   const corner = w => { const v = W[w.n], l = Math.hypot(w.nx + v.nx, w.ny + v.ny) || 1, nx = (w.nx + v.nx) / l, ny = (w.ny + v.ny) / l; return { ...w, x: v.x, y: v.y, nx, ny, ux: ny, uy: -nx, len: 0 }; }, sharp = w => { const v = W[w.n], a = Math.atan2(v.turn, v.bend); return a > 0.3 && a < 2 && w.len > X(2.5) && v.len > X(2.5) && free(w, w.len * 0.85, from + Y(1.5)) && free(v, v.len * 0.15, from + Y(1.5)); };
-  if (L.buttress && !raised) {
+  if (L.buttress && !raised && !b.finned) {
     const bw = X(0.8, m.rib * 1.4), d = X(o.tower ? 1.1 : 1.5, m.rib * 1.6); for (const [w, bay, n] of o.bays || []) for (let i = 1; i < n; i++) if (!all[w.i].some(q => q.u0 - (q.trim || 0) < i * bay + bw / 2 && q.u1 + (q.trim || 0) > i * bay - bw / 2) && [0.2, 1.1].every(f => free(w, i * bay, from + Y(1.2), d * f))) strut(w, i * bay, bw, d, 0, low - Y(0.7));
     for (const w of W) if (sharp(w)) { const q = corner(w); if (free(q, 0, from + Y(1.2), d * 1.1)) strut(q, 0, bw, d, 0, o.tower ? from + (low - from) * 0.8 : low - Y(0.7), sink + bw * 0.6); }
   }
@@ -815,7 +839,7 @@ function adorn(S, b, c, o, L, rows, R) {
   // the edge of the roof
   const room = low - highest - Y(0.06), tan = R.tan || 0, wide = Math.min(X(L.eaves || 0, m.out * 1.5), nozzle ? 2.4 : 1.8);
   if (L.name !== 'chimney' && !(flat && L.name === 'castle')) {
-    const t = Y(0.12, 2 * line), drop = a => Math.min(a * tan * 0.45, Y(0.22)), need = a => drop(a) + 2.2 * t + a * Math.max(under, 0.5), a = need(wide) > room && !flat ? Math.max(m.out * 1.2, wide * clamp((room - 2.2 * t) / (need(wide) - 2.2 * t), 0.2, 1)) : wide, f = flat ? 0 : drop(a), z0 = (flat ? top : low) + 0.014, U = Math.max(under, L.classic ? 0.7 : 0), eave = w => !gable.has(w.i) && (flat || Math.abs(o.zs[w.a] - o.zs[w.b]) < 1e-3), end = w => gable.has(W[w.n].i) || gable.has(W[w.p].i);
+    const t = Y(0.12, 2 * line), drop = a => Math.min(a * tan * 0.45, Y(0.22)), need = a => drop(a) + 2.2 * t + a * Math.max(under, 0.5), a = need(wide) > room && !flat ? Math.max(m.out * 1.2, wide * clamp((room - 2.2 * t) / (need(wide) - 2.2 * t), 0.2, 1)) : wide, f = flat ? 0 : drop(a), z0 = (flat ? top : low) + 0.014, U = Math.max(under, L.classic ? 0.7 : 0), eave = w => !gable.has(w.i) && (flat || Math.abs(o.zs[w.a] - o.zs[w.b]) < 1e-3);
     const parts = W.map(w => eave(w) && !(o.over && o.zs[w.a] > low + 0.05) ? openParts(o, w, low - 0.06).map(([p, q]) => [p, q]) : []);
     // over a gable the roof stands out as well: the ends of the eaves meet it
     const v = Math.min(X(L.verge || 0, m.out), nozzle ? 0.5 : 0.9), reach = w => gable.has(w.i) && free(w, w.len / 2, low + R.H * 0.3) ? v : 0; for (const w of W) for (const q of parts[w.i]) { if (q[1] > w.len - 1e-6 && gable.has(w.n) && W[w.n].turn > 0.5) q[1] = w.len + Math.max(1e-5, reach(W[w.n])); if (q[0] < 1e-6 && gable.has(w.p) && w.turn > 0.5) q[0] = -Math.max(1e-5, reach(W[w.p])); }
@@ -826,14 +850,15 @@ function adorn(S, b, c, o, L, rows, R) {
       belt(S, r, [[a - 0.03, zg], [a + g, zg], [a + g * 0.93, zg - g * 0.5], [a + g * 0.5, zg - g * 0.9], [a - 0.03, zg - g]], 'roof'); if (X(0.1) < m.bar) continue;
       for (const [w, u, d] of [[r[0][0], r[0][1], 1], [r.at(-1)[0], r.at(-1)[2], -1]]) { if (r.loop || w.len < X(3)) continue; const v = clamp(u, 0, w.len) + d * X(0.28); if (all[w.i].some(q => q.u0 - (q.trim || 0) < v + pipe && q.u1 + (q.trim || 0) > v - pipe) || !free(w, v, from + (low - from) * 0.4)) continue; const at = face(w); S.loft([[pipe * 0.4, foot], [pipe * 0.4, low - Y(0.75)], [a + g * 0.45, zg - g * 0.7]].map(([n, z], i) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => at(v + x * pipe / 2, n + y * pipe * (i < 2 && y < 0 ? 0.9 : 0.5), z)))); }
     }
+    // what lies on the wall round a flat roof has the colour of the wall: two strips along a narrow roof would look like a mistake
     for (const r of list) {
-      belt(S, r, slab, 'roof'); const y = z0 - f - (flat ? 0.02 : t) + 0.012, q = nozzle ? Math.max(a * 0.8, a - 0.3) : a * 0.8, h = Math.max(line * 2, t * 0.7); if (flat && !L.classic && a < 0.3) continue; if (q < m.out) continue;
+      belt(S, r, slab, flat && o.rim ? 'wall' : 'roof'); const y = z0 - f - (flat ? 0.02 : t) + 0.012, q = nozzle ? Math.max(a * 0.8, a - 0.3) : a * 0.8, h = Math.max(line * 2, t * 0.7); if (flat && !L.classic && a < 0.3) continue; if (q < m.out) continue;
       belt(S, r, L.classic && a > 4 * m.out ? [[-sink, y], [q, y], [q, y - h], [q * 0.62, y - h - q * 0.38 * U], [q * 0.62, y - h * 1.6 - q * 0.38 * U], [q * 0.24, y - h * 1.6 - q * 0.76 * U], [q * 0.24, y - h * 2.4 - q * 0.76 * U], [0, y - h * 2.4 - q * U], [-sink, y - h * 2.4 - q * U]] : [[-sink, y], [q, y], [q, y - line], [0, y - line - q * U], [-sink, y - line - q * U]], 'wall');
     }
     if (o.over) for (const w of W) if (free(w, w.len / 2, Math.min(o.zs[w.a], o.zs[w.b]) - 0.06)) { const [za, zb] = [o.zs[w.a], o.zs[w.b]], g = (zb - za) / w.len, e = X(0.25, m.out * 1.5); if (za > low + 0.05 || zb > low + 0.05) strip(S, face(w), [[w.len + e, zb + g * e], [-e, za - g * e]], t, m.out * 0.5, -sink, e, { role: 'roof' }); }
     // boards along the slopes of a gable
     for (const g of P?.ends || []) {
-      const w = W[g.e.wall], q = g.ids.map(i => [(P.pts[i][0] - w.x) * w.ux + (P.pts[i][1] - w.y) * w.uy, P.pts[i][2], i]), i = q.findIndex(p => p[2] === w.b); if (i < 0 || !reach(w)) continue; const path = [...q.slice(i), ...q.slice(0, i)]; if (path.at(-1)[2] !== w.a) continue;
+      const v0 = o.V[g.e.wall], w = W[v0.of], q = g.ids.map(i => [(P.pts[i][0] - w.x) * w.ux + (P.pts[i][1] - w.y) * w.uy, P.pts[i][2], i]), i = q.findIndex(p => p[2] === v0.b); if (i < 0 || !reach(w)) continue; const path = [...q.slice(i), ...q.slice(0, i)]; if (path.at(-1)[2] !== v0.a) continue;
       const chain = path.map(p => [p[0], p[1] + 0.014]), far = W[w.n], near = W[w.p]; if (parts[far.i].some(p => p[0] < 0)) chain.unshift([w.len + a, z0 - f]); if (parts[near.i].some(p => p[1] > near.len)) chain.push([-a, z0 - f]); strip(S, face(w), chain, Y(0.17, 3 * line), Math.max(R.step || 0, m.out * 0.6), -sink, v, { role: 'roof' });
     }
   }
@@ -842,7 +867,7 @@ function adorn(S, b, c, o, L, rows, R) {
 
   // on the roof: ridge tiles, seams, chimneys, dormers
   const half = X(0.12, m.bar * 0.8), t = Math.max(Y(0.05), m.out, (R.step || 0) + m.out * 0.6); for (const [p, q, l, r] of crests(P)) { const len = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); if (len < 2 * half) continue; const [ux, uy] = unit(p, q), e = half * 0.6 / len, drops = Math.abs(p[2] - q[2]) > len * 0.05, end = i => { const g = i ? 1 + (drops && q[2] < p[2] ? 0 : e) : drops && p[2] < q[2] ? 0 : -e, x = p[0] + (q[0] - p[0]) * g, y = p[1] + (q[1] - p[1]) * g, z = p[2] + (q[2] - p[2]) * g; return [[-half, l * half - sink - t], [half, r * half - sink - t], [half, r * half + t * 0.75], [0, t], [-half, l * half + t * 0.75]].map(([d, h]) => [x + uy * d, y - ux * d, z + h]); }; S.loft([end(0), end(1)], { role: 'roof' }); }
-  const roofs = P.hold.map(f => ({ f, w: W[f.e.wall], z: plane(f.ids.map(i => P.pts[i])), poly: f.ids.map(i => P.pts[i]) })), taken = [], fits = (poly, list, d) => list.every(p => inside(poly, p[0], p[1]) && poly.every((q, i) => away(p, q, poly[(i + 1) % poly.length]) > d));
+  const roofs = P.hold.map(f => ({ f, w: o.V[f.e.wall], z: plane(f.ids.map(i => P.pts[i])), poly: f.ids.map(i => P.pts[i]) })), taken = [], fits = (poly, list, d) => list.every(p => inside(poly, p[0], p[1]) && poly.every((q, i) => away(p, q, poly[(i + 1) % poly.length]) > d));
   if (L.dormers && !raised) for (const { w, z, poly, f } of roofs) {
     const at = face(w), tan = (z([w.x + w.nx, w.y + w.ny]) - z([w.x, w.y])), D = X(1.5, m.window + 3 * m.bar), V = Math.max(m.window, D * 0.56), d0 = X(0.6), zf = low + tan * d0, ze = zf + Y(1.45), zr = ze + D * 0.4; if (tan / (k / s) < 0.55 || f.ids.indexOf(w.a) < 0 || zr > top - Y(0.35) || w.len < X(6) || !free(w, w.len / 2, low - 0.06)) continue;
     const d1 = (zr - low) / tan, us = axes(w, D, X(4.2), X(1.6), X(1.8)); for (const u of us) {
@@ -854,31 +879,31 @@ function adorn(S, b, c, o, L, rows, R) {
   if (!raised && !b.part && L.cover === 'tile') { const l = chimneys({ pts: P.pts, hold: P.hold, H: R.H }, b, o); for (const g of [...l.values()].flat()) {
     const x = g.reduce((v, p) => v + p[0], 0) / 4, y = g.reduce((v, p) => v + p[1], 0) / 4, ring = (d, z) => g.map(p => { const l = Math.hypot(p[0] - x, p[1] - y); return [p[0] + (p[0] - x) / l * d * 1.414, p[1] + (p[1] - y) / l * d * 1.414, z]; }), z0 = Math.min(...roofs.map(r => inside(r.poly, x, y) ? r.z([x, y]) : 1e9)), z1 = top + Y(0.75, 0.15), e = X(0.07, m.out), h = Y(0.1, 2 * line); if (z0 > 1e8) continue;
     S.loft([ring(0, z0 - Y(0.8, 0.3)), ring(0, z1 - h - e), ring(e, z1 - h), ring(e, z1)], { role: 'roof' }); const w = Math.hypot(g[1][0] - g[0][0], g[1][1] - g[0][1]); if (w * 0.5 > m.rib * 1.4) S.loft([ring(-w * 0.27, z1 - 0.03), ring(-w * 0.27, z1 + Y(0.28)), ring(-w * 0.33, z1 + Y(0.3))], { role: 'roof' }); } }
-  if (L.cover === 'seam' && !R.step) { const step = X(0.6, 4 * m.bar), v = m.bar, h = m.out; for (const { w, z, poly } of roofs) { const ds = poly.map(p => (p[0] - w.x) * w.ux + (p[1] - w.y) * w.uy), a = Math.min(...ds), n = Math.floor((Math.max(...ds) - a) / step); for (let i = 0; i <= n; i++) { const u = a + (Math.max(...ds) - a - n * step) / 2 + i * step, q = across(poly.map(p => [(p[0] - w.x) * w.ux + (p[1] - w.y) * w.uy, (p[0] - w.x) * w.nx + (p[1] - w.y) * w.ny]), u, 0); if (q[1] - q[0] < 4 * v) continue; const end = d => [[-v / 2, -sink], [v / 2, -sink], [v / 2, h], [-v / 2, h]].map(([x, y]) => { const p = face(w)(u + x, -d, 0); return [p[0], p[1], z(p) + y]; }); S.loft([end(q[0] + 0.02), end(q[1] - 0.02)], { role: 'roof' }); } } }
+  if (L.cover === 'seam' && !R.step) { const step = X(0.6, 4 * m.bar), v = m.bar, h = m.out; for (const { w, z, poly } of roofs) { const own = W[w.of]; if (own.bow && (w.i - o.at[own.i]) % Math.max(1, Math.round(step / w.len))) continue; const ds = poly.map(p => (p[0] - w.x) * w.ux + (p[1] - w.y) * w.uy), a = Math.min(...ds), n = Math.floor((Math.max(...ds) - a) / step); for (let i = 0; i <= n; i++) { const u = a + (Math.max(...ds) - a - n * step) / 2 + i * step, q = across(poly.map(p => [(p[0] - w.x) * w.ux + (p[1] - w.y) * w.uy, (p[0] - w.x) * w.nx + (p[1] - w.y) * w.ny]), u, 0); if (q[1] - q[0] < 4 * v) continue; const end = d => [[-v / 2, -sink], [v / 2, -sink], [v / 2, h], [-v / 2, h]].map(([x, y]) => { const p = face(w)(u + x, -d, 0); return [p[0], p[1], z(p) + y]; }); S.loft([end(q[0] + 0.02), end(q[1] - 0.02)], { role: 'roof' }); } } }
 }
 
 /** Ribs on the edges of a spire or a dome, on churches with a ball and a cross at its end. */
 function spire(S, o, L, R, X, Y) {
-  const { m, sink } = o, [cx, cy] = R.mid, n = R.spokes.length, v = X(0.11, m.bar * 0.9), t = X(0.07, m.out), pick = n <= 12 ? 1 : Math.max(1, Math.round(n / 8)); if (L.name === 'chimney') return;
-  R.spokes.forEach((l, i) => { if (i % pick) return; const rings = l.filter((p, j) => !j || p[2] > l[j - 1][2] + 1e-4).map(p => { const r = Math.hypot(p[0] - cx, p[1] - cy) || 1, x = (p[0] - cx) / r, y = (p[1] - cy) / r, q = Math.min(sink * 2, r * 0.9); return [[r - q, -v], [r + t, -v * 0.8], [r + t, v * 0.8], [r - q, v]].map(([d, u]) => [cx + x * d - y * u, cy + y * d + x * u, p[2]]); }); if (rings.length > 1) S.loft(rings, { role: 'roof' }); });
+  const { m, sink } = o, [cx, cy] = R.mid, n = R.spokes.length, v = X(0.11, m.bar * 0.9), t = X(0.07, m.out), pick = n <= 12 ? 1 : Math.max(1, Math.round(n / 8)); if (L.name === 'chimney') return; const smooth = o.W.some(w => w.bow), ribs = !smooth || (!R.straight && o.span > X(9));
+  if (ribs) R.spokes.forEach((l, i) => { if (i % pick) return; const rings = l.filter((p, j) => !j || p[2] > l[j - 1][2] + 1e-4).map(p => { const r = Math.hypot(p[0] - cx, p[1] - cy) || 1, x = (p[0] - cx) / r, y = (p[1] - cy) / r, q = Math.min(sink * 2, r * 0.9); return [[r - q, -v], [r + t, -v * 0.8], [r + t, v * 0.8], [r - q, v]].map(([d, u]) => [cx + x * d - y * u, cy + y * d + x * u, p[2]]); }); if (rings.length > 1) S.loft(rings, { role: 'roof' }); });
   if (!o.nozzle && ['gothic', 'baroque', 'chapel'].includes(L.name) && X(0.35) > m.tip) {
     const q = Math.max(m.tip, X(0.12)), r = Math.max(0.75 * q, X(0.2)), z = o.top, h = Math.min(Y(1.5), 8 * q), [ux, uy] = o.W.length ? [o.W[0].ux, o.W[0].uy] : [1, 0], ring = (d, y) => Array.from({ length: 8 }, (_, i) => [cx + Math.cos(i * Math.PI / 4) * d, cy + Math.sin(i * Math.PI / 4) * d, y]), bar = (a, z0, z1) => S.loft([z0, z1].map(y => [[-a, -q / 2], [a, -q / 2], [a, q / 2], [-a, q / 2]].map(([u, v]) => [cx + ux * u - uy * v, cy + uy * u + ux * v, y])), { role: 'roof' });
     S.loft([[0.55, -0.35], [0.9, 0.35], [1, 0.9], [0.8, 1.55], [0.4, 1.9]].map(([d, y]) => ring(r * d, z + r * y)), { role: 'roof' }); bar(q / 2, z + r * 1.5, z + r * 1.8 + h); bar(Math.max(h * 0.27, q), z + r * 1.8 + h * 0.6, z + r * 1.8 + h * 0.6 + q);
   }
 }
 
-/** The upper end of a tower: a clock on every free side, corner turrets round a gothic spire, pinnacles when it is flat. */
+/** The upper end of a tower: a clock on every free side of a church or a town hall, corner turrets round a gothic spire, pinnacles when it is flat. */
 function belfry(S, b, o, L, R, all, X, Y, rnd) {
-  const { W, m, s, k, low, from, free, sink } = o, F = o.F || [], last = F.at(-1); if (!last) return;
-  if (L.name !== 'castle' && F.length > 1) for (const w of W) {
-    const bell = all[w.i].filter(q => q.type === 'bell'); if (!bell.length) continue; const z1 = bell[0].z0 - Y(0.35), r = Math.min(X(1.15), (z1 - last.z - Y(0.25)) / 2, w.len * 0.3), z = z1 - r, u = w.len / 2, at = face(w); if (r < 5 * m.bar || !free(w, u - r, z) || !free(w, u + r, z)) continue;
+  const { W, m, low, free, sink } = o, F = o.F || [], last = F.at(-1); if (!last) return;
+  if (L.clock && F.length > 1) for (const w of W) {
+    const bell = all[w.i].filter(q => q.type === 'bell'); if (!bell.length) continue; const z1 = bell[0].z0 - Y(0.35), r = Math.min(X(1.15, 5.2 * m.bar), (z1 - last.z - Y(0.25)) / 2, w.len * 0.34), z = z1 - r, u = w.len / 2, at = face(w); if (r < 5 * m.bar || !free(w, u - r, z) || !free(w, u + r, z)) continue;
     const ring = d => rim({ u0: u - d, u1: u + d, z0: z - d, z1: z + d, arch: 'circle', n: 10 }), p = X(0.05, m.out); plate(S, at, ring(r), -sink, p, { bevel: p * 0.4 }); strip(S, at, ring(r * 0.9), m.bar * 0.55, m.bar * 0.55, 0, p + m.out * 0.8, { round: true }); for (const [d, a] of [[0.72, 0.4], [0.5, 2.6]]) strip(S, at, [[u - Math.cos(a) * r * 0.12, z - Math.sin(a) * r * 0.12], [u + Math.cos(a) * r * d, z + Math.sin(a) * r * d]], m.bar / 2, m.bar / 2, 0, p + m.out * 0.8);
   }
-  if (L.name === 'gothic' && !R.H && !b.raised) for (const w of W) {
+  if (L.buttress && !R.H && !b.raised) for (const w of W) {
     const v = W[w.n], a = Math.atan2(v.turn, v.bend), r = X(0.4, m.tip * 0.6); if (a < 1.2 || a > 2 || w.len < 6 * r || v.len < 6 * r || !free(w, w.len - 0.05, low - Y(0.3)) || !free(v, 0.05, low - Y(0.3))) continue; const x = v.x + (w.nx + v.nx) * r * 0.75, y = v.y + (w.ny + v.ny) * r * 0.75, ring = (d, z) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + w.ux * i * d - w.uy * j * d, y + w.uy * i * d + w.ux * j * d, z]), e = X(0.07, m.out), z = o.top + Y(1.3);
     S.loft([ring(r, low - Y(0.4)), ring(r, z), ring(r + e, z + e), ring(r + e, z + e + Y(0.12, 2 * m.line)), ring(m.tip / 2, z + Y(2.6, r * 3))]);
   }
-  if (L.name === 'gothic' && R.spokes && W.length <= 8 && o.span > X(4.5) && rnd() < 0.6) for (const w of W) {
+  if (L.buttress && R.spokes && W.length <= 8 && o.span > X(4.5) && rnd() < 0.6) for (const w of W) {
     const v = W[w.n], a = Math.atan2(v.turn, v.bend), r = X(0.62, m.tip * 0.8); if (a < 1.2 || a > 2 || w.len < 5 * r || v.len < 5 * r || !free(w, w.len - r, low - Y(0.4)) || !free(v, r, low - Y(0.4)) || !free(w, w.len - 0.05, low + Y(0.6)) || !free(v, 0.05, low + Y(0.6))) continue;
     const l = Math.hypot(w.nx + v.nx, w.ny + v.ny), x = v.x + (w.nx + v.nx) / l * r * 0.5, y = v.y + (w.ny + v.ny) / l * r * 0.5, ring = (d, z) => Array.from({ length: 8 }, (_, i) => [x + Math.cos((i + 0.5) * Math.PI / 4) * d, y + Math.sin((i + 0.5) * Math.PI / 4) * d, z]), z0 = low - Y(1.9), z1 = low + Y(2.2), e = X(0.08, m.out), d = X(0.1, m.out * 1.4);
     S.loft([ring(r * 0.2, z0 - r * 1.1), ring(r, z0), ring(r, z1), ring(r + e, z1 + e), ring(r + e, z1 + e + d), ring(m.tip / 2, z1 + Y(3.4, r * 3))], { role: 'wall' });
@@ -887,7 +912,7 @@ function belfry(S, b, o, L, R, all, X, Y, rnd) {
 
 /** The top of a castle tower or wall: a parapet that stands out on a slope, with merlons. It is all of the colour of the wall. */
 function battlement(S, o, X, Y) {
-  const { W, m, s, low, top, sink, floor, from } = o, p = X(0.3, m.out * 2), t = Math.max(o.rim, m.rib), z = Math.max(from + 0.1, top - Y(1.1, 0.2)), wide = X(0.85, m.rib * 1.5), gap = X(0.65, m.pier * 1.15), h = Y(0.75, Math.max(0.2, m.rib)), body = [[-sink, z - p * 1.15], [0, z - p * 1.15], [p, z], [p, top + 0.012], [-t, top + 0.012], [-t, top - Math.min(0.1, Y(0.1))], [-sink, top - Math.min(0.1, Y(0.1))]].filter((q, i, l) => t > sink + 0.01 || i < 5), tooth = [[-t, top - 0.03], [p, top - 0.03], [p, top + h], [-t, top + h]];
+  const { W, m, low, top, sink, from } = o, p = X(0.3, m.out * 2), t = Math.max(o.rim, m.rib), z = Math.max(from + 0.1, top - Y(1.1, 0.2)), wide = X(0.85, m.rib * 1.5), gap = X(0.65, m.pier * 1.15), h = Y(0.75, Math.max(0.2, m.rib)), body = [[-sink, z - p * 1.15], [0, z - p * 1.15], [p, z], [p, top + 0.012], [-t, top + 0.012], [-t, top - Math.min(0.1, Y(0.1))], [-sink, top - Math.min(0.1, Y(0.1))]].filter((q, i, l) => t > sink + 0.01 || i < 5), tooth = [[-t, top - 0.03], [p, top - 0.03], [p, top + h], [-t, top + h]];
   for (const r of runs(W, W.map(w => openParts(o, w, low - 0.06)), sink)) {
     belt(S, r, body); o.stone = true; const len = r.reduce((a, q) => a + q[2] - q[1], 0), n = Math.max(1, Math.round((len + gap) / (wide + gap))), loop = !!r.loop, step = loop ? len / n : n > 1 ? (len - wide) / (n - 1) : 0;
     for (let i = 0; i < n; i++) { const a = loop ? i * step + (step - wide) / 2 : n > 1 ? i * step : (len - wide) / 2, q = slice(r, a, a + wide); if (q.length) belt(S, q, tooth); }
@@ -896,7 +921,7 @@ function battlement(S, o, X, Y) {
 
 /** What stands on a flat roof: the head of the stairs, a skylight or two. */
 function terrace(S, b, o, L, X, Y, rnd) {
-  const { m, W, top, low, rs, area, s } = o, at = low, r = rs[0], real = area / s / s; if (real < 120 || L.name === 'garage' || !o.rim) return; const xs = r.map(p => p[0]), ys = r.map(p => p[1]), clear = (x, y, d) => inside(r, x, y) && rs.every(l => l.every((p, i) => away([x, y], p, l[(i + 1) % l.length]) > d)) && !rs.slice(1).some(l => inside(l, x, y));
+  const { m, W, low, rs, area, s } = o, at = low, r = rs[0], real = area / s / s; if (real < 120 || L.name === 'garage' || !o.rim || b.fort) return; const clear = (x, y, d) => inside(r, x, y) && rs.every(l => l.every((p, i) => away([x, y], p, l[(i + 1) % l.length]) > d)) && !rs.slice(1).some(l => inside(l, x, y));
   const w = W.reduce((a, q) => q.len > a.len ? q : a), done = [], along = r.map(p => (p[0] - w.x) * w.ux + (p[1] - w.y) * w.uy), across = r.map(p => (p[0] - w.x) * w.nx + (p[1] - w.y) * w.ny), a0 = Math.min(...along), a1 = Math.max(...along), v0 = Math.min(...across), v1 = Math.max(...across); const put = (sizes, n, side) => { for (let i = 0; i < n; i++) { const u = a0 + (a1 - a0) * (i + 0.5) / n, v = v0 + (v1 - v0) * side, x = w.x + w.ux * u + w.nx * v, y = w.y + w.uy * u + w.ny * v, [a, d, h] = sizes, R = Math.hypot(X(a), X(d)) / 2; if (!clear(x, y, R + X(0.9)) || done.some(q => Math.hypot(q[0] - x, q[1] - y) < q[2] + R + X(0.6))) continue; done.push([x, y, R]); const ring = (e, z) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + w.ux * i * (X(a) / 2 + e) - w.uy * j * (X(d) / 2 + e), y + w.uy * i * (X(a) / 2 + e) + w.ux * j * (X(d) / 2 + e), z]), e = X(0.08, m.out), t = Y(0.12, 2 * m.line), z = at + Y(h, 0.2); S.loft([ring(0, at - 0.1), ring(0, z - t - e), ring(e, z - t), ring(e, z)], { role: 'roof' }); } };
   put([4.2, 3.2, 2.6], L.name === 'panel' ? Math.max(1, Math.round(w.len / X(16))) : real > 250 ? 1 : 0, 0.5); if (X(1.1) > 3 * m.rib) put([1.4, 1.1, 0.5], Math.min(6, Math.round(real / 110)), rnd() < 0.5 ? 0.3 : 0.7);
 }
@@ -958,7 +983,7 @@ function roofside(K, S, o, P, skin) {
   // a roof with one slope is a slab: what is under it stays wall on all sides
   if (P.over) { const T = new Solid(S.x, S.y), [x0, y0, x1, y1] = o.rs[0].reduce((q, p) => [Math.min(q[0], p[0] - 9), Math.min(q[1], p[1] - 9), Math.max(q[2], p[0] + 9), Math.max(q[3], p[1] + 9)], [1e9, 1e9, -1e9, -1e9]), l = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], drop = skin * Math.hypot(1, P.over(1, 0) - P.over(0, 0), P.over(0, 1) - P.over(0, 0)); T.loft([l.map(p => [...p, P.over(...p) - drop]), l.map(p => [...p, 900])]); return clumps(K, { ...T.mesh(), deep: new Uint8Array(T.d), shells: T.shells }, [1])[0]; }
   const T = new Solid(S.x, S.y), d = Math.max(1.5 * o.m.rib, 0.3), low = o.eaves - 1; for (const g of P.ends || []) {
-    const w = o.W[g.e.wall], i = g.ids.indexOf(w.b), l = [...g.ids.slice(i), ...g.ids.slice(0, i)]; if (i < 0 || l.at(-1) !== w.a) continue; const q = aside(l.map(i => [(P.pts[i][0] - w.x) * w.ux + (P.pts[i][1] - w.y) * w.uy, P.pts[i][2]]), skin), ends = [w.len - 0.02, 0.02];
+    const w = o.V[g.e.wall], i = g.ids.indexOf(w.b), l = [...g.ids.slice(i), ...g.ids.slice(0, i)]; if (i < 0 || l.at(-1) !== w.a) continue; const q = aside(l.map(i => [(P.pts[i][0] - w.x) * w.ux + (P.pts[i][1] - w.y) * w.uy, P.pts[i][2]]), skin), ends = [w.len - 0.02, 0.02];
     for (const [a, b, u] of [[0, 1, ends[0]], [q.length - 1, q.length - 2, ends[1]]]) { const v = (q[b][1] - q[a][1]) / (q[b][0] - q[a][0] || 1); q[a] = [u, Math.max(low + 0.05, q[a][1] + (Math.abs(v) < 50 ? v : 0) * (u - q[a][0]))]; }
     const ring = [[ends[1], low], [ends[0], low], ...q]; if (ringArea(ring) > 0.02) T.loft([-d, d].map(n => ring.map(p => face(w)(p[0], n, p[1]))), { flat: ring });
   }
@@ -1132,21 +1157,30 @@ export function fitted(K, wall, roof, cut, add = null) {
 
 // ---- the whole building
 
+/** The walls round some rings: where each begins, how long it is, along and into the house, and how it turns from the one before it. */
+function sides(rs) {
+  const W = []; let first = 0; for (const r of rs) { const n = r.length; r.forEach((p, i) => { const q = r[(i + 1) % n], len = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / len, uy = (q[1] - p[1]) / len; W.push({ i: first + i, a: first + i, b: first + (i + 1) % n, p: first + (i + n - 1) % n, n: first + (i + 1) % n, x: p[0], y: p[1], len, ux, uy, nx: -uy, ny: ux, bow: p[2] || null }); }); first += n; }
+  for (const w of W) { const p = W[w.p]; w.turn = p.ux * w.uy - p.uy * w.ux; w.bend = p.ux * w.ux + p.uy * w.uy; } return W;
+}
+/** Whether a building is round for certain, so that eight corners are enough: the map says so, or its roof does. */
+export const isRound = (b, s) => !!b.round || b.roof?.shape === 'cone' || (/dome|onion/.test(b.roof?.shape) && widthOf(b.rings[0]) / s < (b.roof.shape === 'dome' ? 11 : 5));
+
 function build(b, c, shape, how) {
   const bare = how === 'bare', near = how === 'near' || how === 'plain', m = limits(c.min), s = c.s, e = Math.max(0.02, num(c.e, 1) || 1), k = s * e, rnd = dice(b.id ?? '', b.rings?.[0]?.[0]?.map(v => v.toFixed(2))); const rim = (b.rings?.[0] || []).filter(p => Number.isFinite(p?.[0] + p?.[1])), min = num(b.min) >= 2 ? num(b.min) : 0, h = Math.max(num(b.h) || num(b.levels) * 3.1 || 6, min + 1); if (rim.length < 3) return null;
   let mean = 0; for (const p of rim) mean += num(c.ground?.(p[0], p[1])) / rim.length; const floor = Math.min(num(c.floor, mean - 1), mean - 0.05), up = v => c.up ? num(c.up(v), v * k) : v * k, top = mean + Math.max(up(h), 0.15 + up(min)), from = min ? mean + up(min) : floor, foot = min ? from : mean;
   // slender things get as thick as they have to be to print and to stay whole: a tenth of the height by which they rise above whatever they lean on
   const held = q => rim.some((p, i) => { const r = rim[(i + 1) % rim.length], l = Math.hypot(r[0] - p[0], r[1] - p[1]); return l > 0.01 && !c.open((p[0] + r[0]) / 2 + (r[1] - p[1]) / l * OUT, (p[1] + r[1]) / 2 - (r[0] - p[0]) / l * OUT, foot + (top - foot) * q); }), thin = widthOf(rim) < (top - foot) / 10, lean = thin && c.open ? [0.75, 0.5, 0.25].find(held) || 0 : 0;
-  const need = Math.max(m.tip, (top - foot) * (1 - lean) / 10), glazed = !bare && c.windows !== false && !b.ruin && (WALLS[b.kind] || !PITCH[b.kind]) && widthOf(rim) > 2.2 * s; let rs = outlines(b.rings, glazed ? m.window + m.pier + 0.07 : 0, need); if (!rs) return null;
-  const r0 = rs[0], ox = r0[0][0], oy = r0[0][1], land = (x, y) => num(c.ground?.(x + ox, y + oy)); rs = rs.map(r => r.map(p => [p[0] - ox, p[1] - oy])); const w0 = widthOf(rs[0]); if (w0 < need) rs[0] = wider(rs[0], (need - w0) / 2); const W = []; let first = 0;
-  for (const r of rs) { const n = r.length; r.forEach((p, i) => { const q = r[(i + 1) % n], len = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / len, uy = (q[1] - p[1]) / len; W.push({ i: first + i, a: first + i, b: first + (i + 1) % n, p: first + (i + n - 1) % n, n: first + (i + 1) % n, x: p[0], y: p[1], len, ux, uy, nx: -uy, ny: ux }); }); first += n; }
-  for (const w of W) { const p = W[w.p]; w.turn = p.ux * w.uy - p.uy * w.ux; w.bend = p.ux * w.ux + p.uy * w.uy; }
+  const need = Math.max(m.tip, (top - foot) * (1 - lean) / 10), glazed = !bare && c.windows !== false && !b.ruin && (WALLS[b.kind] || !PITCH[b.kind]) && widthOf(rim) > 2.2 * s; const curve = { s, round: isRound(b, s), holy: b.kind === 'church' || /gothic|baroque|chapel/.test(b.look) }; let rs = outlines(b.rings, glazed ? m.window + m.pier + 0.07 : 0, need, bare ? null : curve); if (!rs) return null;
+  const r0 = rs[0], ox = r0[0][0], oy = r0[0][1], land = (x, y) => num(c.ground?.(x + ox, y + oy)); rs = rs.map(r => moved(r, -ox, -oy)); const w0 = widthOf(rs[0]); if (w0 < need) { const had = rs[0].some(p => p[2]); rs[0] = wider(rs[0], (need - w0) / 2); if (had) rs[0] = rounded(rs[0], { ...curve, round: true }); }
+  // the walls as they carry windows and ornaments, W; and with every curve in small steps, V, for the roof and the floor. at: the number in V of every corner in W
+  const W = sides(rs); for (const w of W) { w.k = w.bow ? steps(w.bow, 0.8 * m.rib) : 1; if (w.k < 2) w.bow = null; } const curved = W.filter(w => w.bow), rf = curved.length ? (at => rs.map(r => r.flatMap(p => { const w = W[at++]; return [[p[0], p[1]], ...(w.bow ? along(w.bow, w.k) : [])]; })))(0) : rs, V = curved.length ? sides(rf) : W, at = []; { let i = 0; for (const w of W) { at.push(i); for (let j = 0; j < w.k; j++) V[i++].of = w.i; } }
   const free = (w, u, z, d = OUT) => !!(c.open ? c.open(w.x + w.ux * u - w.nx * d + ox, w.y + w.uy * u - w.ny * d + oy, z) : true), shut = w => (w.shut ??= free(w, w.len / 2, foot + (top - foot) * 0.45) ? 0 : 1), all = top - foot, span = widthOf(rs[0]), nozzle = m.rib > 0.25, area = rs.reduce((a, r) => a + ringArea(r), 0), L = near ? styleOf(b, { s, k, all: h - min, area, dir: 0 }, shape, W.filter(w => shut(w) && w.len > 3 * s).length) : null;
   // pinnacles and other small things on churches and castles are of stone up to their tip
-  const stone = area < 6 * s * s && (/church|castle|tower/.test(b.kind) || /gothic|baroque|castle|chapel/.test(b.look)) && shape !== 'dome' && shape !== 'onion'; if (stone && L) Object.assign(L, { cover: '', eaves: Math.min(L.eaves, 0.1), verge: Math.min(L.verge, 0.06) });
-  const given = num(b.roof?.h), tall = width => { const v = given > 0 ? Math.min(given, h) : rise({ ...b, min }, shape, width, h - min, rnd); return clamp(up(h) - up(h - v), 0.02, all - 0.05); }, on = { rs, W, m, rnd, top, tall, s, e, b, shut, room: all, near }; let R = roofOn(shape, on); if (!R) return null;
-  if (near) { R.plain = R; const way = Math.max(0.33 * s, 1.8 * m.bar); if (how === 'near' && L.cover === 'tile' && (R.grow || R.tiers)) try { R = tiled(R, on, way, Math.max(m.out, 0.045 * s)); } catch (q) { c.tell?.(q, b); } }
-  const S = new Solid(ox, oy), zs = W.map((_, i) => R.pts[i][2]), low = Math.min(...zs) - R.low, st = WALLS[b.kind] || HOME, o = { W, m, s, k, rnd, from: foot, low, top, zs, H: R.H, all: h - min, span, free, n: rs[0].length, tank: roundish(rs[0]) && span / s < 45, ground: (w, u) => land(w.x + w.ux * u, w.y + w.uy * u), over: R.over, dull: null, deep: near ? Math.max(m.deep, Math.min(0.17 * s, nozzle ? 0.6 : 1.2)) : Math.max(m.deep, Math.min(0.12, 0.45 * Math.max(m.window, (st.wide || 1) * s))), room: null, rs, area, floor, nozzle, under: nozzle ? 1 : 0.5, sink: nozzle ? 0.25 : 0.12, rim: R.rim || 0, gables: [...new Set(R.ends.map(q => q.e.wall))], eaves: R.H ? low : low - 0.4 };
+  const stone = b.fin || area < 6 * s * s && (/church|castle|tower/.test(b.kind) || /gothic|baroque|castle|chapel/.test(b.look)) && shape !== 'dome' && shape !== 'onion'; if (stone && L) Object.assign(L, { cover: '', eaves: Math.min(L.eaves, 0.1), verge: Math.min(L.verge, 0.06) });
+  const given = num(b.roof?.h), tall = width => { const v = given > 0 ? Math.min(given, h) : rise({ ...b, min }, shape, width, h - min, rnd); return clamp(up(h) - up(h - v), 0.02, all - 0.05); }, on = { rs: rf, W: V, m, rnd, top, tall, s, e, b, shut, room: all, near }; let R = roofOn(shape, on); if (!R) return null;
+  if (near) { R.plain = R; const way = Math.max(0.33 * s, 1.8 * m.bar); if (how === 'near' && s > 2.4 && !nozzle && L.cover === 'tile' && (R.grow || R.tiers))      // rows of tiles only where they are finer than what else is on the house; smaller they look like steps
+    try { R = tiled(R, on, way, Math.max(m.out, 0.045 * s)); } catch (q) { c.tell?.(q, b); } }
+  const S = new Solid(ox, oy), zs = W.map((_, i) => R.pts[at[i]][2]), low = Math.min(...V.map((_, i) => R.pts[i][2])) - R.low, st = WALLS[b.kind] || HOME, o = { W, V, at, m, s, k, rnd, from: foot, low, top, zs, H: R.H, all: h - min, span, free, n: rs[0].length, tank: roundish(rs[0]) && span / s < 45, ground: (w, u) => land(w.x + w.ux * u, w.y + w.uy * u), over: R.over, dull: null, deep: near ? Math.max(m.deep, Math.min(0.17 * s, nozzle ? 0.6 : 1.2)) : Math.max(m.deep, Math.min(0.12, 0.45 * Math.max(m.window, (st.wide || 1) * s))), room: null, rs, area, floor, nozzle, under: nozzle ? 1 : 0.5, sink: nozzle ? 0.25 : 0.12, rim: R.rim || 0, gables: [...new Set(R.ends.map(q => V[q.e.wall].of))], eaves: R.H ? low : low - 0.4 };
   // where the wall is thick enough for a window: what is left of it a little further inside. A wall with a neighbour all along it takes nothing away
   o.dull = w => (w.dull ??= [0.5, Math.min(0.5, 0.1 / w.len), Math.max(0.5, 1 - 0.1 / w.len)].every(q => !free(w, w.len * q, low - 0.05)));
   const f = glazed ? new Front(rs, rnd) : null; if (f && f.run(o.deep + m.pier / 2, w => o.dull(W[w]) ? 0 : 1)) { o.room = W.map(() => []); for (const l of f.loops) l.forEach((q, i) => { const g = l[(i + 1) % l.length], w = W[q.b.wall]; o.room[w.i].push([(q.x - w.x) * w.ux + (q.y - w.y) * w.uy, (g.x - w.x) * w.ux + (g.y - w.y) * w.uy]); }); }
@@ -1159,31 +1193,37 @@ function build(b, c, shape, how) {
   // the small steps between two rows of tiles stand upright
   for (const q of R.steep || []) R.faces.push(...tile([q.ids.map(i => [R.pts[i][0] * q.e.ux + R.pts[i][1] * q.e.uy, R.pts[i][2], i])]));
   for (const ids of late) { const z = top + Math.max(0.12, 0.7 * k), up = ids.map(i => R.pts.push([R.pts[i][0], R.pts[i][1], z]) - 1); ids.forEach((a, i) => { const j = (i + 1) % 4; R.faces.push(a, ids[j], up[j], a, up[j], up[i]); }); R.faces.push(up[0], up[1], up[2], up[0], up[2], up[3]); }
-  if (!whole(R, W)) fail('an open roof'); const id = new Map(), use = i => { if (!id.has(i)) id.set(i, S.at(...R.pts[i])); return id.get(i); }; W.forEach((_, i) => use(i)); for (let i = 0; i < R.faces.length; i += 3) S.tri(use(R.faces[i]), use(R.faces[i + 1]), use(R.faces[i + 2]));
+  if (!whole(R, V)) fail('an open roof'); const id = new Map(), use = i => { if (!id.has(i)) id.set(i, S.at(...R.pts[i])); return id.get(i); }; V.forEach((_, i) => use(i)); for (let i = 0; i < R.faces.length; i += 3) S.tri(use(R.faces[i]), use(R.faces[i + 1]), use(R.faces[i + 2]));
   const more = [];
   for (const q of R.ends) {
-    const w = W[q.e.wall], P = q.ids.map(i => [(R.pts[i][0] - w.x) * w.ux + (R.pts[i][1] - w.y) * w.uy, R.pts[i][2], use(i)]), holes = ((o.room && attic(S, w, R, q.ids, o, st, L)) || []).map(a => { const g = frame(S, w, a), ring = [...g.low, ...g.high.slice().reverse()]; recess(S, w, g.ring || ring, a.deep || o.deep); if (near) more.push([w, a]); return ring.reverse(); });
+    const w = W[V[q.e.wall].of], P = q.ids.map(i => [(R.pts[i][0] - w.x) * w.ux + (R.pts[i][1] - w.y) * w.uy, R.pts[i][2], use(i)]), holes = ((o.room && attic(S, w, R, q.ids, o, st, L)) || []).map(a => { const g = frame(S, w, a), ring = [...g.low, ...g.high.slice().reverse()]; recess(S, w, g.ring || ring, a.deep || o.deep); if (near) more.push([w, a]); return ring.reverse(); });
     const t = tile([P, ...holes]); for (let i = 0; i < t.length; i += 3) S.tri(t[i], t[i + 1], t[i + 2]);
   }
   // walls, and what is under them: the floor, or for a raised part whatever carries it
-  const foots = W.map(w => S.at(w.x, w.y, from)), rows = !o.room ? null : near ? apertures({ ...b, min }, c, o, L) : windows(b, c, o); for (const w of W) wall(S, w, [foots[w.a], foots[w.b], id.get(w.b), id.get(w.a)], [from, from, zs[w.b], zs[w.a]], rows ? rows[w.i] : [], o.deep);
-  let at = 0, base = rs.map(r => r.map(() => at++)), pts = rs.flat(), ids = foots;
+  const foots = V.map(w => S.at(w.x, w.y, from)), rows = !o.room ? null : near ? apertures({ ...b, min }, c, o, L) : windows(b, c, o); for (const w of W) {
+    const a = at[w.a], z = at[w.b], t0 = S.t.length; wall(S, w, [foots[a], foots[z], id.get(z), id.get(a)], [from, from, zs[w.b], zs[w.a]], rows ? rows[w.i] : [], o.deep); if (!w.bow) continue;
+    // its upper and its lower edge have the points of the roof and of the floor
+    const own = S.t.splice(t0), still = new Map(), seeds = new Map(); for (const l of [foots, V.map((_, i) => id.get(i))]) for (let j = 0; j <= w.k; j++) { const i = l[j < w.k ? a + j : z], t = w.bow.a + w.bow.da * j / w.k, d = w.bow.r * Math.cos(w.bow.da / 2) / Math.cos(t - w.bow.a - w.bow.da / 2); still.set(i, [w.bow.x + Math.cos(t) * d, w.bow.y + Math.sin(t) * d]); if (j && j < w.k) { const p = l[a + j - 1], q = l[z]; seeds.set(`${Math.min(p, q)} ${Math.max(p, q)} ${j}`, i); } }
+    bend(S.p, S.d, own, [{ bow: w.bow, k: w.k, inner: o.deep * 2.5 + 0.6, outer: 0.3 }], { still, set: (p, q, _, j) => seeds.get(`${p} ${q} ${j}`) }); for (const v of own) S.t.push(v);
+  }
+  let count = 0, base = rf.map(r => r.map(() => count++)), pts = rf.flat(), ids = foots;
   // what hangs beside a wall, like a turret at the corner of a tower, is carried by a slope down to a spot in that wall (lean, see osm.js)
-  const at0 = b.lean && [b.lean[0] - ox, b.lean[1] - oy], reach = min && at0 && rs.length === 1 && rs[0].every((p, i, r) => side(r[(i || r.length) - 1], p, r[(i + 1) % r.length]) > -1e-6) ? 1.02 * Math.max(...rs[0].map(p => Math.hypot(p[0] - at0[0], p[1] - at0[1]))) : 0;
-  if (reach > 0 && from - reach > floor + 0.05) { const tip = S.at(...at0, from - reach); for (const w of W) S.tri(foots[w.b], foots[w.a], tip); base = []; } else if (min) {
+  const at0 = b.lean && [b.lean[0] - ox, b.lean[1] - oy], reach = min && at0 && rf.length === 1 && rf[0].every((p, i, r) => side(r[(i || r.length) - 1], p, r[(i + 1) % r.length]) > -1e-6) ? 1.02 * Math.max(...rf[0].map(p => Math.hypot(p[0] - at0[0], p[1] - at0[1]))) : 0;
+  if (reach > 0 && from - reach > floor + 0.05) { const tip = S.at(...at0, from - reach); for (const w of V) S.tri(foots[w.b], foots[w.a], tip); base = []; } else if (min) {
     // a wall that stands on the roof of something wider goes straight down into it; where it hangs free, a slope leads to a narrower core, and the windows below it stay open
-    const hang = W.map(w => free(w, w.len / 2, from - Math.max(0.06, 0.2 * min * k))), wide = new Front(rs, rnd), most = hang.some(Boolean) && wide.run() ? Math.min(wide.top * 0.6, (from - floor - 0.05) / 1.1) : 0;
+    const hang = V.map(w => free(w, w.len / 2, from - Math.max(0.06, 0.2 * min * k))), wide = new Front(rf, rnd), fall = curved.length ? 1.2 : 1.1, most = hang.some(Boolean) && wide.run() ? Math.min(wide.top * 0.6, (from - floor - 0.05) / fall) : 0;
     for (const T of [1, 0.85, 0.7, 0.55, 0.4].map(q => q * most)) try {
-      const u = new Front(rs, rnd); if (T < 0.03 || !u.run(T, w => hang[w] ? 1 : 0)) break;
-      const P = u.pts.map(p => [p[0], p[1], from - p[2] * 1.1]), [fs, ls] = weld(P, u.faces, u.loops.map(l => l.map(q => q.s))), tris = fs.flatMap(q => tile([q.ids.map(i => q.gable ? [P[i][0] * q.e.ux + P[i][1] * q.e.uy, -P[i][2], i] : [P[i][0], P[i][1], i])])); if (!sound(ls, P)) continue; areas(ls, P);
+      const u = new Front(rf, rnd); if (T < 0.03 || !u.run(T, w => hang[w] ? 1 : 0)) break;
+      const P = u.pts.map(p => [p[0], p[1], from - p[2] * fall]), [fs, ls] = weld(P, u.faces, u.loops.map(l => l.map(q => q.s))), tris = fs.flatMap(q => tile([q.ids.map(i => q.gable ? [P[i][0] * q.e.ux + P[i][1] * q.e.uy, -P[i][2], i] : [P[i][0], P[i][1], i])])); if (!sound(ls, P)) continue; areas(ls, P);
       const n = new Map(foots.map((q, i) => [i, q])), g = i => { if (!n.has(i)) n.set(i, S.at(...P[i])); return n.get(i); }; for (let i = 0; i < tris.length; i += 3) S.tri(g(tris[i + 2]), g(tris[i + 1]), g(tris[i])); base = ls; pts = P; ids = P.map((_, i) => n.get(i)); break;
     } catch { /* a smaller slope, or straight down */ }
     const deep = new Map(), d = q => { if (!deep.has(q)) deep.set(q, S.at(pts[q][0], pts[q][1], floor)); return deep.get(q); }; for (const l of base) l.forEach((a, i) => { const z = l[(i + 1) % l.length]; S.tri(d(a), d(z), ids[z]); S.tri(d(a), ids[z], ids[a]); }); ids = pts.map((_, i) => deep.get(i));
   }
   for (const q of areas(base, pts)) { const t = tile(q); for (let i = 0; i < t.length; i += 3) S.tri(ids[t[i + 2]], ids[t[i + 1]], ids[t[i]]); }
-  if (near) { adorn(S, { ...b, min }, c, o, L, rows || W.map(() => []), R); for (const [w, q] of more) dress(S, w, q, o, L); for (const q of S.lost) c.tell?.(q, b, true); }
+  if (near) { adorn(S, { ...b, min }, c, o, L, rows || W.map(() => []), R); for (const [w, q] of more) dress(S, w, q, o, L); for (const q of S.lost) c.tell?.(q, b, true); if (curved.length) S.bow(curved.map(w => ({ bow: w.bow, k: w.k, inner: o.deep + o.sink + 1.2 * s + 0.4, outer: 3.2 }))); }
+  if (curved.length) S.tidy();
   if (stone) o.stone = true; const r = { ...S.mesh(), deep: new Uint8Array(S.d), windows: S.windows, roof: shape, eaves: Math.max(from + 0.05, o.eaves), shells: S.shells }; if (o.stone) for (let i = 2; i < S.p.length; i += 3) r.eaves = Math.max(r.eaves, S.p[i]);
-  if (!c.K) return r; const skin = Math.max(0.4, 2 * m.line); if (c.split === 'quick') return { ...r, split: sorted(c.K, r, S, o, R.plain || R, skin) }; if (c.split) r.split = parted(c.K, r, S, o, R.plain || R, c.split > 0.05 && c.split !== true ? c.split : skin); return fuse(c.K, r);
+  if (!c.K || c.split === 'flat' && shape !== 'flat') return r; const skin = Math.max(0.4, 2 * m.line); if (c.split === 'quick' || c.split === 'flat') return { ...r, split: sorted(c.K, r, S, o, R.plain || R, skin) }; if (c.split) r.split = parted(c.K, r, S, o, R.plain || R, c.split > 0.05 && c.split !== true ? c.split : skin); return fuse(c.K, r);
 }
 
 /**
@@ -1193,34 +1233,18 @@ function build(b, c, shape, how) {
  * A slicer joins them; so do boolean operations. More than a caller has to give: `c.up`, metres above the ground -> mm, where high buildings are squeezed (else all is
  * s * e times as high); `c.close` false: never close up; `c.K` (kernel.js): the pieces are joined into one solid, which is slow, so only for single buildings; `c.split` with it:
  * also `split`, the same house as two solids { wall, roof } with the gables in the wall; `c.split` 'quick': the same in a few ms, nothing is joined and both are lists of meshes
- * { pos, tri, deep, trim } (trim: all that stands out, apart from the body); `c.tell(error, b, soft)` hears about every roof (soft: ornament) that did not work.
+ * { pos, tri, deep, trim } (trim: all that stands out, apart from the body), 'flat': the same, but only under a flat roof; `c.tell(error, b, soft)` hears about every roof (soft: ornament) that did not work.
  */
 export function house(b, c) {
   let shape = 'flat'; try { shape = roofOf(b, c); } catch { /* odd input: flat */ }
-  const near = c?.close !== false && c?.s >= 3 * limits(c?.min).rib;      // half a millimetre per metre in resin, one or two with a nozzle
+  const near = c?.close !== false && !b?.fin && c?.s >= 3 * limits(c?.min).rib;      // half a millimetre per metre in resin, one or two with a nozzle
   for (const [q, how] of [[shape, 'near'], [shape, 'plain'], [shape, ''], ['hipped', ''], ['flat', ''], ['flat', 'bare']]) { if (((how === 'near' || how === 'plain') && !near) || (q === 'hipped' && (shape === 'flat' || shape === 'skillion'))) continue; try { const r = build(b, c, q, how); if (r) return r; c.tell?.(new Error(`no ${q} roof`), b); } catch (e) { c?.tell?.(e, b); } }
   return null;
 }
 
-/** A tree close up: a stem that the crown sits on without hanging over by more than 45 degrees, a lively crown, or the skirts of a fir. */
-function leafy(t, S, { r, h, g, floor, rnd, turn }) {
-  const stem = Math.max(0.35, 0.13 * r), n = t.needle ? 14 : 13, rows = [[floor, stem * 1.25, 0], [g + 0.02, stem * 1.2, 0]], wild = t.needle ? 0.05 : 0.15, tip = 0.14;
-  if (t.needle) { const skirts = clamp(Math.round(h / r * 1.4), 3, 6), z0 = g + h * 0.1; rows.push([z0, stem, 0]); for (let i = 0; i < skirts; i++) { const a = i / skirts, w = r * (1 - a) ** 0.9, u = i ? r * (1 - a) ** 0.9 * 0.62 : stem, z = z0 + (h * 0.9) * a ** 0.92; rows.push([z + Math.max(0.02, (w - u) * 0.95), Math.max(w, tip * 1.4), 1]); if (i < skirts - 1) { const b = (i + 1) / skirts; rows.push([z0 + (h * 0.9) * b ** 0.92, Math.max(r * (1 - b) ** 0.9 * 0.62, tip * 1.2), 1]); } } rows.push([g + h, tip, 0]); }
-  else { const z0 = g + Math.max(0.1, h * 0.16), m = g + h * 0.56; rows.push([z0, stem, 0]); const low = Math.max(z0 + (r * 0.62 - stem) * 1.02, g + h * 0.24); rows.push([low, r * 0.62, 1], [Math.max(low + r * 0.3, low + (m - low) * 0.5), r * 0.92, 1], [Math.max(m, low + r * 0.55), r, 1], [m + (g + h - m) * 0.45, r * 0.9, 1], [m + (g + h - m) * 0.75, r * 0.64, 1], [m + (g + h - m) * 0.94, r * 0.3, 1]); }
-  const ids = rows.map(([z, q, live], i) => Array.from({ length: n }, (_, j) => { const a = turn + (j + (t.needle ? 0 : (i % 2) * 0.5)) * 2 * Math.PI / n, l = q * (1 - (live ? wild * rnd() + (t.needle && j % 2 ? 0.13 : 0) : 0)); return S.at(Math.cos(a) * l, Math.sin(a) * l, z + (live && !t.needle ? (rnd() - 0.5) * 0.05 * r : 0)); }));
-  for (let i = 1; i < n - 1; i++) S.tri(ids[0][0], ids[0][i + 1], ids[0][i]); for (let i = 0; i + 1 < ids.length; i++) for (let j = 0; j < n; j++) { const v = (j + 1) % n, a = ids[i], b = ids[i + 1]; if (!t.needle && (i % 2)) { S.tri(a[j], b[v], b[j]); S.tri(a[j], a[v], b[v]); } else { S.tri(a[j], a[v], b[j]); S.tri(a[v], b[v], b[j]); } }
-  const l = ids.at(-1), top = S.at(0, 0, g + h + (t.needle ? tip : 0)); for (let j = 0; j < n; j++) S.tri(l[j], l[(j + 1) % n], top); return S.mesh();
-}
-
-/** A tree as a small solid crown that stands in the ground: no thin trunk that would break. t = { x, y, h, r, needle }, metres. */
+/** A tree as one solid that stands in the ground, see trees.js. t = { x, y, h, r, needle }, metres. */
 export function tree(t, c) {
-  const k = c.s * Math.max(0.02, num(c.e, 1) || 1), r = Math.max(0.16, num(t.r, 3) * c.s), h = clamp(num(t.h, 8) * k, r * 1.7, r * 8), g = num(c.ground?.(t.x, t.y)), floor = Math.min(num(c.floor, g - 0.3), g - 0.05), n = 6, S = new Solid(t.x, t.y), rnd = dice(t.x.toFixed(2), t.y.toFixed(2)), turn = rnd() * 6.3;
-  if (c.s >= 0.5 && c.close !== false) return leafy(t, S, { r, h, g, floor, rnd, turn });
-  // a fir has two skirts and a blunt tip; everything else is a round crown, every ring turned by half a side. No ring is thinner than 0.2 mm
-  const slim = 0.125 / r, steps = t.needle ? [[0.1, 1], [0.48, Math.max(0.52, slim)], [0.48 + 0.22 * r / h, Math.max(0.72, slim)], [1, slim]] : [[0.28, 0.87], [0.6, 1], [0.87, 0.68]], half = t.needle ? 0 : 0.5, wild = t.needle ? 0.06 : 0.16;
-  const ring = (z, q, i) => Array.from({ length: n }, (_, j) => { const a = turn + (j + i * half) * 2 * Math.PI / n, l = r * q * (1 - wild * rnd()); return S.at(Math.cos(a) * l, Math.sin(a) * l, z); });
-  let last = ring(floor, Math.max(t.needle ? 0.8 : 0.55, slim * 1.1), 0); for (let i = 1; i < n - 1; i++) S.tri(last[0], last[i + 1], last[i]);
-  steps.forEach(([z, q], i) => { const up = ring(g + h * z, q, i + 1); for (let j = 0; j < n; j++) { const v = (j + 1) % n; S.tri(last[j], last[v], up[j]); S.tri(last[v], up[v], up[j]); } last = up; });
-  if (t.needle) for (let i = 1; i < n - 1; i++) S.tri(last[0], last[i], last[i + 1]); else { const top = S.at((rnd() - 0.5) * r * 0.2, (rnd() - 0.5) * r * 0.2, g + h); for (let i = 0; i < n; i++) S.tri(last[i], last[(i + 1) % n], top); }
-  return S.mesh();
+  const k = c.s * Math.max(0.02, num(c.e, 1) || 1), r = Math.max(0.16, num(t.r, 3) * c.s), h = clamp(num(t.h, 8) * k, r * 1.7, r * 8), g = num(c.ground?.(t.x, t.y)), floor = Math.min(num(c.floor, g - 0.3), g - 0.05), S = new Solid(t.x, t.y);
+  const ids = treeRows({ r, h, stem: clamp(0.24 * r, 0.13, 0.35), needle: t.needle, rnd: dice(t.x.toFixed(2), t.y.toFixed(2)), fine: c.close === false || c.s < 0.5 ? 0.4 : 0.3 }).map((row, i) => row.map(p => S.at(p[0], p[1], i ? g + p[2] : floor))), n = ids[0].length, l = ids.at(-1);
+  for (let i = 1; i < n - 1; i++) { S.tri(ids[0][0], ids[0][i + 1], ids[0][i]); S.tri(l[0], l[i], l[i + 1]); } for (let i = 1; i < ids.length; i++) for (let j = 0; j < n; j++) { const v = (j + 1) % n, p = ids[i - 1], q = ids[i]; S.tri(p[j], p[v], q[v]); S.tri(p[j], q[v], q[j]); } return S.mesh();
 }

@@ -177,20 +177,28 @@ ephemeral `?qa=` fixtures for repeatable interaction tests.
   without a route works.
 - [ ] Style, colors, frame, names, size, and detail change the 3D view, the
   price, and the print time; Undo and Redo restore them.
-- [ ] **Choose a building** opens a map of one house. A click on a building marks,
-  names, enlarges, or hides it, and the tourist map does so for landmarks.
+- [ ] The search opens a town, a mountain, and a single building, each in a
+  fitting first look. A click on a building marks, names, enlarges, or hides it,
+  and the tourist map does so for landmarks.
 - [ ] The Eiffel Tower appears as a real 3D model with its author and license
   beside the map; Bratislava Castle comes from the laser scan.
 - [ ] A resin map downloads as a ZIP with the map, the frame, the colored parts,
   the fit test, the plan, and the instructions.
 - [ ] **As printed** shows the layers, its slider works, and a picture can be
   saved.
-- [ ] **Find my run** opens the right page of Strava and Garmin Connect, and the
+- [ ] **Strava**, **Garmin**, and **Another app** open the right page, and the
   file from there opens as a map.
 - [ ] The 3MF opens in a slicer with its colors, and a shared link opens the same
   map in a fresh browser profile.
-- [ ] The video guide plays in both languages, and every chapter opens at its
-  place. After a visible change it is filmed again (see its README).
+- [ ] **At home** shows the map in its real size in every room and on a photo of
+  the visitor's own wall.
+- [ ] Several tiles make one picture, each with a print file of its own, and they
+  fit together without gaps.
+- [ ] The basket keeps maps, shows them together on one wall, and writes one
+  order for all of them.
+- [ ] **My printer** and **Only the filaments I have** change the map, the price,
+  and the print file, also for the next new map.
+- [ ] Every walk under **How it works** runs to its end in both languages.
 - [ ] **Use with Claude** shows the public address, and its `npx` command starts.
 - [ ] The console shows no message about the security policy on
   `http://127.0.0.1:4173/` and on every host that applies `_headers`.

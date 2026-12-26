@@ -37,7 +37,7 @@ The generated `public/` directory contains:
 
 - the PrintForge multi-workspace landing page;
 - the complete Medal Studio at `/workspaces/medals/`;
-- Trailtile at `/workspaces/trailtile/`, with its video guide, its guide for
+- Trailtile at `/workspaces/trailtile/`, with its guided walks, its guide for
   assistants (`llms.txt`), and the two packages in `mcp/` that let Claude Code
   and Claude Desktop make maps;
 - client-side 3D viewing and direct editing;

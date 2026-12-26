@@ -8,21 +8,24 @@ If a person asks you for a 3D map, write a link like the ones below and give it 
 
 `https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#` followed by `word=value` pairs, joined with `&`. Several values are separated by `|`. Write special letters as they are or percent-encoded; always encode `&` as %26, `#` as %23, `%` as %25 and spaces as %20. Start with exactly one of `via`, `trail`, `line` or `place`. Everything else is optional and has good defaults.
 
-- A hike there and back: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#via=%C5%A0trbsk%C3%A9%20Pleso|Rysy&way=return&title=Rysy&palette=wall
-- A loop on a poster: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#via=Rifugio%20Auronzo|Rifugio%20Lavaredo|Rifugio%20Locatelli|Malga%20Langalm&way=loop&near=Tre%20Cime%20di%20Lavaredo&title=Tre%20Cime&shape=poster&palette=hiking
+- A hike there and back: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#via=%C5%A0trbsk%C3%A9%20Pleso|Rysy&way=return&title=Rysy&palette=meadow
+- A loop on a poster: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#via=Rifugio%20Auronzo|Rifugio%20Lavaredo|Rifugio%20Locatelli|Malga%20Langalm&way=loop&near=Tre%20Cime%20di%20Lavaredo&title=Tre%20Cime&shape=poster&palette=riso
 - A marathon, with the official distance and the runner's time: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#via=Brandenburger%20Tor|Alexanderplatz|Potsdamer%20Platz|Brandenburger%20Tor&near=Berlin&title=Berlin&km=42.2&time=3:58:12&date=2026-09-27&style=city&detail=fine
-- A city without a route: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#place=Starom%C4%9Bstsk%C3%A9%20n%C3%A1m%C4%9Bst%C3%AD,%20Praha&width=2.2&title=Praha&style=city&detail=fine&palette=rose
+- A city without a route: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#place=Starom%C4%9Bstsk%C3%A9%20n%C3%A1m%C4%9Bst%C3%AD,%20Praha&width=2.2&title=Praha&style=city&detail=fine&palette=oldtown
 - An old town for a resin printer, with single windows: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#place=Starom%C4%9Bstsk%C3%A9%20n%C3%A1m%C4%9Bst%C3%AD,%20Praha&width=1.1&title=Praha&style=city&detail=resin&size=160
+- A country, whose land rises out of a flat plate: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#place=Slovensko
 - One building close up, with a little of what stands around it: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#place=D%C3%B3m%20sv%C3%A4tej%20Al%C5%BEbety,%20Ko%C5%A1ice&width=0.12&title=D%C3%B3m%20sv%C3%A4tej%20Al%C5%BEbety&subtitle=Ko%C5%A1ice&style=city&detail=fine&shape=circle&size=160
 - A tourist map, with the sights bigger than they are and their names: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#place=Starom%C4%9Bstsk%C3%A9%20n%C3%A1m%C4%9Bst%C3%AD,%20Praha&width=2&title=Praha&style=city&detail=fine&tourist=1.6
+- A mountain range as one large picture of seven hexagons that are printed one by one: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#place=Gerlachovsk%C3%BD%20%C5%A1t%C3%ADt&width=20&title=Vysok%C3%A9%20Tatry&tiles=flower7&size=150
 - A city run with one building in its own colour: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#via=Brandenburger%20Tor|Reichstag|Siegess%C3%A4ule&near=Berlin&title=Berlin&style=city&detail=fine&mark=Brandenburger%20Tor%20x2
 
 ## What makes a good map
 
 - Use local spellings and add the region or `near` when a name is common. If you know the coordinates, "lat,lon" is safest.
 - Two to six places in `via` are usually enough; the line between them follows real paths. Add places where the route would otherwise take another way.
-- A title has room for about 16 letters on a 200 mm hexagon in standard detail. Longer ones are cut.
+- A short title looks best. One with up to about 16 letters stands on one line of a 200 mm hexagon, a longer one gets smaller or takes two lines. It is never cut. `frame=plate` gives long titles and a second line more room.
 - Mountains: `style=relief` with `detail=standard`. Cities: `style=city` with `detail=fine` and 1.5 to 4 km across, so houses stay visible. For a resin (SLA) printer: `style=city` with `detail=resin` and 1 to 2 km across, so that windows show.
+- A country, a region or a national park: `place` alone is enough, the width, the border and the names of its towns come by themselves. With `border=line` the land around it is there as well, and the borders of the neighbouring countries.
 - One building: `place` with its name and town, `style=city`, `detail=fine` or `resin`, and a `width` of about twice the building. The roofs, towers, trees and stairs around it come by themselves, and for many famous buildings a real 3D model.
 - You can't see the result from a link, so tell the person what you chose and offer to change it. To change it, write the link again with other values.
 
@@ -34,36 +37,40 @@ If a person asks you for a 3D map, write a link like the ones below and give it 
 - `trail`: A marked hiking trail by its name, for example "Tour du Mont Blanc". Add near if the name is common.
 - `near`: A place that helps to find the right via, trail or place when names are common.
 - `line` (several, separated by |): The route as an encoded polyline with precision 5.
-- `place`: A map around this place, without a route. It can be a mountain, a town or a single building, such as "Saint Elisabeth Cathedral, Košice".
+- `place`: A map around this place, without a route. It can be a mountain, a town, a whole country, a region, a national park or a single building, such as "Saint Elisabeth Cathedral, Košice".
 - `width`: Kilometres shown across the map, down to 0.01 (10 metres) for a single house or a statue. Left out: the route fits nicely, or a width that suits the place.
+- `border`: Only with a place that has a border, such as a country, a region or a national park: land = only that land rises like a relief out of a flat plate; line = its border is a raised line, and the land around it is there as well; none = without. Default: land, and line for an island state
+- `neighbours`: Only with border=line or none: on = the borders of the neighbouring countries are there as well, as thinner lines, off = without them. Default: on
 
 ### The frame
 - `title`: Name on the frame. Left out: a peak, lake or town on the route.
-- `subtitle`: Second, smaller line on the frame.
+- `subtitle`: Second, smaller line on the frame. Left out: the country of a place, the town of a building, the height of a peak.
 - `km`: Distance to print, if it should differ from the measured one, for example the official 42.195.
 - `climb`: Metres climbed to print, if they should differ from the measured ones.
 - `time`: Finish time, like 4:05:30.
 - `date`: Date, like 2026-05-17.
 - `runs` (several, separated by |): Several runs on the same route, each with a label and a time: "2024 4:12:07". They are all listed on the one frame.
-- `frame`: text = name, distance, climb, time and date; slim = a narrow border; none = only the map. Default: text
+- `frame`: text = name, distance, climb, time and date; plate = a slim frame with all the text under the map; mat = a wide, quiet frame with small letters, like the mat around a picture; slim = a narrow border; none = only the map. Default: text
 - `font`: Letters on the frame: clear, sign (like trail signs), round, slab, bib (like race numbers). Default: clear
-- `facts` (several, separated by |): Numbers on the frame and their order, any of: km, climb, pace, time, date.
+- `caps`: Texts on the frame only in capitals, or exactly as they are written. Left out: what suits the letters.
+- `facts` (several, separated by |): Numbers on the frame and their order, any of: km, climb, pace, time, date, and coords, the latitude and longitude of a map without a route.
 - `units`: Default: km One of: km, mi.
 - `format`: How numbers and dates are written on the frame: point = 26.3 KM, 5 APR 2026; comma = 26,3 KM, 5. 4. 2026, as in most of Europe. Default: point
 - `flag`: Flag of a country on the frame, in its own colours: the name of the country or its code. Left out: no flag. There are AD, AR, AU, AT, BE, BA, BR, BG, CA, CL, CN, CO, CR, HR, CZ, DK, GB-ENG, EE, ET, EU, FI, FR, GE, DE, GR, HU, IS, IN, ID, IE, IT, JP, KE, LV, LI, LT, LU, MC, MA, NL, NZ, NO, PE, PL, PT, RO, GB-SCT, RS, SK, SI, ZA, ES, SE, CH, TH, TR, UA, GB, US, VN.
 
 ### Look
-- `style`: relief = real terrain with forests, rivers and lakes; city = buildings with their real heights, streets, parks; steps = stacked contour plates, like cut plywood; facets = folded paper mountains; line = your route on a plain plate. Left out: city where the print would show the houses, relief elsewhere.
-- `palette`: Colours: wall (dark grey, brown and green, white text, red route), meadow (soft greens and cream, orange route), hiking (light green and yellow like a paper map, red route), snow (white and pale grey, red route), glacier (blues and white, orange route), forest (deep greens and sand, yellow route), night (almost black, yellow route), nordic (blue grey and white, amber route), desert (red rock and sand, white route), autumn (brown, rust and gold, white route), dusk (violet and pink, yellow route), rose (rose and white, dark red route), riso (sand and teal, hot pink route), blueprint (blue with white lines), white (all white, red route), gold (all black, gold route).
-- `colors` (several, separated by |): Single parts in other colours, such as "route:#ff3300". Parts: low, mid, high, peak, forest, forest2, water, stream, ground, road, wall, roof, flat, green, route, names, frame, label, accent, resin, mark.
-- `filaments`: At most this many colours, 2 to 12. Fewer colours print faster and cost less.
+- `style`: relief = real terrain with forests, rivers and lakes; city = buildings with their real heights, streets, parks; steps = stacked contour plates, like cut plywood; facets = folded paper mountains; line = your route on a plain plate. Left out: city wherever people live and the print would show the houses, relief elsewhere.
+- `palette`: Colours: meadow (greens, sand and white tops, brown roofs, dark green frame, orange route), forest (dark greens, cream houses, turquoise water, orange route), hiking (like a printed hiking map: white and light green, dark grey houses, blue water, red route), wall (dark grey rock, dark woods, white tops, light grey houses, red route), autumn (woods in terracotta and ochre, cream land, deep blue water, plum route and frame), desert (red rock on pale sand, olive woods, turquoise water, navy route), oldtown (terracotta roofs, cream walls, sand, light blue water, navy frame and route), woodcut (blue roofs on sand, petrol woods, navy water and frame, red route), glacier (blue roofs on white like painted tiles, mountains of ice, navy frame, orange route), riso (yellow, teal and royal blue like a printed poster, hot pink route), copper (copper roofs and mountain tops on navy, white route), sorbet (peach, pink and mint, coral roofs, purple route, for a child's room), nordic (white, light grey and sage, blue grey roofs and water, birch frame, terracotta route), rose (old rose, pink and white, sage woods, plum route), pearl (white and cream, antique gold route and letters), white (white and pale grey, red route and letters), ink (black houses and woods on white, grey water, red route), mono (only white, greys and black, also the route), grey (white houses on grey, dark grey water and woods, black frame, orange route), night (black, houses in warm white like a town at night from a plane, orange route), dusk (aubergine and violet, pink houses and mountain tops, yellow route), gold (black and dark grey, gold route and letters), wood (walnut, cherry, oak and birch, turquoise water like resin, white route), plaster (everything in one warm white, like the model of an architect), sandstone (everything in one sand colour), clay (everything in one terracotta), slate (everything in one blue grey), basalt (everything in black). Left out: one that suits this kind of map. One of: meadow, forest, hiking, wall, autumn, desert, oldtown, woodcut, glacier, riso, copper, sorbet, nordic, rose, pearl, white, ink, mono, grey, night, dusk, gold, wood, plaster, sandstone, clay, slate, basalt, snow, blueprint.
+- `colors` (several, separated by |): Single parts in other colours, such as "route:#ff3300". Parts: low, mid, high, peak, bare, forest, forest2, water, stream, ground, road, wall, roof, flat, green, route, names, frame, label, accent, resin, mark.
+- `filaments`: At most this many colours, 1 to 12. Fewer colours print faster and cost less.
 - `height`: Height of the mountains or buildings: 1 = normal, 0.3 to 2.5.
 - `turn`: Degrees the map is turned, 0 = north up.
 
 ### Piece
 - `shape`: Outline of the piece. A poster has room for a height profile and more text. Default: hexagon One of: hexagon, circle, square, poster.
-- `size`: Width in mm, 60 to 340: 80 fridge magnet, 120 small, 160 desk, 200 shelf, 250 large, 300 wall. Default: 200
-- `detail`: standard = 0.4 mm nozzle, quick and cheaper, for mountains and big pieces. fine = 0.2 mm nozzle, shows small houses and narrow streets, takes about four times as long, for cities and small pieces. resin = for a resin (SLA) printer, the finest: the map in one colour with roofs, towers and windows; the route, the water and the parks are separate coloured parts from a filament printer that are glued in. Best for old towns, 1 to 2 km across.
+- `size`: Width in mm, any whole number from 50: 80 fridge magnet, 120 small, 160 desk, 200 shelf, 250 large, 300 wall. The largest that fits on a Bambu Lab H2S: 340 for a hexagon, 312 for a circle, 275 for a square, 246 for a poster. Default: 200
+- `tiles`: Several prints that lie side by side and make one larger picture; size is then the width of one of them. Hexagons: row2 = 2 side by side, row3 = 3 in a row, flower3 = 3 as a triangle, flower7 = 7 as a flower. Squares and posters: row2, row3, grid2 = 2 x 2, grid3x2 = 3 x 2, grid3 = 3 x 3. The map is spread over all of them, so everything on it gets larger; for more land give a larger width as well. Every tile is printed on its own. Default: one
+- `detail`: standard = 0.4 mm nozzle, quick and cheaper, for mountains and big pieces. fine = 0.2 mm nozzle, shows small houses and narrow streets, takes about four times as long, for cities and small pieces. resin = for a resin (SLA) printer, the finest: the map in one colour with roofs, towers and windows; the route, the water and the parks are separate coloured parts from a filament printer that are glued in. Best for old towns, 1 to 2 km across. Default: fine
 - `gap`: Only with detail=resin: room around every glued-in part in mm, 0.05 to 0.4. Default: 0.15
 - `printer`: Only with detail=resin: the size of the resin printer, so that a big map is cut into pieces that fit. mars = small, saturn = medium, jupiter = big, whole = never cut. Default: saturn
 - `back`: What is on the back: a slot for a nail, holes for magnets, feet for a desk, or nothing. Default: nail One of: nail, magnets, stand, plain.
@@ -77,6 +84,7 @@ If a person asks you for a 3D map, write a link like the ones below and give it 
 - `names` (several, separated by |): Extra places to mark on the map.
 - `count`: How many names are chosen automatically, 0 to 30.
 - `hide` (several, separated by |): Names that should not be shown.
+- `signs`: What carries the names on the map: plain = raised letters, nothing around them; low = a low base in the colour of the ground, with a tip that points to the place; slim = a small sign in the colour of the frame. Left out: low on city maps, plain on all others.
 - `lang`: Language of the names, two letters such as en, de or sk. Default: as on local maps.
 
 ### Privacy
@@ -90,7 +98,7 @@ A link can't carry their file. They can drop the GPX, FIT or TCX file onto https
 
 Open https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/ and run this on the page. Both functions wait until the map is ready and return a short text with its size, price, print time and colours. `trailtile.link()` returns a link that keeps every detail, also what the person changed by hand.
 
-    await trailtile.make({ via: ['Štrbské Pleso', 'Rysy'], way: 'return', palette: 'wall' })
+    await trailtile.make({ via: ['Štrbské Pleso', 'Rysy'], way: 'return', palette: 'meadow' })
     await trailtile.change({ title: 'Rysy 2026', hide: ['Satan'], size: 250 })
     trailtile.link()
 

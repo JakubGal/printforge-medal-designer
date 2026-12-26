@@ -108,7 +108,6 @@ const DRAW = {
 };
 
 // ------------------------------------------------------------------ the list
-const B = 2 / 3;
 /** Every flag by its country code: [name, drawing]. */
 export const FLAGS = {
   AD: ['Andorra', DRAW.AD], AR: ['Argentina', DRAW.AR], AU: ['Australia', DRAW.AU], AT: ['Austria', rows(1.5, ['red', 'white', 'red'])], BE: ['Belgium', poles(15 / 13, ['black', 'yellow', 'red'])], BA: ['Bosnia and Herzegovina', DRAW.BA], BR: ['Brazil', DRAW.BR], BG: ['Bulgaria', rows(5 / 3, ['white', 'green', 'red'])],

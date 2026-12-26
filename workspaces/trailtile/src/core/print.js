@@ -1,10 +1,10 @@
 // The print file: one closed solid per colour, cut so that they fit together without gaps or overlaps.
 import { between, heightAt } from './terrain.js';
-import { landRoles, plates as cutPlates, onPlates } from './scene.js';
+import { plates as cutPlates, onPlates } from './scene.js';
 
 import { colourPlan } from './picture.js';
 import { cutBack } from './back.js';
-import { ROLES } from './design.js';
+import { partOf } from './border.js';
 import { zipSync, strToU8 } from '../../vendor/fflate.js';
 
 const TOP = 400;
@@ -29,13 +29,13 @@ export function solids(design, b, K, progress = () => {}) {
     const route = claim(reg.route), prisms = city?.prisms || [];
     const solidOnes = city?.solids || [], town = design.style === 'city', under = [...prisms.filter(p => p.role === 'wall').flatMap(p => p.rings), ...(city?.under || [])], blocks = under.length ? claim(under) : none;
     const skin = [['route', route, lv.route]], add = (role, rs, up = 0) => { const c = claim(rs); if (!c.isEmpty()) skin.push([role, c, up]); };
-    const deck = S(reg.deck || []); if (!deck.isEmpty()) { const onDeck = S(reg.bridge || []); if (!onDeck.isEmpty()) add('road', reg.bridge); claim(reg.deck); }
+    if (reg.deck?.length) { if (reg.bridge?.length) add('road', reg.bridge); if (reg.track?.length) add('flat', reg.track); add(gr.roles[0], reg.deck); }      // a bridge is ground that lies over the water
     add('water', reg.water, -lv.water); add('stream', reg.stream); add('road', reg.road); add('flat', reg.rail); add('green', reg.green);
     const split = gr.forestSplit ?? Infinity; add('forest', reg.forest); add('peak', reg.ice);
 
     // 2. the ground itself, with room for all of that
     progress('Building the ground', 0.15);
-    const roles = landRoles(design, gr.bands), upright = p => { const m = S(p.rings).extrude(1), to = p.to; return m.warpBatch((v, n) => { for (let i = 0; i < n; i++) { const o = i * 3; v[o + 2] = v[o + 2] > 0.5 ? to : foot(heightAt(G, Z, v[o], v[o + 1]) - deep - 0.05); } }); }, deep = lv.skin + lv.water;
+    const { roles } = gr, upright = p => { const m = S(p.rings).extrude(1), to = p.to; return m.warpBatch((v, n) => { for (let i = 0; i < n; i++) { const o = i * 3; v[o + 2] = v[o + 2] > 0.5 ? to : foot(heightAt(G, Z, v[o], v[o + 1]) - deep - 0.05); } }); }, deep = lv.skin + lv.water;
     if (town) {
       // A city stands on smooth ground, so everything on it (the bare ground too) is a layer of its own on one common base.
       const g = between(tin, from, i => Math.max(from + 0.05, tin.z[i] - deep)); shells.set(roles[0], [{ pos: g.verts, tri: g.tris }]);
@@ -69,7 +69,7 @@ export function solids(design, b, K, progress = () => {}) {
     progress('Checking the solids', 0.85);
     const res = []; for (const role of new Set([...out.keys(), ...shells.keys()])) {
       const l = out.get(role) || [], ms = (shells.get(role) || []).slice(), f = plan.at[role]; if (l.length) { const m = l.length > 1 ? K.Manifold.union(l) : l[0], q = m.simplify(0.008); ms.push(K.mesh(q.isEmpty() ? m : q)); }
-      const e = join(ms); for (let i = 2; i < e.pos.length; i += 3) if (Math.abs(e.pos[i]) < 0.02) e.pos[i] = 0; if (e.tri.length) res.push({ role, name: ROLES[role], slot: f?.slot || 1, color: f?.color || '#888888', filament: f?.name || '', ...e, volume: volume(e) });
+      const e = join(ms); for (let i = 2; i < e.pos.length; i += 3) if (Math.abs(e.pos[i]) < 0.02) e.pos[i] = 0; if (e.tri.length) res.push({ role, name: partOf(design, role), slot: f?.slot || 1, color: f?.color || '#888888', filament: f?.name || '', ...e, volume: volume(e) });
     }
     res.sort((a, c) => a.slot - c.slot); return { parts: res, plan };
   });
@@ -84,9 +84,9 @@ export function volume({ pos: p, tri }) { let v = 0; for (let i = 0; i < tri.len
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /**
  * A 3MF project: one object made of named, coloured parts. Bambu Studio and OrcaSlicer read each part's filament from
- * model_settings.config; other slicers use the standard colours.
+ * model_settings.config; other slicers use the standard colours. at, turn: where its middle lies on the print plate and how it is turned, see lying() in printers.js.
  */
-export function to3mf(parts, plan, { title = 'Map', layer = 0.2, center = [128, 128], credits = [] } = {}) {
+export function to3mf(parts, plan, { title = 'Map', layer = 0.2, at = [128, 128], turn = 0, credits = [] } = {}) {
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of parts) for (let i = 0; i < p.pos.length; i += 3) { if (p.pos[i] < x0) x0 = p.pos[i]; if (p.pos[i] > x1) x1 = p.pos[i]; if (p.pos[i + 1] < y0) y0 = p.pos[i + 1]; if (p.pos[i + 1] > y1) y1 = p.pos[i + 1]; }
   const chunks = []; let buf = []; let n = 0; const w = s => { buf.push(s); n += s.length; if (n > 1 << 20) { chunks.push(strToU8(buf.join(''))); buf = []; n = 0; } };
   const f = v => { const s = (Math.round(v * 1e4) / 1e4).toString(); return s; };
@@ -99,8 +99,9 @@ export function to3mf(parts, plan, { title = 'Map', layer = 0.2, center = [128, 
     for (let k = 0; k < p.tri.length; k += 3) w(`<triangle v1="${p.tri[k]}" v2="${p.tri[k + 1]}" v3="${p.tri[k + 2]}"/>\n`); w('</triangles></mesh></object>\n');
   });
   const id = parts.length + 1; w(`<object id="${id}" name="${esc(title)}" type="model"><components>\n`); parts.forEach((_, i) => w(`<component objectid="${i + 1}"/>\n`));
-  w(`</components></object>\n</resources>\n<build><item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 ${f(center[0] - (x0 + x1) / 2)} ${f(center[1] - (y0 + y1) / 2)} 0"/></build>\n</model>\n`);
-  chunks.push(strToU8(buf.join(''))); let size = 0; for (const c of chunks) size += c.length; const model = new Uint8Array(size); let at = 0; for (const c of chunks) { model.set(c, at); at += c.length; }
+  const c = Math.round(Math.cos(turn * Math.PI / 180) * 1e7) / 1e7, s = Math.round(Math.sin(turn * Math.PI / 180) * 1e7) / 1e7, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  w(`</components></object>\n</resources>\n<build><item objectid="${id}" transform="${c} ${s} 0 ${s ? -s : 0} ${c} 0 0 0 1 ${f(at[0] - mx * c + my * s)} ${f(at[1] - mx * s - my * c)} 0"/></build>\n</model>\n`);
+  chunks.push(strToU8(buf.join(''))); let size = 0; for (const c of chunks) size += c.length; const model = new Uint8Array(size); let o = 0; for (const c of chunks) { model.set(c, o); o += c.length; }
   const cfg = ['<?xml version="1.0" encoding="UTF-8"?>', '<config>', `  <object id="${id}">`, `    <metadata key="name" value="${esc(title)}"/>`, '    <metadata key="extruder" value="1"/>', `    <metadata key="layer_height" value="${layer}"/>`];
   parts.forEach((p, i) => cfg.push(`    <part id="${i + 1}" subtype="normal_part">`, `      <metadata key="name" value="${esc(p.name)} (${esc(p.filament)})"/>`, `      <metadata key="extruder" value="${p.slot}"/>`, '    </part>')); cfg.push('  </object>', '</config>', '');
   return zipSync({
@@ -125,11 +126,20 @@ export function toStlZip(parts, plan, readme, name = 'READ ME') {
   return zipSync(files);
 }
 
-/** Two small feet that hold a finished piece upright on a desk. Printed lying on their side. */
-export function stand(K, design, lay, lv) {
-  return K.sync(() => {
-    const t = lv.rim + lv.text + 0.5, lean = 12 * Math.PI / 180, h = Math.min(46, Math.max(22, (lay.full[3] - lay.full[1]) * 0.24)), wall = 3.2, base = Math.max(34, h * 0.9), c = Math.cos(lean), s = Math.sin(lean);
-    const L = (u, v) => [u * c + v * s, -u * s + v * c + 0], pts = [[-wall - 1, 0], [base, 0], [base, wall], ...[[t + wall, wall + 6], [t + wall, h], [t, h], [t, wall + 2.4], [0, wall + 2.4], [0, wall + 5], [-wall, wall + 5]].map(p => L(...p))];
-    const foot = K.section([pts]).add(K.section([[[0, 0], [t + wall + 8, 0], [t + wall + 2, wall + 14], [t, wall + 3], [0, wall + 3]]])).extrude(14), two = foot.add(foot.translate([base + 14, 0, 0])); const m = K.mesh(two); return { role: 'frame', name: 'Stand', slot: 1, ...m };
+/** How thick a piece is where its feet hold it. Without a frame that is the land at its lower edge, with all that stands there. */
+function atFeet(K, design, b) {
+  const { lay, lv } = b; if (lay.style !== 'none') return lv.rim + lv.text; const parts = b.resin ? [...b.resin.body, ...b.resin.parts] : solids(design, b, K).parts, O = lay.outer, [x0, y0, x1] = lay.full, mid = (x0 + x1) / 2, far = (x1 - x0) * 0.35, lip = 3.2;
+  const edge = x => { let y = Infinity; O.forEach((a, i) => { const c = O[(i + 1) % O.length]; if (a[0] <= x !== c[0] <= x) y = Math.min(y, a[1] + (c[1] - a[1]) * (x - a[0]) / (c[0] - a[0])); }); return y; }, most = Math.max(y0, edge(mid - far), edge(mid + far)) + lip; let lo = Infinity, hi = -Infinity;
+  for (const { pos: p, tri } of parts) for (let i = 0; i < tri.length; i += 3) {
+    const v = [tri[i] * 3, tri[i + 1] * 3, tri[i + 2] * 3]; for (const a of v) lo = Math.min(lo, p[a + 2]); if (Math.min(...v.map(a => p[a + 1])) > most || Math.max(...v.map(a => p[a + 2])) <= hi) continue;
+    v.forEach((a, k) => { const c = v[(k + 1) % 3], n = Math.min(400, Math.ceil(Math.hypot(p[c] - p[a], p[c + 1] - p[a + 1]) / 0.5)) || 1; for (let s = 0; s <= n; s++) { const x = p[a] + (p[c] - p[a]) * s / n, y = p[a + 1] + (p[c + 1] - p[a + 1]) * s / n; if (y < most && Math.abs(x - mid) < far && y < edge(x) + lip) hi = Math.max(hi, p[a + 2] + (p[c + 2] - p[a + 2]) * s / n); } });
+  } return hi - lo;
+}
+/** Two small feet that hold a finished piece upright on a desk. Printed lying on their side. b: what the builder made of the design. */
+export function stand(K, design, b) {
+  const { lay } = b, t = atFeet(K, design, b) + 0.5, high = lay.full[3] - lay.full[1]; return K.sync(() => {
+    // L: across the piece and along it, which leans back a little. It stands on `floor`, behind a lip of 2.6 mm, and its middle stays well above the sole.
+    const lean = 12 * Math.PI / 180, c = Math.cos(lean), s = Math.sin(lean), L = (u, v) => [u * c + v * s, v * c - u * s], wall = 3.2, h = Math.min(46, Math.max(22, high * 0.24)), floor = Math.max(wall + 2.4, (2.4 + t * s) / c), rib = L(t + wall, 0)[0] + 10, base = Math.max(34, h * 0.9, rib, L(t / 2, floor + high / 2)[0] + 8);
+    const foot = K.section([[[-wall - 1, 0], [base, 0], [base, wall], [rib, wall], ...[[t + wall, Math.min(floor + 14, h - 2)], [t + wall, h], [t, h], [t, floor], [0, floor], [0, floor + 2.6], [-wall, floor + 2.6]].map(p => L(...p))]]).extrude(14), two = foot.add(foot.translate([base + 14, 0, 0])); return { role: 'frame', name: 'Stand', slot: 1, ...K.mesh(two) };
   });
 }

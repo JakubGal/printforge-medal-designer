@@ -8,6 +8,7 @@ const lin = c => c.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 
 
 /** All coloured roles that are visible in a built design, with their share of the picture. */
 export function usedRoles(b) {
+  if (b.used) return b.used;      // of all tiles together
   if (b.resin) { const u = b.lay.style === 'none' ? {} : { frame: 0.3 }; for (const m of [...b.frame.meshes, ...b.resin.parts]) u[m.role] = (u[m.role] || 0) + 0.02; return u; }      // the resin itself is no filament
   const u = { ...b.land.share }; for (const w of b.land.walls) u[w.role] = (u[w.role] || 0) + 0.01; if (b.route) u.route = (u.route || 0) + 0.02; if (b.lay.style !== 'none') u.frame = (u.frame || 0) + 0.2;      // the body of the frame
   for (const m of [...b.frame.meshes, ...b.names.meshes.flat(), ...(b.city?.meshes || [])]) u[m.role] = (u[m.role] || 0) + 0.02; return u;

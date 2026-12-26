@@ -1,9 +1,12 @@
-// "Buildings that stand out" in the settings: the tourist map, and the list of everything that somebody marked or could mark.
-import { el, icon, Tap } from './dom.js';
+// The part "Landmarks" of the settings: the tourist map, and the list of all buildings that somebody marked or could mark.
+import { el, icon, toast, Tap } from './dom.js';
 import { tx, num } from './lang.js';
-import { rows, tick, around } from './marks.js';
+import { rows, tick, around, MOST } from './marks.js';
 import { whatIs, lost, called, highOf, times } from './card.js';
-import { anyChosen } from '../core/design.js';
+import { anyChosen, roofIsEnough } from '../core/design.js';
+import { finished } from './finished.js';
+import { isBuilding } from '../core/data.js';
+import { searchField } from './search.js';
 
 let n = 0;
 /** Three widths around one building. which(): {size, h} of it in metres, null when the map is not about a building; now(): the width of the map; to(width): shows that much. Returns {box, show}. */
@@ -28,10 +31,17 @@ export function placesGroup(c, app) {
     const m = state.measured, k = m ? JSON.stringify([m, lines]) : ''; measured.hidden = !m; if (high !== k) { high = k; measured.replaceChildren(...(m ? [el('p', m.n ? tx('Heights of {n} houses are measured', { n: m.n < 1000 ? m.n : num(m.n) }) : tx('The height of the ground is measured')), m.credit && !lines.includes(m.credit) && credit(m.credit)].filter(Boolean) : [])); }
     const key = JSON.stringify([l.slice(0, n).map(r => [r.p.id, r.name, r.up, r.hide, about(r)]), l.length]); if (key === was) return; was = key;
     list.replaceChildren(...l.slice(0, n).map(r => {
-      const p = { ...r.p, name: r.name }, name = called(p), i = el('input', { type: 'checkbox', checked: r.up, 'aria-label': tx('{name} stands out', { name }), onchange: () => { const on = i.checked; store.change(q => { tick(q, r.p, on); }); was = ''; show(); } }), go = r.p.x !== undefined && el('button.icon', { type: 'button', title: tx('Show it and change it'), 'aria-label': tx('Show {name}', { name }), onclick: () => app.card.open(r.p, go) }, icon('right', 20));
+      const p = { ...r.p, name: r.name }, name = called(p), i = el('input', { type: 'checkbox', checked: r.up, 'aria-label': tx('{name} stands out', { name }), onchange: () => { const on = i.checked; let ok; store.change(q => { ok = tick(q, r.p, on, roofIsEnough(q, r.p, state.layout?.scale || 0)); }); if (ok === false) toast(tx('A map can have {n} marked buildings. Take one back first.', { n: MOST }), { bad: true }); was = ''; show(); } }), go = r.p.x !== undefined && el('button.icon', { type: 'button', title: tx('Show it and change it'), 'aria-label': tx('Show {name}', { name }), onclick: () => app.card.open(r.p, go) }, icon('right', 20));
       return el('div.name', el('label', i, el('span', el('b', name), el('small', about(r)))), go);
     }), l.length > n ? el('button.link', { type: 'button', onclick: () => { all = true; show(); } }, tx('Show all {n}', { n: num(l.length) })) : '');
   };
-  c.follow(show); return { box: c.group(tx('Buildings that stand out'), tour, more, hint, again, list, real, credits, measured), show };
+  /** Somebody looks for a house by its name or its address: the view goes there, and its card opens. When it stands outside the map, the map can move there. The middle of a castle is often its courtyard, so the list is asked too. */
+  const say = el('p.hint', { role: 'status', hidden: true }), tell = (...t) => { say.replaceChildren(...t); say.hidden = !t.length; }; let turn = 0;
+  const there = async (p, mine) => { const [x, y] = app.toMm(p.lon, p.lat), at = [x, y, app.groundAt([x, y])], known = f => state.places?.list.find(f), slow = setTimeout(() => { if (mine === turn) tell(tx('Looking it up in OpenStreetMap')); }, 250), q = known(o => o.id === p.id) || await app.card.at_({ at, house: true }, true).catch(() => null) || known(o => o.name && o.name === p.name); clearTimeout(slow); if (mine !== turn) return; tell(); if (q) app.card.open(q, find.q); else { app.viewer.moved = true; app.viewer.view('close', 700, at, 90); tell(tx('The map knows no building at this place.')); } };
+  const find = searchField({ placeholder: tx('Street and number, or a name'), label: tx('Find a building'), near: () => store.d.area?.center || app.state.layout?.center, first: isBuilding, sorry: tx('The search does not answer right now. Try again in a minute, or choose it on the map.'), pick: p => {
+    find.stop(); find.q.value = ''; find.q.blur(); tell(); const mine = ++turn; if (app.inMap(p.lon, p.lat)) { there(p, mine); return; } const { d } = store;
+    tell(...(d.route || !d.area ? [tx('{name} lies outside this map. Show more land first, in the part \u201c{part}\u201d.', { name: p.name, part: tx('Map area') })] : [tx('{name} lies outside this map.', { name: p.name }), ' ', el('button.link', { type: 'button', onclick: async () => { tell(); store.change(q => { q.area = { ...q.area, center: [p.lon, p.lat] }; }); if (await finished(app, () => mine !== turn)) there(p, mine); } }, tx('Move the map there'))]));
+  } });
+  c.follow(show); return { box: el('div.stack', tour, more, el('div.group', el('h4', tx('Find a building')), find.box, say), hint, again, list, real, credits, measured), show };
 }
 

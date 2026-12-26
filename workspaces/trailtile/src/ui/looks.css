@@ -1,0 +1,31 @@
+/* The ready looks at the top of the settings (looks.js). */
+.looks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
+.looks .art, .look-pic { display: block; border-radius: var(--round); }
+.look-pic { aspect-ratio: 4 / 3; overflow: hidden; background: #e4ded5; }
+.look-pic > :first-child { display: block; width: 100%; height: 100%; }
+.look-pic canvas { animation: look-in .3s; }
+.look-pic { position: relative; }
+.look-sign { position: absolute; left: 7px; top: 7px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: #d8232a; color: #fff; }
+.tiles.pals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* the palettes: five chips, and the group that is open */
+.pals-chips { gap: 8px; }
+.pals-chips .opt .t { padding: 0 11px; min-height: 40px; }
+.pals-of > summary { display: none; }
+.part-in > .pals-of:not([open]) { display: none; }
+.tiles .art canvas { display: block; width: 100%; height: auto; animation: look-in .3s; }
+/* two colours that look alike, and a button for it (clash.js) */
+.clash { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.clash .link { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-weight: 500; text-align: left; }
+.clash i { flex: none; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(22, 24, 26, .3); }
+#picker .clash { position: sticky; bottom: 10px; z-index: 1; margin: 10px 0 2px; box-shadow: 0 0 0 10px var(--paper); }      /* in sight at once, also where the window is too low for all of it */
+.looks .opt:hover .art { box-shadow: 0 0 0 2px #aab3b8; }
+.looks .opt :checked ~ .art { box-shadow: 0 0 0 3px var(--ink); }
+.looks .t { display: block; margin-top: 6px; font: 500 .9375rem/1.2 var(--head); }
+.looks .opt :checked ~ .t b { font-weight: 700; }
+@keyframes look-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .look-pic canvas, .tiles .art canvas { animation: none; } }
+/* on phones the looks lie side by side, and the next one looks in from the edge */
+@media (max-width: 860px) and (min-height: 501px), (max-width: 860px) and (orientation: portrait) {
+  .looks { display: flex; gap: 10px; margin: 0 -16px; padding: 4px 16px 6px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 16px; scrollbar-width: none; }
+  .looks .opt { flex: 0 0 min(42vw, 176px); scroll-snap-align: start; }
+}

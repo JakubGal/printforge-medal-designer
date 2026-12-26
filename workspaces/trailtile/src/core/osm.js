@@ -4,6 +4,7 @@
 import { Placement, distM, ringArea } from './geo.js';
 import { joined, pen } from './features.js';
 import { fill } from './raster.js';
+import { crowned, helm, square, steep } from './crown.js';
 
 // ---------------------------------------------------------------- asking
 
@@ -29,11 +30,13 @@ const THINGS = [tag('historic'), tag('tourism', 'artwork'), tag('amenity', 'foun
 /** The longer side of a box in metres, and the same box at least so wide: an area that surrounds a tiny box is only found when its edge is in the question. */
 const wideOf = ([s, w, n, e]) => Math.max(n - s, (e - w) * Math.cos((s + n) * Math.PI / 360)) * 111195, atLeast = ([s, w, n, e], m) => { const y = Math.max(0, m / 111195 - (n - s)) / 2, k = Math.cos((s + n) * Math.PI / 360), x = Math.max(0, m / 111195 / k - (e - w)) / 2; return [s - y, w - x, n + y, e + x]; };
 const km2Of = ([s, w, n, e]) => n > s && e > w ? (n - s) * (e - w) * 12364 * Math.cos((s + n) * Math.PI / 360) : NaN, landOf = b => [b.south, b.west, b.north, b.east].map(Number);
+/** A box as the servers write it. One across 180° ends further west than it begins. */
+const boxText = ([s, w, n, e], digits) => `(${[s, w > 180 ? w - 360 : w < -180 ? w + 360 : w, n, e > 180 ? e - 360 : e < -180 ? e + 360 : e].map(v => v.toFixed(digits)).join()})`;
 /** Whether loadDetail and loadSights answer for so much land at all. */
 export const housesFit = b => km2Of(landOf(b)) <= MOST, sightsFit = b => { const box = landOf(b), w = wideOf(box); return w > 0 && w < 120000 && box[2] > box[0]; };
 /** One question for everything. Lines come without the numbers of their points, which makes the answer a quarter smaller. */
 const question = (box, trees, close = false) => {
-  const at = b => `(${b.map(v => v.toFixed(5)).join()});`, here = at(box), round = at(atLeast(box, 500)), all = (k, list, end = ';') => list.map(f => k + f + end).join(''), area = '["type"="multipolygon"]';
+  const at = b => boxText(b, 5) + ';', here = at(box), round = at(atLeast(box, 500)), all = (k, list, end = ';') => list.map(f => k + f + end).join(''), area = '["type"="multipolygon"]';
   // up close nearly every line in the box is wanted, so the server looks for them once and then only sorts them
   const [w, r] = close ? ['way.w', 'rel.r'] : ['way', 'rel' + area], few = '(if:count_members()<99);';
   return `[out:json][timeout:40][maxsize:268435456];${close ? `way${round.slice(0, -1)}->.w;rel${area}${round.slice(0, -1)}->.r;` : ''}(${all(w, [...HOUSE, YARD, SPAN], here)}node${HOUSE[2]}${here}${close ? all(w, GROUND) + all('node', [...THINGS, tag('addr:housenumber')], here) : ''});out tags geom qt;(${all(r, [...HOUSE, YARD], here)}${close ? all(r, GROUND, few) : ''});out geom qt;${trees ? `(node["natural"="tree"]${here}${w}["natural"="tree_row"]${here});out tags geom qt;` : ''}`;
@@ -92,9 +95,9 @@ async function shared(query, km2, at, signal, onProgress = () => {}) {
     if (!--job.users) { const t = setTimeout(() => { if (!job.users) job.stop.abort(); }, 2500); t.unref?.(); }
   }
 }
-/** The same for the small questions about landmarks, whose last answers are remembered. */
-async function asked(query, at, signal, km2 = 1) {
-  signal?.throwIfAborted(); let raw = said.get(query); if (raw) { said.delete(query); said.set(query, raw); return raw; }
+/** The same for the small questions about landmarks, whose last answers are remembered. known: nobody is asked. */
+async function asked(query, at, signal, km2 = 1, known = false) {
+  signal?.throwIfAborted(); let raw = said.get(query); if (raw) { said.delete(query); said.set(query, raw); return raw; } if (known) return null;
   raw = await shared(query, km2, at, signal); if (raw) { said.set(query, raw); let n = 0; for (const v of said.values()) n += v.elements.length; for (const [k, v] of said) if (said.size > 1 && (said.size > 40 || n > 12000)) { said.delete(k); n -= v.elements.length; } else break; } return raw;
 }
 
@@ -107,10 +110,12 @@ const WIDE_BOX = 3000;
  * Asks once for a world box {south, west, north, east}. Returns the raw answer, or null when nobody helps or the box is too big. The last answers are kept, also for boxes inside them.
  * from: 'overpass' has everything, boxes above 12 km² come without trees, those below about 900 m with the ground (see readGround). from: 'overture' has only houses.
  * stopgap: true when it is from Overture only because no server of OpenStreetMap answered. After two minutes, or after wake(), these are asked again.
+ * known: nobody is asked, the last answer that has more than half of the box will do.
  */
-export async function loadDetail(bounds, { signal, onProgress = () => {}, trees = true } = {}) {
+export async function loadDetail(bounds, { signal, onProgress = () => {}, trees = true, known = false } = {}) {
   signal?.throwIfAborted(); const box = landOf(bounds), [s, w, n, e] = box, km2 = km2Of(box); if (!(km2 <= MOST)) return null; trees &&= km2 <= WOODY; const close = wideOf(box) <= CLOSE, wide = !trees && wideOf(box) > WIDE_BOX, now = Date.now();
   const old = kept.find(k => k.until > now && k.trees === trees && k.close >= close && k.km2 < km2 * 4 + 1 && k.box[0] <= s + 1e-6 && k.box[1] <= w + 1e-6 && k.box[2] >= n - 1e-6 && k.box[3] >= e - 1e-6); if (old) { onProgress(1); return old.raw; }
+  if (known) return kept.findLast(({ box: k }) => Math.max(0, Math.min(k[2], n) - Math.max(k[0], s)) * Math.max(0, Math.min(k[3], e) - Math.max(k[1], w)) > (n - s) * (e - w) / 2)?.raw || null;
   let raw = wide ? await spare([box], signal, onProgress) : null, second = null;
   if (!raw) {
     // when the servers have been silent for a while the second source is fetched as well, so that it is there when they give up
@@ -141,6 +146,8 @@ function bearing(v) {
 }
 /** A compass direction at a place as an angle on the piece, which may be turned: degrees counter-clockwise from +x. */
 const headingOn = (toMm, { lon, lat }, deg) => { const a = deg * Math.PI / 180, p = toMm(lon, lat), q = toMm(lon + Math.sin(a) * 1e-4 / Math.cos(lat * Math.PI / 180), lat + Math.cos(a) * 1e-4); return (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI + 360) % 360; };
+/** Whether the map says in words that something is round; silos, tanks and chimneys always are. */
+const circular = t => /round|circ|cylind|oval|ellip/i.test(`${t['building:shape'] ?? ''} ${t.shape ?? ''} ${t['tower:shape'] ?? ''}`) || /^(silo|storage_tank|gasometer|chimney)$/.test(t.man_made ?? t.building);
 /** Every roof shape that people write, as the nearest one that houses.js can build. */
 const ROOFS = [[/half.?hip|clipped|jerkin/, 'half-hipped'], [/hip|gablet/, 'hipped'], [/gambrel/, 'gambrel'], [/mansard/, 'mansard'], [/onion|bulb/, 'onion'], [/dome|cupola|spher/, 'dome'], [/^con(e|ical)/, 'cone'], [/pyramid|spire|tent|helm|rhomb/, 'pyramidal'], [/skillion|lean|shed|mono|saw|pent/, 'skillion'], [/round|barrel|arch|vault|wave|zakomar/, 'round'], [/gabl|saltbox|pitch/, 'gabled'], [/flat|terrace|butterfly/, 'flat']];
 const roofOf = t => { const v = String(t['roof:shape'] ?? t['building:roof:shape'] ?? t['roof:type'] ?? t['building:roof:type'] ?? '').split(';')[0].trim().toLowerCase(); return v ? ROOFS.find(r => r[0].test(v))?.[1] || '' : ''; };
@@ -307,7 +314,7 @@ const NEEDLES = /pinus|picea|abies|larix|cedrus|thuja|taxus|juniper|cupress|sequ
 /** Height and crown of a tree in metres. Most trees in the data are only a point: those get the size of a common street tree. */
 function treeOf(t) {
   const needle = t.leaf_type ? t.leaf_type === 'needleleaved' : NEEDLES.test(`${t.genus} ${t.species} ${t.taxon}`), crown = first(t, ['diameter_crown', 'crown_diameter'], 40), c = first(t, ['circumference'], 2000), trunk = c > 20 ? c / 100 : c;
-  const h = Math.max(1.5, first(t, ['height', 'est_height'], 120) || (crown ? 2 + crown * (needle ? 2.4 : 1.3) : trunk ? clamp(4 + trunk * 7, 4, 28) : needle ? 12 : 9)); return { h, r: clamp(crown / 2 || h * (needle ? 0.18 : 0.3), 0.6, 20), needle };
+  const h = Math.max(1.5, first(t, ['height', 'est_height'], 120) || (crown ? 2 + crown * (needle ? 2.4 : 1.3) : trunk ? clamp(4 + trunk * 7, 4, 28) : needle ? 12 : 9)); return { h, r: clamp(crown / 2 || h * (needle ? 0.2 : 0.32), 0.6, 20), needle };
 }
 
 // ---------------------------------------------------------------- the records
@@ -315,6 +322,24 @@ function treeOf(t) {
 const CELL = 60, MOSTLY = 0.85, put = (m, k, v) => { if (m.has(k)) m.get(k).push(v); else m.set(k, [v]); };
 /** Something built, and not only a line, a square or the grounds of a castle. */
 const solid = t => !!(t.building && !NEVER.has(t.building) || t['building:part'] || /^(chimney|tower|communications_tower|water_tower|silo|storage_tank|gasometer|lighthouse|obelisk)$/.test(t.man_made) || /^(city_gate|tower)$/.test(t.historic));
+const written = t => { const s = String(t.start_date || t.year_of_construction || t.construction_date || ''), y = /(?:^|\D)(\d{3,4})(?:\D|$)/.exec(s), c = /\bC(\d\d?)\b|(\d\d?)(?:st|nd|rd|th) cent/i.exec(s); return y ? +y[1] : c ? (c[1] || c[2]) * 100 - 50 : 0; };
+/** The year in which it was built, 0 = unknown. A whole date of our time is that of an entry in the register of the land, as in Czechia: it says nothing about what is clearly older. */
+const ageOf = (t, sort = '') => { const y = written(t), is = v => !!v && v !== 'no'; return y > 1945 && /^\d{4}-\d\d-\d\d$/.test(t.start_date) && (is(t.historic) || is(t.heritage) || /^(townhall|church|castle|palace|monastery)$/.test(sort)) ? 0 : y; };
+/** What the map says about the looks of a building, see read(). */
+const tells = (b, whole) => {
+  const t = b.t, u = whole.t || {}, year = ageOf(t, whole.sort) || ageOf(u, whole.sort), style = t['building:architecture'] || u['building:architecture'] || t.architecture || u.architecture, cover = t['roof:material'] || u['roof:material'], clock = whole.sort === 'townhall' || [t, u].some(q => /clock/.test(`${q['tower:type']} ${q.man_made}`));
+  return { ...(year ? { year } : {}), ...(style ? { style: String(style) } : {}), ...(cover ? { cover: String(cover) } : {}), ...(clock ? { clock } : {}) };
+};
+/** Houses that used to be built with a tower: town halls, castles, monasteries, schools and whatever is listed. Offices, flats and hotels are not, unless the map calls them old, and nothing that is new. */
+const TOWERED = /^(townhall|courthouse|monastery|abbey|school|university|college|fire_station|library|theatre|museum|station|train_station|castle|palace|manor|public|civic|government)$/;
+/** Names of what is a tower as a whole. */
+const TOWER = /tower|turm|v[e\u011b]\u017e|wie\u017c|torre|\btour\b|toren|torony|zvoni[ck]|dzwonnic|donjon|bergfried|\bkeep\b|br\u00e1na|brama|\bgate|(^|\s)tor$/i;
+const stately = (t, sort) => {
+  if (/^(tower|gate|monument|ruins|bridge|hut|stadium)$/.test(sort) || TOWER.test(`${t.name || ''} ${t['name:en'] || ''}`)) return '';
+  const year = ageOf(t, sort), style = String(t['building:architecture'] || t.architecture || '').toLowerCase(), old = year ? year < 1930 : /goth|baro|roco|renais|class|nouveau|secess|roman|histori|eclect/.test(style) || !!t.heritage && t.heritage !== 'no' || !!t.historic && !/^(no|memorial|wayside)/.test(t.historic);
+  if (year >= 1930 || /modern|function|brutal|contemp|international/.test(style) && !/nouveau/.test(style) || /glass|concrete/.test(t['building:material'] || t['building:facade:material']) || roofOf(t) === 'flat' && !old) return ''; if (old) return 'old';
+  return !/^(apartments|residential|commercial|retail|office|hotel|hospital|industrial|warehouse|dormitory|house|detached)$/.test(t.building) && [sort, t.amenity, t.tourism, t.building].some(v => TOWERED.test(v)) ? 'maybe' : '';
+};
 /** Not there, or nothing to see above the ground. */
 const hidden = t => NEVER.has(t.building ?? t['building:part']) || /underground|underwater|indoor/.test(t.location) || (t.layer < 0 || metres(t['building:levels:underground']) > 0 && +t['building:levels'] === 0) && !first(t, ['height', 'building:levels'], 1100);
 
@@ -323,7 +348,10 @@ const hidden = t => NEVER.has(t.building ?? t['building:part']) || /underground|
  *   building: id 'w123' | 'r45' (a relation with several outer lines gives several records with its id; 'n7' is a chimney that is only a point, 'o1f2e...' a house that only Overture knows), part, rings [outer, ...holes],
  *   area mm², h and min (top and start above the ground, metres), levels (floors without the roof, 0 = unknown, may be 5.5), roof {shape, h, dir, along}, kind, known, exact (true: the map has a height in metres and not only floors),
  *   lean: [x, y] in mm for a part that starts high up beside a wall, like a turret at the corner of a tower: a spot in that wall from which a slope of 45 degrees can carry it. Else null.
- *   ruin: true for what has no roof because it lies in ruins or is only a wall, else it is not there
+ *   ruin: true for what has no roof because it lies in ruins or is only a wall, else it is not there; round: true when the map says so in words, however few corners it draws
+ *   fort: 'castle' or 'palace' for what belongs to one, else it is not there
+ *   year, style, cover: when it was built, its architecture and what its roof is made of, clock: true where one belongs, all only if the map says so; a part takes them from its building
+ *   made: true for a tower that nobody has drawn: the map has only its height, see crown.js.   roof.guess: true where the roof is only what such a building usually has, so that a scan may know better
  *   and 'of': the whole building it belongs to, which is the outline under a part, the church under a nameless tower, the castle around nameless walls
  *   tree: x, y, h and r (height and crown radius, metres), needle.   count: houses, each once however many parts it has
  *   places: the whole buildings with a name or a sign of importance (see wholes).   doors {id: 'street 12'} and map (numbers of the layout) are for placeAt
@@ -349,6 +377,8 @@ function read(raw, lay) {
     }
     for (const rings of shapesOf(e, toMm, tol)) add(e.type[0] + e.id, rings, t, at);
   } catch { /* one broken entry must not cost the others */ }
+  // a tower that is a point in a building is square like most of them, and stands along its longest wall
+  for (const b of all) if (b.id[0] === 'n' && b.t.man_made === 'tower' && !circular(b.t)) { const o = all.find(q => q.id[0] !== 'n' && around(q.rings, b.x, b.y)); if (!o) continue; const r = o.rings[0], w = clamp(first(b.t, ['height', 'est_height'], 1100) * 0.13, 4, 9) * s; let l = 0, a = 0; r.forEach((p, i) => { const q = r[(i + 1) % r.length], d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d > l) { l = d; a = Math.atan2(q[1] - p[1], q[0] - p[0]); } }); b.rings = [square(b.x, b.y, w, a)]; b.area = w * w; b.m2 = w * w / (s * s); Object.assign(b, placeOf(b.rings)); }
 
   // ---- numbers from the tags
   for (const b of all) {
@@ -370,18 +400,20 @@ function read(raw, lay) {
 
   // ---- what kind of house it is
   const slender = b => b.H > 11 && b.H - b.lo > b.w * 2.2 && b.l < b.w * 1.8 && b.m2 > 3;
+  // a church, a town hall or a block of flats does not turn into a tower because of a great height
+  const itself = b => b.m2 > 110 && (b.kind === 'church' || /flats|office|glass/.test(b.kind) && (b.L > 4 || /^(apartments|residential|office|commercial|hotel|dormitory|hospital)$/.test(b.t.building) || !!stately(b.t, sightKind(b.t, b.kind))));
   for (const o of outlines) { const k = cell(o.x, o.y); built.set(k, (built.get(k) || 0) + o.m2); }
   // where most houses have an address of their own, a small one without is a shed; elsewhere addresses are points, and Overture has none
   const middle = outlines.filter(o => o.m2 > 70 && o.m2 < 500), sheds = raw?.from === 'overture' || middle.filter(o => addressed(o.t)).length > middle.length * 0.3;
   for (const o of outlines) {
     const i = Math.floor(o.x / (CELL * s)), j = Math.floor(o.y / (CELL * s)), c = CELL * s, wide = Math.min((i + 2) * c, B[2]) - Math.max((i - 1) * c, B[0]), high = Math.min((j + 2) * c, B[3]) - Math.max((j - 1) * c, B[1]); let sum = 0; for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) sum += built.get(a * 65536 + b) || 0;
-    o.tight = wide > c && high > c && sum * s * s > wide * high * 0.36; o.kind = kindOf(o.t, o.m2, o.L || o.H / 3.4, o.tight, sheds); if (slender(o) && o.kind !== 'chimney') o.kind = 'tower'; else if (onlyWall(o)) { o.wall = true; o.kind = 'castle'; o.shape = 'flat'; }
+    o.tight = wide > c && high > c && sum * s * s > wide * high * 0.36; o.kind = kindOf(o.t, o.m2, o.L || o.H / 3.4, o.tight, sheds); if (slender(o) && o.kind !== 'chimney' && !itself(o)) o.kind = 'tower'; else if (onlyWall(o)) { o.wall = true; o.kind = 'castle'; o.shape = 'flat'; }
   }
   for (const p of parts) {
     const t = p.t, v = t['building:part'], u = p.up; let k = v !== 'yes' && KINDS.get(v) || (/tower|chimney/.test(t.man_made) || !u || /glass/.test(t['building:material']) ? kindOf(t, p.m2, p.L || p.H / 3.4, false, false) : u.kind);
     if (k === 'canopy' && u && (p.H || p.L * 3.1 || u.H || u.L * 3.1) > 8) k = u.kind; p.kind = slender(p) && !/chimney|canopy/.test(k) ? 'tower' : k;
     // a part that says nothing about its roof has a flat one, only the main part takes that of the outline
-    if (!p.shape) { if (u?.shape && p.m2 > u.m2 * 0.6) { p.shape = u.shape; p.R ||= u.R; p.along ??= u.along; p.dir ??= u.dir; } else p.shape = 'flat'; }
+    if (!p.shape) { if (u?.shape && p.m2 > u.m2 * 0.6) { p.shape = u.shape; p.R ||= u.R; p.along ??= u.along; p.dir ??= u.dir; } else { p.shape = 'flat'; p.plain = true; } }
   }
 
   // ---- heights
@@ -418,10 +450,21 @@ function read(raw, lay) {
   // the same outline twice is a mistake of the map, and two solids in the same place are one for the printer
   const once = new Map(); for (const b of keep) { const k = [b.x, b.y, b.area, b.min * s, +b.part].map(v => Math.round(v * 20)).join(), o = once.get(k); if (!o || b.known && !o.known) once.set(k, b); } const bodies = [...once.values()]; settle(bodies, s);
 
+  // ---- a height that is only that of the tower: people write it on the whole house. The house gets the height of its neighbours, and the tower stands where it fits, see crown.js
+  for (const b of bodies.slice()) {
+    const { H, L, t } = b, holy = b.kind === 'church', sort = H && !b.part && !b.all && !b.over.some(p => p.h > 0.55 * H || p.m2 > 0.35 * b.m2) && !b.wall && !b.min && b.kind !== 'tower' && (holy ? b.m2 > 90 : b.m2 > (b.kind === 'castle' ? 260 : 110)) ? holy ? 'old' : stately(t, sightKind(t, b.kind)) : ''; if (!sort) continue;
+    const i = Math.floor(b.x / (100 * s)), j = Math.floor(b.y / (100 * s)), l = []; for (let p = i - 1; p <= i + 1; p++) for (let q = j - 1; q <= j + 1; q++) for (const o of near.get(p * 65536 + q) || []) if (o !== b && Math.hypot(o.x - b.x, o.y - b.y) < 100 * s) l.push(o.h); l.sort((p, q) => p - q);
+    const beside = l.length > 2 ? l[l.length >> 1] : 10, size = holy ? usual('church', b.m2) : Math.max(1.15 * beside, Math.min(11, 6 + b.m2 / 60)), floors = L ? L * 3.4 + Math.min(5, b.w * 0.3) : 0; if (!steep(H, beside, b.m2, holy ? size : 0) || H < 1.5 * floors + 5 || !holy && (beside > 25 || H > 60 && sort === 'maybe')) continue;
+    const a = headingOn(toMm, b.at, 270) * Math.PI / 180, c = crowned(b.rings[0], s, { H, holy, west: [Math.cos(a), Math.sin(a)], open: (x, y) => !(cells.get(cell(x, y)) || []).some(o => around(o.rings, x, y)) }); if (!c) continue;
+    const h = clamp(floors > 0.7 * size ? floors : size, 7, 0.6 * H), w = c.w / s, tip = /pyramidal|cone|dome|onion/.test(b.shape) ? b.shape : '', high = tip && b.R > 3 && b.R < 0.8 * H ? b.R : helm(w, H - h, { kind: b.kind, year: ageOf(t), style: t['building:architecture'] || t.architecture }), rings = [square(c.x, c.y, c.w, c.t)], year = ageOf(t), shape = tip ? '' : b.shape;
+    bodies.push({ ...b, all: b, part: true, made: true, rings, area: c.w * c.w, m2: w * w, ...placeOf(rings), w, l: w, L: 0, shape: tip || (year > 1600 && year < 1820 || /baro|roco/i.test(t['building:architecture']) ? 'onion' : 'pyramidal'), top: high, walls: H - high, kind: 'tower', known: true, dir: null, along: null });
+    const roof = shape || (/church|castle/.test(b.kind) ? '' : 'hipped'), top = roof === 'flat' ? 0 : b.R && b.R < 0.6 * h && !tip ? b.R : Math.min(usualRoof(roof, b.w), 0.5 * h); Object.assign(b, { H: 0, h, known: false, shape: roof, top, walls: h - (top || loft(b)) });
+  }
+
   // ---- rows of trees
   const spots = new Map(); for (const t of trees) put(spots, cell(t.x, t.y, 10), t);
   for (const e of rows) try {
-    const l = e.geometry.filter(Boolean).map(p => toMm(p.lon, p.lat)), t = treeOf(e.tags), gap = clamp(t.r * 2.3, 4, 14) * s; let left = gap / 2;
+    const l = e.geometry.filter(Boolean).map(p => toMm(p.lon, p.lat)), t = treeOf(e.tags), gap = clamp(t.r * 2.6, 4, 14) * s; let left = gap / 2;
     for (let i = 1; i < l.length; i++) {
       const [ax, ay] = l[i - 1], dx = l[i][0] - ax, dy = l[i][1] - ay, d = Math.hypot(dx, dy); for (; left <= d; left += gap) {
         const x = ax + dx * left / d, y = ay + dy * left / d; if (!inBox(x, y)) continue; let free = true;
@@ -430,9 +473,9 @@ function read(raw, lay) {
       left -= d;
     }
   } catch { /* a broken row */ }
-  const { whole, places, doors, members } = wholes({ outlines, parts, yards, spans, posts, bodies, cells, cell }, lay), P = lay.placement;
+  const { whole, fort, places, doors, members } = wholes({ outlines, parts, yards, spans, posts, bodies, cells, cell }, lay), P = lay.placement;
   return {
-    buildings: bodies.map(b => ({ id: b.id, of: whole(b).id, part: b.part, rings: b.rings, area: b.area, h: b.h, min: b.min, levels: b.L, roof: { shape: b.shape, h: b.top, dir: b.dir, along: b.along }, kind: b.kind, known: b.known, exact: !!b.H, lean: b.min > 0 && b.lean || null, ...(b.ruin ? { ruin: true } : {}) })),
+    buildings: bodies.map(b => ({ id: b.id, of: whole(b).id, part: b.part, rings: b.rings, area: b.area, h: b.h, min: b.min, levels: b.L, roof: { shape: b.shape, h: b.top, dir: b.dir, along: b.along, ...(b.plain ? { guess: true } : {}) }, kind: b.kind, known: b.known, exact: !!b.H, lean: b.min > 0 && b.lean || null, ...(b.ruin ? { ruin: true } : {}), ...(b.made ? { made: true } : {}), ...(circular(b.t) ? { round: true } : {}), ...(fort(b) ? { fort: fort(b) } : {}), ...tells(b, whole(b)) })),
     trees, count: new Set(bodies.map(b => (b.up || b).id)).size, places, doors, members, map: { center: [...P.center], mmPerM: P.mmPerM, turn: P.turn, origin: [P.ox, P.oy] },
   };
 }
@@ -548,7 +591,9 @@ function wholes({ outlines, parts, yards, spans, posts, bodies, cells, cell }, l
   // a castle is as high as the highest thing in it; one without any building on the piece is no place
   for (const p of places) for (let q = byId.get(p.within), n = 0; q && n < 5; q = byId.get(q.within), n++) if (p.h > q.h) q.h = p.h;
   for (const o of spans) if (!byId.has(o.id) && meets(o, { box: B }, 0)) { const p = entry(o.id, o.t, 'bridge', [o.rings[0]], 0, 1, lay.placement, s); places.push(p); byId.set(o.id, p); }
-  const shown = places.filter(p => p.h || p.kind === 'bridge'), there = new Set(shown.map(p => p.id)); for (const p of shown) if (!there.has(p.within)) p.within = ''; return { whole, places: shown.sort((a, b) => b.fame - a.fame), doors, members };
+  const shown = places.filter(p => p.h || p.kind === 'bridge'), there = new Set(shown.map(p => p.id)); for (const p of shown) if (!there.has(p.within)) p.within = '';
+  const fort = b => { let out = ''; for (let w = whole(b), n = 0; w && n < 5; w = within.get(w), n++) if (w.sort === 'castle') return 'castle'; else if (w.sort === 'palace') out = 'palace'; return out; };
+  return { whole, fort, places: shown.sort((a, b) => b.fame - a.fame), doors, members };
 }
 
 /** How far a point is from the walls of some rings, up to `most`. */
@@ -576,10 +621,10 @@ const ROUND = { tower: 5, gate: 6, monument: 3, hut: 7, castle: 25, church: 10, 
  * The landmarks of a wide map (a city, a mountain range, up to about 100 km), best first, as entries of `places` without x, y and ring but with ringLL, and spot: true for a ruin or a tower that is only a point on the map (its ring is a circle). Two small questions: one for the tags of
  * everything that may count, and one for the outlines of the best `most`. h is only what the outline says or what is usual; loadBuildings knows the towers. null when no server helps.
  */
-export async function loadSights(bounds, { signal, most = 60 } = {}) {
-  const box = landOf(bounds), wide = wideOf(box), here = `(${box.map(v => v.toFixed(4)).join()});`, middle = [(box[1] + box[3]) / 2, (box[0] + box[2]) / 2]; if (!sightsFit(bounds)) return null;
+export async function loadSights(bounds, { signal, most = 60, known = false } = {}) {
+  const box = landOf(bounds), here = boxText(box, 4) + ';', middle = [(box[1] + box[3]) / 2, (box[0] + box[2]) / 2]; if (!sightsFit(bounds)) return null;
   const set = (k, l, end = '') => `(${l.map(f => k + f + end + here).join('')})`, some = (k, n, end) => `${set(k, FAMOUS, end)}->.a;.a out tags bb ${n * 4};${set(k, KNOWN, end)}->.b;(.b; - .a;)->.b;${[['>24', 1.25], ['>14', 1], ['<15', 0.4]].map(([v, m], i) => `${k}.b(if:count_tags()${v}${i === 1 ? '&&count_tags()<25' : ''});out tags bb ${n * m};`).join('')}`;      // of all the others in a big city those with the most tags come first, like names in many languages
-  const raw = await asked(`${HEAD}${some('way', 200)}${some('rel', 80, MULTI)}${set('node', SPOTS)};out 150;`, middle, signal, 5); if (!raw) return null; const list = [];
+  const raw = await asked(`${HEAD}${some('way', 200)}${some('rel', 80, MULTI)}${set('node', SPOTS)};out 150;`, middle, signal, 5, known); if (!raw) return null; const list = [];
   for (const e of raw.elements) {
     const t = e.tags, b = e.bounds, at = b ? [(b.minlon + b.maxlon) / 2, (b.minlat + b.maxlat) / 2] : [e.lon, e.lat]; if (!t || !at.every(Number.isFinite) || t.razed === 'yes' || /underground/.test(t.location)) continue;
     const kind = sightKind(t); list.push({ e, t, kind, at, id: e.type[0] + e.id, fame: fameOf(t, kind, first(t, ['height'], 1100) / 15, b ? distM([b.minlon, b.minlat], [b.maxlon, b.maxlat]) : 50) * (b ? 1 : 0.6) });
@@ -587,7 +632,7 @@ export async function loadSights(bounds, { signal, most = 60 } = {}) {
   // a tower and its town hall, or a point and an outline, are often the same thing twice
   const best = []; for (const p of list.sort((a, b) => b.fame - a.fame)) { if (best.length >= most) break; if (!best.some(q => ['wikidata', 'wikipedia', 'name'].some(k => p.t[k] && p.t[k] === q.t[k]) && distM(p.at, q.at) < 400)) best.push(p); } if (!best.length) return [];
   const ids = k => { const l = best.filter(p => p.id[0] === k[0]).map(p => p.e.id); return l.length ? `${k}(id:${l.join()});` : ''; }, near = (k, end = '') => best.filter(p => p.id[0] === 'n').map(p => `${k}${HOUSE[0]}${end}(around:15,${p.at[1].toFixed(6)},${p.at[0].toFixed(6)});`).join('');
-  const geo = await asked(`${HEAD}(${ids('way')}${near('way')});out tags geom;(${ids('rel')}${near('rel', MULTI)});out geom;`, middle, signal, 2), drawn = new Map((geo?.elements || []).map(e => [e.type[0] + e.id, e]));
+  const geo = await asked(`${HEAD}(${ids('way')}${near('way')});out tags geom;(${ids('rel')}${near('rel', MULTI)});out geom;`, middle, signal, 2, known), drawn = new Map((geo?.elements || []).map(e => [e.type[0] + e.id, e]));
   const out = best.map(p => {
     const lay = flat(p.at, 1000), P = lay.placement, toMm = (lon, lat) => P.toMm(lon, lat), b = p.e.bounds, rings = e => shapesOf(e, toMm).map(r => r[0]); let ring = drawn.has(p.id) ? rings(drawn.get(p.id)) : [], { id, t } = p, spot = !b;
     // of a thing that is only a point, the building around it or right beside it is what people see
@@ -611,13 +656,14 @@ export async function buildingAt(lon, lat, { signal, reach = 3, sure = false } =
 /**
  * Raw data, in the form of loadDetail, of only these buildings with all their parts: entries of `places`, of loadSights or buildingAt, or {id, at: [lon, lat]}.
  * For wide maps, where a few landmarks need their full shape and not the thousands of houses around them. null when no server helps.
+ * known: nobody is asked, what the last answers have of them will do.
  */
-export async function loadBuildings(list, { signal } = {}) {
+export async function loadBuildings(list, { signal, known = false } = {}) {
   const want = list.filter(p => /^([wrn]\d+|o[\w-]+)$/.test(p?.id)).map(p => { const at = p.at || [p.lon, p.lat], k = Math.cos(at[1] * Math.PI / 180), box = l => [Math.min(...l.map(q => q[1])), Math.min(...l.map(q => q[0])), Math.max(...l.map(q => q[1])), Math.max(...l.map(q => q[0]))], d = (p.size || 150) / 111195, b = p.ringLL?.length ? box(p.ringLL.flat()) : [at[1] - d, at[0] - d / k, at[1] + d, at[0] + d / k]; return { id: p.id, at, b, sure: !!p.ringLL?.length }; }).filter(p => p.b.every(Number.isFinite)); if (!want.length) return { elements: [] };
-  const seek = () => { const ids = k => { const l = want.filter(p => p.id[0] === k[0]).map(p => p.id.slice(1)); return l.length ? `${k}(id:${l.join()});` : ''; }, round = k => want.map(({ b: [s, w, n, e] }) => { const at = `(${(s - 5e-5).toFixed(5)},${(w - 8e-5).toFixed(5)},${(n + 5e-5).toFixed(5)},${(e + 8e-5).toFixed(5)});`; return k + HOUSE[0] + at + k + HOUSE[1] + at; }).join(''); return asked(`${HEAD}(${ids('node')}${ids('way')}${round('way')});out tags geom qt;(${ids('rel')}${round('rel' + MULTI)});out geom qt;`, want[0].at, signal, 3); };
-  const own = want.filter(p => p.id[0] === 'o'), far = l => spare(l.map(p => p.b), signal); let raw = own.length < want.length ? await seek() : null; if (!raw) raw = await far(want); else if (own.length) raw = { ...raw, elements: [...raw.elements, ...((await far(own))?.elements || []).filter(e => e.type === 'overture')] }; if (!raw) return null;
+  const seek = () => { const ids = k => { const l = want.filter(p => p.id[0] === k[0]).map(p => p.id.slice(1)); return l.length ? `${k}(id:${l.join()});` : ''; }, round = k => want.map(({ b: [s, w, n, e] }) => { const at = boxText([s - 5e-5, w - 8e-5, n + 5e-5, e + 8e-5], 5) + ';'; return k + HOUSE[0] + at + k + HOUSE[1] + at; }).join(''); return asked(`${HEAD}(${ids('node')}${ids('way')}${round('way')});out tags geom qt;(${ids('rel')}${round('rel' + MULTI)});out geom qt;`, want[0].at, signal, 3); };
+  const own = want.filter(p => p.id[0] === 'o'), far = l => spare(l.map(p => p.b), signal); let raw = known ? { elements: [...new Map([...said.values()].flatMap(v => v.elements).filter(e => e.geometry || e.members?.some(m => m.geometry)).map(e => [e.type + e.id, e])).values()].sort((a, b) => a.id - b.id) } : own.length < want.length ? await seek() : null; if (!raw) raw = await far(want); else if (own.length && !known) raw = { ...raw, elements: [...raw.elements, ...((await far(own))?.elements || []).filter(e => e.type === 'overture')] }; if (!raw) return null;
   // of a bare position nobody knew how big the building is: when it reaches beyond the first guess, its other parts are asked for as well
-  let more = false; for (const p of want) if (!p.sure) { const e = raw.elements.find(q => q.type[0] + q.id === p.id), l = e && [e.geometry || [], ...(e.members || []).map(m => m.geometry || [])].flat().filter(Boolean); if (!l?.length) continue; const b = l.reduce((v, q) => [Math.min(v[0], q.lat), Math.min(v[1], q.lon), Math.max(v[2], q.lat), Math.max(v[3], q.lon)], [90, 180, -90, -180]); if (b[0] < p.b[0] || b[1] < p.b[1] || b[2] > p.b[2] || b[3] > p.b[3]) more = true; p.b = b; p.sure = true; }
+  let more = false; if (!known) for (const p of want) if (!p.sure) { const e = raw.elements.find(q => q.type[0] + q.id === p.id), l = e && [e.geometry || [], ...(e.members || []).map(m => m.geometry || [])].flat().filter(Boolean); if (!l?.length) continue; const b = l.reduce((v, q) => [Math.min(v[0], q.lat), Math.min(v[1], q.lon), Math.max(v[2], q.lat), Math.max(v[3], q.lon)], [90, 180, -90, -180]); if (b[0] < p.b[0] || b[1] < p.b[1] || b[2] > p.b[2] || b[3] > p.b[3]) more = true; p.b = b; p.sure = true; }
   if (more) raw = raw.from === 'overture' ? await far(want) || raw : await seek() || raw;
   const lay = flat(want[0].at, 1e5), all = read(raw, lay), { members, places } = all, keep = new Set(), take = id => { if (!members.has(id)) for (const [k, m] of members) if (m.has(id)) id = k; if (keep.has(id)) return; keep.add(id); for (const m of members.get(id) || []) keep.add(m); for (const p of places) if (p.within === id) take(p.id); }; for (const p of want) { const there = members.has(p.id) || [...members.values()].some(m => m.has(p.id)); take(there ? p.id : placeAt(all, ...lay.placement.toMm(...p.at), 3)?.id); }      // numbers change now and then, the place stays
   for (const e of raw.elements) if (e.type === 'relation' && keep.has('r' + e.id)) for (const m of e.members || []) if (m.type === 'way') keep.add('w' + m.ref); return { ...raw, elements: raw.elements.filter(e => keep.has(e.type[0] + e.id)) };

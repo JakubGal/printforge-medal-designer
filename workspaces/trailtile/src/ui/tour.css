@@ -1,0 +1,113 @@
+/* The walks through the page (tour.js), the window that offers them (guide.js) and the small button below an example. */
+
+/* ---------------------------------------------------------------- the walk */
+#walk { --safe-low: env(safe-area-inset-bottom, 0px); position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: visible; pointer-events: none; color: var(--ink); background: none; font: 400 1rem/1.45 var(--body); }
+.walk-veil { position: absolute; inset: 0; background: rgba(22, 24, 26, .46); animation: walk-in .3s; }
+dialog > #walk .walk-veil { background: rgba(22, 24, 26, .34); }
+.walk-ring { position: absolute; left: 0; top: 0; border-radius: 12px; box-shadow: 0 0 0 3px var(--sign), 0 0 0 4.5px var(--ink), 0 0 22px 6px rgba(255, 203, 5, .42); }
+.walk-ring::after { content: ""; position: absolute; inset: -3px; border: 3px solid var(--sign); border-radius: 14px; animation: walk-pulse 2.6s ease-out infinite; }
+.walk-ring.walk-big { box-shadow: 0 0 0 3px var(--sign); }
+.walk-ring.walk-big::after { display: none; }
+@keyframes walk-in { from { opacity: 0; } }
+@keyframes walk-pulse { 0% { transform: none; opacity: .9; } 55%, 100% { transform: scale(1.02); inset: -11px; opacity: 0; } }
+
+.walk-card { position: absolute; left: 0; top: 0; width: 350px; padding: 0 0 12px; border-radius: 12px; background: var(--paper); box-shadow: 0 2px 6px rgba(22, 24, 26, .22), 0 14px 44px rgba(22, 24, 26, .34); pointer-events: auto; outline: none; transition: transform .22s cubic-bezier(.2, .8, .3, 1); animation: walk-in .25s; z-index: 1; }
+.walk-card.walk-early { opacity: 0; pointer-events: none; animation: none; }
+.walk-card:focus-visible { outline: 3px solid #1769d2; outline-offset: 2px; border-radius: 12px; }
+#walk:not([data-keys]) :focus-visible { outline: none; }
+/* the window that shows the way to a run draws the focus of its signs in another way */
+#walk:not([data-keys]) .sign:focus-visible { background: var(--sign); }
+#walk:not([data-keys]) .sign:focus-visible::before { content: none; }
+#walk header { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) 44px; align-items: start; gap: 0; }
+#walk h2 { padding: 15px 0 0 12px; font-size: 1.375rem; line-height: 1.15; }
+.walk-card header .icon { margin: 4px 3px 0 0; color: var(--soft); }
+.walk-card header .icon:hover { color: var(--ink); background: var(--soft-fill); }
+/* the number stands on a small trail sign that leads into the card */
+.walk-no { --tip: 9px; min-width: 52px; height: 28px; margin-top: 14px; padding: 0 17px 0 10px; display: grid; place-items: center; background: var(--sign); clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%); font: 700 1rem/1 var(--head); font-variant-numeric: tabular-nums; }
+.walk-words { padding: 7px 16px 0; display: grid; gap: 7px; }
+.walk-words small { font-size: .9375rem; line-height: 1.35; color: var(--soft); }
+.walk-words .link { min-height: 32px; font-weight: 500; }
+.walk-foot { margin-top: 12px; padding: 0 10px 0 16px; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.walk-gap { flex: 1; }
+.walk-foot .sign { --tip: 13px; min-height: 44px; padding: 0 25px 0 15px; font-size: 1.125rem; }
+.walk-foot .icon { color: var(--soft); }
+.walk-foot .icon:hover { color: var(--ink); background: var(--soft-fill); }
+.walk-foot .link { min-height: 44px; padding: 0 6px; color: var(--soft); }
+.walk-foot .link:hover { color: var(--ink); }
+.walk-foot .btn { white-space: nowrap; }
+.walk-ok { display: flex; align-items: center; gap: 7px; font-weight: 500; }
+.walk-ok svg { padding: 3px; border-radius: 50%; background: var(--ink); color: #fff; }
+.walk-tip { position: absolute; width: 18px; height: 18px; margin: -9px; background: var(--paper); transform: rotate(45deg); border-radius: 3px; }
+[data-side=below] > .walk-tip { top: 1px; } [data-side=above] > .walk-tip { top: calc(100% - 1px); } [data-side=right] > .walk-tip { left: 1px; } [data-side=left] > .walk-tip { left: calc(100% - 1px); }
+[data-side=below] > .walk-tip { background: var(--paper); }
+.walk-card:is([data-side=free], [data-side=strip], [data-side=none]) > .walk-tip { display: none; }
+.acting .walk-do { opacity: .5; }
+
+.walk-guard { position: absolute; z-index: 1; pointer-events: auto; }
+.walk-guard.walk-under { z-index: 0; }
+.walk-hand { position: absolute; left: 0; top: 0; z-index: 2; transition: transform .5s cubic-bezier(.45, .05, .2, 1); filter: drop-shadow(0 3px 5px rgba(22, 24, 26, .45)); }
+.walk-hand.jump { transition: none; }
+.walk-hand path { fill: var(--ink); stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; }
+.walk-hand svg { margin: -4px 0 0 -7px; transform-origin: 7px 4px; transition: transform .14s; }
+.walk-hand.down svg { transform: scale(.8); }
+.walk-hand i { display: block; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: rgba(22, 24, 26, .3); border: 2px solid #fff; transition: transform .14s; }
+.walk-hand.down i { transform: scale(.72); }
+
+/* the page keeps its own words back while a walk talks */
+[data-walk] #hint[data-kind=tip] { display: none; }
+
+@media (max-width: 860px) and (min-height: 501px), (max-width: 860px) and (orientation: portrait) {
+  .walk-card { width: calc(100vw - 16px); max-width: 560px; padding-bottom: 8px; transition: none; }
+  #walk h2 { padding-top: 12px; font-size: 1.25rem; }
+  .walk-no { margin-top: 10px; }
+  .walk-card header .icon { margin-top: 1px; }
+  .walk-words { padding-top: 4px; line-height: 1.4; }
+  .walk-foot { margin-top: 6px; padding-right: 8px; }
+  /* the strip takes the place of the foot, so it hides no setting */
+  [data-walk][data-screen=edit] #panel { padding-bottom: var(--walk, 0px); }
+  [data-walk][data-screen=edit]:not([data-walk-foot]) #panel .foot { display: none; }
+  [data-walk][data-screen=start], [data-walk] #card.sheet { padding-bottom: var(--walk, 0px); }
+  [data-walk] dialog.finder .finder-in { padding-bottom: calc(12px + var(--walk, 0px)); }
+  [data-walk] .map-side { bottom: var(--walk, 0px); max-height: calc(56dvh - var(--walk, 0px) / 2); }
+  [data-walk] :is(.room-tools, .shot-tools) { bottom: calc(var(--walk, 0px) - 12px); }
+  [data-walk] #toasts { inset: auto 0 calc(var(--walk, 0px) + 8px) !important; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .walk-card { width: 300px; padding-bottom: 6px; line-height: 1.35; }
+  #walk h2 { padding-top: 10px; font-size: 1.125rem; }
+  .walk-no { height: 24px; margin-top: 9px; font-size: .9375rem; }
+  .walk-card header .icon { margin-top: 0; }
+  .walk-words { padding-top: 3px; font-size: .9375rem; gap: 4px; }
+  .walk-foot { margin-top: 4px; padding-left: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .walk-card, .walk-hand { transition: none; } .walk-ring::after { display: none; } }
+
+/* ---------------------------------------------------------------- what a step asks for */
+.walk-list { margin: 1px 0 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.walk-list li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 9px; align-items: start; line-height: 1.35; }
+.walk-list li > svg { width: 22px; height: 22px; padding: 3px; box-sizing: border-box; border: 1.5px solid #aab3b8; border-radius: 6px; color: transparent; }
+.walk-list li.ok > svg { border-color: var(--ink); background: var(--ink); color: #fff; }
+.walk-list b { font-weight: 600; overflow-wrap: anywhere; }
+.walk-link { display: inline-flex; align-items: center; gap: 7px; text-align: left; justify-self: start; }
+.walk-more { display: flex; flex-wrap: wrap; gap: 0 18px; }
+
+/* ---------------------------------------------------------------- the button on an example */
+.example .how { margin-top: 2px; min-height: 32px; font-size: .9375rem; color: var(--soft); }
+.example .how:hover { color: var(--ink); }
+
+/* ---------------------------------------------------------------- what would you like to make? */
+dialog.box.wishes { width: min(860px, calc(100vw - 24px)); }
+.wish-list { margin: 4px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 16px; }
+.wish { display: grid; align-content: start; gap: 2px; text-align: left; border-radius: var(--round); }
+.wish-pic { position: relative; display: block; margin-bottom: 6px; border-radius: var(--round); overflow: hidden; background: var(--stage); }
+.wish-pic img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; transition: transform .25s; }
+.wish:hover .wish-pic img { transform: scale(1.03); }
+.wish-pic i { position: absolute; left: 0; bottom: 10px; padding: 5px 16px 5px 9px; background: var(--sign); clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%); font: 700 .9375rem/1 var(--head); }
+.wish b { font: 700 1.1875rem/1.2 var(--head); }
+.wish small { font-size: .9375rem; line-height: 1.35; color: var(--soft); }
+.wish-apps { padding-top: 6px; border-top: 1px solid #dde2e5; }
+.wish-apps .names-row { margin-top: 2px; }
+@media (max-width: 860px) and (min-height: 501px), (max-width: 860px) and (orientation: portrait) {
+  .wish-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
+  .wishes .box-in { padding: 16px 16px 24px; }
+}

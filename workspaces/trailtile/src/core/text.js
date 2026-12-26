@@ -16,6 +16,9 @@ export async function loadFont(id, readAsset) {
 const known = (font, ch) => ch in font.glyphs ? ch : (ch.normalize('NFD')[0] in font.glyphs ? ch.normalize('NFD')[0] : null);
 export const printable = (font, s) => [...s.normalize('NFC').replace(/[^\S\t\n\r\u2003]/g, ' ').replace(/ {2,}/g, '\u2003').replace(/[\t\n\r]+/g, ' ')].map(c => known(font, c)).filter(c => c !== null).join('');
 
+/** The letters of a text that a font does not have, each once. */
+export const missing = (font, s) => [...new Set([...(s || '').normalize('NFC')].filter(c => !/[\s\p{M}\p{C}\p{Emoji_Modifier}]/u.test(c) && known(font, c) === null))].join('');
+
 /** A letter at height 1: its body and, for accented letters, the marks that sit apart from it. */
 function shape(font, ch) {
   let s = font.shape.get(ch); if (s) return s;
@@ -25,16 +28,16 @@ function shape(font, ch) {
   const accented = ch.normalize('NFD').length > 1, marks = accented ? rings.filter(r => ringArea(r) > 0 && ringArea(r) < 0.3 * big) : [];
   // a ring accent (ů, å) is an outline with a hole: the two stay together
   for (const m of marks) { const b = box([m]); m.hole = rings.find(r => { const q = box([r]); return ringArea(r) < 0 && q[0] > b[0] && q[1] > b[1] && q[2] < b[2] && q[3] < b[3]; }); }
-  s = { a: g.a / 1000, k: g.k || 1, body: rings.filter(r => !marks.includes(r) && !marks.some(m => m.hole === r)), marks };
+  s = { a: g.a / 1000, k: g.k || 1, w: g.w || 0, body: rings.filter(r => !marks.includes(r) && !marks.some(m => m.hole === r)), marks };
   font.shape.set(ch, s); return s;
 }
 
 const segD2 = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy; let u = l ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l : 0; u = u < 0 ? 0 : u > 1 ? 1 : u; const x = p[0] - a[0] - u * dx, y = p[1] - a[1] - u * dy; return x * x + y * y; };
-/** Gap between two sets of outlines (0 when an edge point of one lies on the other). */
-export function gapOf(A, B) {
-  let d = Infinity;
-  for (const [P, Q] of [[A, B], [B, A]]) for (const r of P) for (const p of r) for (const q of Q) for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const e = segD2(p, q[j], q[i]); if (e < d) d = e; }
-  return Math.sqrt(d);
+/** Gap between two sets of outlines (0 when an edge point of one lies on the other). most: a gap that is as wide as this need not be known any better, and that is a hundred times quicker for letters that are not close. */
+export function gapOf(A, B, most = Infinity) {
+  const a = box(A), b = box(B), off = (x0, x1, y0, y1, q) => { const x = Math.max(q[0] - x1, x0 - q[2], 0), y = Math.max(q[1] - y1, y0 - q[3], 0); return x * x + y * y; }; let d = most * most; if (off(a[0], a[2], a[1], a[3], b) >= d) return most;
+  for (const [P, Q, k] of [[A, B, b], [B, A, a]]) for (const r of P) for (const p of r) { if (off(p[0], p[0], p[1], p[1], k) >= d) continue; for (const q of Q) for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const e = segD2(p, q[j], q[i]); if (e < d) d = e; } }
+  return d < most * most ? Math.sqrt(d) : most;
 }
 const move = (rings, x, y) => rings.map(r => r.map(p => [p[0] + x, p[1] + y]));
 const scale = (rings, s) => rings.map(r => r.map(p => [p[0] * s, p[1] * s]));
@@ -52,36 +55,37 @@ const grow = (r, d) => r.map((p, i) => {
   const m = [n1[0] + n2[0], n1[1] + n2[1]], q = Math.max(0.35, (m[0] * m[0] + m[1] * m[1]) / 2); return [p[0] + m[0] * d / q, p[1] + m[1] * d / q];
 });
 
-/** Smallest letter height at which all letters of s survive lines of minW. */
-export const minCap = (font, s, minW) => Math.max(0, ...[...s].filter(c => c.trim() && font.glyphs[c]?.k).map(c => minW / shape(font, c).k)) * 1.01;
+/** Smallest letter height at which all letters of s survive lines of minW. A few letters (M, W, N, 4) are drawn wider when the text is that small. */
+export const minCap = (font, s, minW) => Math.max(0, ...[...s].filter(c => c.trim() && font.glyphs[c]?.k).map(c => minW / Math.max(shape(font, c).k, shape(font, c).w))) * 1.01;
+const WIDER = 1.12, plainOf = c => c && c.normalize('NFD')[0], tail = /[ďľťĽ]/;      // tail: letters whose accent stands beside them
 
 /**
  * Sets one line of text. Letters are spaced until neighbours are minW apart; accents are thickened and lifted.
  * Returns {width, top, bottom, letters: [{ch, x, w, rings, word}]} with the baseline at y = 0 and the left edge at x = 0. `word` tells which letters belong together.
  */
 export function setLine(font, s, cap, minW, track = 0) {
-  let pen = 0, word = 0; const letters = [];
+  let pen = 0, word = 0, prev = ''; const letters = [];
   for (const ch of printable(font, s)) {
     const g = shape(font, ch);
-    if (!g.body.length) { pen += g.a * cap + track; letters.push(null); word++; continue; }
-    const body = scale(g.body, cap); let extra = 0; const marks = [], holes = [];
+    if (!g.body.length) { pen += g.a * cap + track; letters.push(null); word++; prev = ''; continue; }
+    const wide = g.w && cap < minW / g.k ? WIDER : 1, body = scale(g.body, cap).map(r => wide > 1 ? r.map(p => [p[0] * wide, p[1]]) : r); let extra = 0; if (prev && !tail.test(prev)) pen += (font.kern?.[plainOf(prev) + plainOf(ch)] || 0) / 1000 * cap; prev = ch; const marks = [], holes = [];
     for (const mark of g.marks) {
-      let m = scale([mark], cap)[0]; const t = thickness(m);
+      let m = scale([mark], cap)[0].map(p => [p[0] + (wide - 1) * g.a / 2 * cap, p[1]]); const t = thickness(m);
       if (mark.hole) { const b = box([m]), h = box(scale([mark.hole], cap)), r = Math.max((h[2] - h[0]) / 2, minW * 0.42); holes.push([marks.length, r]); m = circle((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, Math.max((b[2] - b[0]) / 2, r + minW)); }
       else if (t < minW) m = grow(m, (minW - t) / 2 + 0.01);
       const b = box([m]); let dir = b[1] >= 0.6 * cap ? [0, 1] : b[3] <= 0.15 * cap ? [0, -1] : [1, 0];
       for (let i = 0; i < 40; i++) {
-        const d = gapOf(body, [m]); if (d >= minW) break;
+        const d = gapOf(body, [m], minW); if (d >= minW) break;
         const st = minW - d + 0.02, m2 = move([m], dir[0] * st, dir[1] * st)[0];
-        if (!dir[0] && gapOf(body, [m2]) < d + 0.5 * st) { dir = [1, 0]; continue; }
+        if (!dir[0] && gapOf(body, [m2], d + 0.5 * st) < d + 0.5 * st) { dir = [1, 0]; continue; }
         m = m2; extra += dir[0] * st;
       }
       marks.push(m);
     }
-    if (marks.length === 2) for (let i = 0; i < 10; i++) { const d = gapOf([marks[0]], [marks[1]]); if (d >= minW) break; const h = (minW - d) / 2 + 0.01, l = box([marks[0]])[0] < box([marks[1]])[0] ? 0 : 1; marks[l] = move([marks[l]], -h, 0)[0]; marks[1 - l] = move([marks[1 - l]], h, 0)[0]; }
+    if (marks.length === 2) for (let i = 0; i < 10; i++) { const d = gapOf([marks[0]], [marks[1]], minW); if (d >= minW) break; const h = (minW - d) / 2 + 0.01, l = box([marks[0]])[0] < box([marks[1]])[0] ? 0 : 1; marks[l] = move([marks[l]], -h, 0)[0]; marks[1 - l] = move([marks[1 - l]], h, 0)[0]; }
     let rings = move(body.concat(marks, holes.map(([i, r]) => { const b = box([marks[i]]); return circle((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, r).reverse(); })), pen, 0);
-    for (const o of letters.slice(-2)) if (o) for (let i = 0; i < 24; i++) { const d = gapOf(o.rings, rings); if (d >= minW) break; const h = minW - d + 0.02; rings = move(rings, h, 0); pen += h; }
-    letters.push({ ch, rings, word }); pen += g.a * cap + extra + track;
+    for (const o of letters.slice(-2)) if (o) for (let i = 0; i < 24; i++) { const d = gapOf(o.rings, rings, minW); if (d >= minW) break; const h = minW - d + 0.02; rings = move(rings, h, 0); pen += h; }
+    letters.push({ ch, rings, word }); pen += g.a * cap * wide + extra + track;
   }
   const out = letters.filter(Boolean); if (!out.length) return { width: 0, top: cap, bottom: 0, cap, letters: [] };
   const b = box(out.flatMap(l => l.rings));

@@ -37,7 +37,7 @@ const named = () => RUNS().map((t, i) => { const y = 41 + i * 23; return [bar(12
 /** The list of runs, with one name marked. */
 export const runs = () => page(102, named());
 /** The same with the small menu that comes up when a finger rests on the name. */
-export const hold = copy => page(104, named(), count(62, 53, 1), list(180, 38, ['~', copy]));
+export const hold = copy => page(116, named(), count(62, 53, 1), list(Math.min(180, 309 - room(['~', copy]).w), 50, ['~', copy]));
 /** The same with a menu for every run. */
 export const rows = items => page(112, RUNS().map((t, i) => { const y = 43 + i * 24; return [bar(12, y, 26), word(54, y, t), i === 0 ? button(150, y, 'dots') : SIGNS.dots(150, y)]; }), count(135, 32, 1), list(172, 40, items));
 /** A month with one run marked. */
@@ -49,6 +49,9 @@ export function menu(side, name, items, n) {
 }
 /** Two fields for dates with the same day in them, and the button below. */
 export const dates = (day, go) => page(106, [24, 170].map(x => [bar(x + 1, 37, 34), hit(x + 7, 56, day)]), count(24, 45, 1), hit(31, 87, go), count(24, 76, 2));
+
+/** The list of finished downloads in a browser, and the menu of the right mouse button on the file in it. */
+export const saved = item => page(114, bar(14, 44, 92, DARK), bar(14, 60, 60), card(162, 29, 146, 36), svg('rect', { x: 169, y: 34, width: 132, height: 26, rx: 5, fill: SIGN, stroke: INK, 'stroke-width': 1.4 }), svg('path', { d: 'M178 40h6l3.500 3.500V54h-9.500Z', fill: '#fff', stroke: INK, 'stroke-width': 1.3, 'stroke-linejoin': 'round' }), bar(195, 44, 74, INK, 5), bar(195, 52, 40, INK, 4), svg('path', { d: 'M283 40v7.500h11M283 44a5.500 4.500 0 0 1 11 0v6a5.500 5 0 0 1-11 0Z', fill: '#fff', stroke: INK, 'stroke-width': 1.3 }), svg('path', { d: 'M288.500 39.700a5.500 4.500 0 0 1 5.500 4.300v3.500h-5.500Z', fill: MARK }), count(163, 33, 1), list(302 - wide(item) - 34, 72, [item]));
 
 const shell = (h, ...kids) => picture(h, svg('path', { d: `M50 ${h + 9}V24A20 20 0 0 1 70 4h180a20 20 0 0 1 20 20v${h - 15}Z`, fill: '#fff', stroke: DARK, 'stroke-width': 2 }), svg('path', { d: 'M74 24l-6 6 6 6', fill: 'none', stroke: DARK, 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }), bar(88, 30, 74, DARK), ...kids);
 /** The page of a run in an app on the phone: a button at the top right and its menu. */

@@ -29,21 +29,18 @@ export function fill(mask, W, H, rings, value = 1) {
   }
 }
 
-/** Squared distance (pixels) from every pixel to the nearest pixel where on(i) is true. */
+/** Squared distance (pixels) from every pixel to the nearest pixel where on(i) is true; 1e12 when there is none. */
 export function distance2(W, H, on) {
-  const INF = 1e12, f = new Float64Array(W * H); for (let i = 0; i < f.length; i++) f[i] = on(i) ? 0 : INF;
-  const n = Math.max(W, H), v = new Int32Array(n), z = new Float64Array(n + 1), g = new Float64Array(n);
-  const pass = (o, st, len) => {
-    for (let i = 0; i < len; i++) g[i] = f[o + i * st];
-    let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
-    for (let q = 1; q < len; q++) {
-      let s; do { const p = v[k]; s = (g[q] + q * q - g[p] - p * p) / (2 * q - 2 * p); } while (s <= z[k] && --k > -1);
-      k++; v[k] = q; z[k] = s; z[k + 1] = INF;
-    }
-    k = 0; for (let q = 0; q < len; q++) { while (z[k + 1] < q) k++; const d = q - v[k]; f[o + q * st] = d * d + g[v[k]]; }
-  };
-  for (let x = 0; x < W; x++) pass(x, W, H);
-  for (let y = 0; y < H; y++) pass(y * W, 1, W);
+  const INF = 1e12, f = new Float32Array(W * H), up = new Int32Array(W).fill(-1e8);
+  // first the way up and down to the nearest one in the same column, row by row, so the memory is read in order
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) { if (on(i)) up[x] = y; f[i] = y - up[x]; }
+  up.fill(1e8); for (let y = H - 1; y >= 0; y--) for (let x = 0, i = y * W; x < W; x++, i++) { if (f[i] === 0) up[x] = y; const d = up[x] - y; if (d < f[i]) f[i] = d; }
+  // then along each row the lowest of the parabolas that stand on these
+  const v = new Int32Array(W), z = new Float64Array(W + 1), g = new Float64Array(W);
+  for (let y = 0; y < H; y++) {
+    const o = y * W; let k = -1; for (let q = 0; q < W; q++) { const d = f[o + q]; if (d > 1e7) continue; const h = g[q] = d * d; let s = -INF; while (k >= 0) { const p = v[k]; s = (h + q * q - g[p] - p * p) / (2 * q - 2 * p); if (s > z[k]) break; k--; } if (k < 0) s = -INF; v[++k] = q; z[k] = s; }
+    if (k < 0) { f.fill(INF, o, o + W); continue; } z[k + 1] = INF; let i = 0; for (let q = 0; q < W; q++) { while (z[i + 1] < q) i++; const d = q - v[i]; f[o + q] = d * d + g[v[i]]; }
+  }
   return f;
 }
 
@@ -78,12 +75,12 @@ export function pieces(mask, W, H, test = v => v) {
 }
 
 let scratch = new Float32Array(4096);
-/** Calls put(pixel, share) for every pixel that a ring touches; share is the exact part of the pixel it covers. */
-export function cover(W, H, ring, put) {
-  let ax = Infinity, ay = Infinity, bx = -Infinity, by = -Infinity; for (const p of ring) { if (p[0] < ax) ax = p[0]; if (p[0] > bx) bx = p[0]; if (p[1] < ay) ay = p[1]; if (p[1] > by) by = p[1]; }
+/** Calls put(pixel, share) for every pixel that a shape touches; share is the exact part of the pixel it covers. Every edge leaves in its rows what lies to its right, and added up along a row that is the share. whole(from, to), if it is given, hears of the pixels of a row that are covered completely. */
+export function cover(W, H, rings, put, whole = null) {
+  let ax = Infinity, ay = Infinity, bx = -Infinity, by = -Infinity; for (const ring of rings) for (const p of ring) { if (p[0] < ax) ax = p[0]; if (p[0] > bx) bx = p[0]; if (p[1] < ay) ay = p[1]; if (p[1] > by) by = p[1]; }
   const x0 = Math.max(0, Math.floor(ax)), y0 = Math.max(0, Math.floor(ay)), w = Math.min(W, Math.ceil(bx)) - x0 + 2, h = Math.min(H, Math.ceil(by)) - y0; if (w <= 2 || h <= 0) return;
   if (scratch.length < w * h) scratch = new Float32Array(w * h * 2); const acc = scratch; acc.fill(0, 0, w * h);
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+  for (const ring of rings) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     let px = ring[j][0] - x0, py = ring[j][1] - y0, qx = ring[i][0] - x0, qy = ring[i][1] - y0; if (py === qy) continue; let dir = 1; if (py > qy) { dir = -1; [px, py, qx, qy] = [qx, qy, px, py]; }
     const k = (qx - px) / (qy - py); let x = py < 0 ? px - py * k : px;
     for (let y = Math.max(0, Math.floor(py)), end = Math.min(h, Math.ceil(qy)); y < end; y++) {
@@ -93,5 +90,5 @@ export function cover(W, H, ring, put) {
       if (r === l + 2) acc[o + l + 1] += t * (1 - a0 - am); else { const a1 = s * (1.5 - f); acc[o + l + 1] += t * (a1 - a0); for (let c = l + 2; c < r - 1; c++) acc[o + c] += t * s; acc[o + r - 1] += t * (1 - (a1 + (r - l - 3) * s) - am); } acc[o + r] += t * am;
     }
   }
-  for (let y = 0; y < h; y++) { let s = 0; const o = y * w, q = (y + y0) * W + x0; for (let c = 0; c < w - 2; c++) { s += acc[o + c]; const v = Math.min(1, Math.abs(s)); if (v > 0.003) put(q + c, v); } }
+  for (let y = 0; y < h; y++) { let s = 0; const o = y * w, q = (y + y0) * W + x0; for (let c = 0; c < w - 2; c++) { s += acc[o + c]; const v = Math.min(1, Math.abs(s)); if (v <= 0.003) { while (c < w - 3 && acc[o + c + 1] === 0) c++; continue; } if (!whole || v < 0.997) { put(q + c, v); continue; } const a = c; while (c < w - 3 && acc[o + c + 1] === 0) c++; whole(q + a, q + c + 1); } }
 }

@@ -1,7 +1,9 @@
 // The map for a resin printer: all of it in one colour, down to the single windows, with pockets into which the coloured parts
 // from an ordinary printer are glued. The 3D view and the files use exactly the same solids.
 import { inlays, cutter } from './inlays.js';
-import { house, tree, family } from './houses.js';
+import { house, tree, family, roofOf, roofUp } from './houses.js';
+import { roomy } from './trees.js';
+import { finned } from './teeth.js';
 import { loadDetail, readDetail, housesFit } from './osm.js';
 import { yard } from './yard.js';
 import { heightAt, between, within } from './terrain.js';
@@ -9,9 +11,11 @@ import { plates as cutPlates, onPlates, rings } from './scene.js';
 import { buildingScale, rise, joinTiny } from './city.js';
 import { fill, cover } from './raster.js';
 import { ringArea } from './geo.js';
+import { bounds } from './layout.js';
 import { glued } from './design.js';
 import { join, joinMarked, volume } from './print.js';
 import { holes as holesOf } from './back.js';
+import { sawHeight } from './stand.js';
 
 const TOP = 400, STREET = 0.12, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 /** The same "random" number for the same place, so a map never changes by itself. */
@@ -24,7 +28,7 @@ const PART = { standard: { slim: 0.85, small: 4, deep: 1 }, fine: { slim: 0.45, 
 /** What one colour needs to be read is put on the ground itself: crowns on the woods, streams as furrows. It costs no triangles. */
 export function roughen(design, lay, gr, reg) {
   const { G, Z } = gr; if (gr.flat || gr.H || design.style === 'city') return;
-  const share = rs => { const a = new Float32Array(Z.length); for (const r of rs || []) { const k = ringArea(r) > 0 ? 1 : -1; cover(G.nx, G.ny, r.map(p => [(p[0] - G.x0) / G.g + 0.5, (p[1] - G.y0) / G.g + 0.5]), (i, v) => { a[i] += k * v; }); } return a; };
+  const share = rs => { const a = new Float32Array(Z.length); for (const r of rs || []) { const k = ringArea(r) > 0 ? 1 : -1; cover(G.nx, G.ny, [r.map(p => [(p[0] - G.x0) / G.g + 0.5, (p[1] - G.y0) / G.g + 0.5])], (i, v) => { a[i] += k * v; }); } return a; };
   if (reg.forest?.length && !glued(design).includes('green')) {
     gr.bare = Z.slice(); const wood = share(reg.forest), p = Math.max(0.8, G.g * 3.2), add = new Float32Array(Z.length);
     for (let j = 0; j * p < G.ny * G.g; j++) for (let i = 0; i * p < G.nx * G.g; i++) {
@@ -43,12 +47,18 @@ const plain = (b, i, s) => { const open = r => { const q = r.slice(); if (q.leng
 /** Whether single houses are big enough on this map to be worth asking for, and not too many for the servers. */
 export const wantsHouses = (design, lay) => design.style === 'city' && !!design.show.buildings && lay.scale >= NEAR && housesFit(lay.placement.world(lay.box));
 /** Floors, roofs, towers and parts of all buildings on the map from OpenStreetMap, as they come, or null. */
-export const askHouses = (lay, { signal, on = () => {} } = {}) => loadDetail(lay.placement.world(lay.box), { signal, onProgress: on });
+export const askHouses = (lay, { signal, known, on = () => {} } = {}) => loadDetail(lay.placement.world(lay.box), { signal, known, onProgress: on });
 /** The buildings and trees of a city, from that answer where there is one, else the plain outlines of the map. */
 export function cityDetail(design, lay, reg, raw) {
   if (!design.show.buildings) return { buildings: [], trees: [], places: [], real: false };
-  if (raw) { const r = readDetail(raw, lay); if (r.buildings.length >= (reg.buildings?.length || 0) * 0.4) return { places: [], ...r, real: true }; }
-  return { buildings: joinTiny(reg.buildings || [], lay, lay.D).map((b, i) => plain(b, i, lay.scale)), trees: [], places: [], real: false };
+  const simple = l => joinTiny(l, lay, lay.D).map((b, i) => plain(b, i, lay.scale));
+  if (raw) {
+    const r = readDetail(raw, lay); if (r.buildings.length >= (reg.buildings?.length || 0) * 0.4) {
+      if (lay.D.rough) { const [a, b, c, d] = bounds(r.buildings.map(q => q.rings[0][0])); r.buildings.push(...simple((reg.buildings || []).filter(({ rings: [[[x, y]]] }) => x < a || y < b || x > c || y > d))); }      // the answer may be one for a smaller box, see `known` in osm.js
+      return { places: [], ...r, real: true };
+    }
+  }
+  return { buildings: simple(reg.buildings || []), trees: [], places: [], real: false };
 }
 
 /**
@@ -58,23 +68,31 @@ export function cityDetail(design, lay, reg, raw) {
  * floor: where the walls start (z in mm, or worked out from the lowest ground), cut: {K, roles(record) -> [wall, roof], skin} to get walls and roofs apart.
  */
 export async function raise(design, lay, gr, detail, { few = false, on = () => {}, pause = async () => {}, blocks = () => {}, least = null, sc = null, level = null, floor: start = null, cut = null } = {}) {
-  const { G, Z } = gr, s = lay.scale, ground = level || ((x, y) => heightAt(G, Z, x, y)), all = detail.buildings, [x0, y0, x1, y1] = lay.box; sc ||= { s, ...buildingScale(all, lay, design) }; const from = f => start === null ? f.lo - 0.3 : typeof start === 'function' ? start(f.lo) : start;
+  const { G, Z } = gr, s = lay.scale, ground = level || ((x, y) => heightAt(G, Z, x, y)), all = detail.buildings.flatMap(b => finned(b, s, q => roofOf(q, { s }), (q, shape) => roofUp(q, shape, s))), [x0, y0, x1, y1] = lay.box; sc ||= { s, ...buildingScale(all, lay, design) }; const from = f => start === null ? f.lo - 0.3 : typeof start === 'function' ? start(f.lo) : start;
   const px = Math.max(few ? 0.08 : 0.045, lay.innerW / (few ? 1400 : 2600)), W = Math.ceil((x1 - x0) / px) + 2, H = Math.ceil((y1 - y0) / px) + 2, who = new Int32Array(W * H), to = r => r.map(p => [(p[0] - x0) / px, (p[1] - y0) / px]), at = (x, y) => { const i = Math.floor((x - x0) / px), j = Math.floor((y - y0) / px); return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i; };
-  const foot = all.map(b => { let lo = 1e9, sum = 0; for (const p of b.rings[0]) { const z = ground(p[0], p[1]); lo = Math.min(lo, z); sum += z; } return { lo, mid: sum / b.rings[0].length, up: rise(b.h, b.area, sc, sc.near && b.part) }; }), tops = foot.map(f => f.mid + f.up);
-  for (const i of all.map((_, i) => i).sort((a, b) => tops[a] - tops[b])) fill(who, W, H, all[i].rings.map(to), i + 1);
+  const foot = all.map(b => { let lo = 1e9, sum = 0; for (const p of b.rings[0]) { const z = ground(p[0], p[1]); lo = Math.min(lo, z); sum += z; } return { lo, mid: sum / b.rings[0].length, up: rise(b.h, b.area, sc, sc.near && b.part) }; });
+  // on a slope the ground may reach over the eaves of a low house: then it is lifted out of it, and what is hardly a metre high lies under the ground
+  if (sc.near) all.forEach((b, i) => { if (b.min >= 2 || b.kind === 'chimney') return; const f = foot[i], wall = f.mid + f.up - rise(b.roof?.h || 0, b.area, sc, b.part), hi = Math.max(...b.rings[0].map(p => ground(p[0], p[1]))) + 0.4 * s * sc.e; if (hi <= wall) return; if (b.h < 1.6 && !b.ruin) f.gone = true; else f.up += Math.min(hi - wall, f.up); });
+  const tops = foot.map(f => f.mid + f.up);
+  const order = all.map((_, i) => i).filter(i => !foot[i].gone).sort((a, b) => tops[a] - tops[b]); for (const i of order) fill(who, W, H, all[i].rings.map(to), i + 1);
+  // a part that starts high up, like the crown of a tower, covers no wall below it: there counts what stands on the ground
+  const sole = all.map((b, i) => b.min >= 2 ? foot[i].mid + b.min * foot[i].up / Math.max(0.1, b.h) : -1e9), low = sole.some(z => z > -1e9) ? new Int32Array(W * H) : null; if (low) for (const i of order) if (!(all[i].min >= 2)) fill(low, W, H, all[i].rings.map(to), i + 1);
+  const open = i => (x, y, z) => { const o = at(x, y); if (o < 0 || !within(lay.inner, x, y)) return false; let w = who[o]; if (w && w !== i + 1 && z < sole[w - 1]) w = low[o]; return !w || w === i + 1 || z > tops[w - 1]; };
   // more windows than a computer (or an eye) can take in: then fewer and slightly bigger ones
   const M = { window: 0.12, pier: 0.12, deep: 0.1, rib: 0.15, tip: 0.2, ...least }, floor = 3.1 * s * sc.e, enough = least ? M.window * 2.2 : 0.2, most = few ? 25000 : 90000; let guess = 0; if (floor >= enough) for (const b of all) { let per = 0; for (const r of b.rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) per += Math.hypot(r[i][0] - r[j][0], r[i][1] - r[j][1]); guess += per / Math.max(M.window + M.pier + 0.02, 3 * s) * Math.max(1, (b.h - b.min) / 3.1) * 0.55; }
   const k = Math.max(1, Math.sqrt(guess / most)), min = { ...M, window: M.window * k, pier: M.pier * k }, list = []; let windows = 0, solid = 0, count = 0, fresh = []; const put = (mesh, i, role, base) => { list.push({ mesh, i, role, base }); fresh.push({ role: role || 'resin', mesh }); }, show = () => { if (fresh.length) blocks([...new Set(fresh.map(q => q.role))].map(role => ({ role, ...join(fresh.filter(q => q.role === role).map(q => q.mesh)) }))); fresh = []; };
-  family(all); const rich = !few && all.length < 320, over = new Float32Array(all.length);      // frames, cornices and tiles, where they are big enough to be printed; over: how far a roof reaches beyond the walls
+  // a low flat thing in a castle or below a palace is a terrace or a yard of stone, and so is the platform of a tower there
+  const main = new Map(); for (const b of all) if (b.fort) main.set(b.of, Math.max(main.get(b.of) || 0, b.h)); const paved = b => !!b.fort && (b.kind === 'tower' || b.min > 2 || b.h <= 8 && (b.fort === 'castle' || main.get(b.of) > 2 * b.h)) && roofOf(b, { s }) === 'flat';
+  family(all); const rich = all.length < (few ? 130 : 320), over = new Float32Array(all.length);      // frames, cornices and tiles, where they are big enough to be printed; over: how far a roof reaches beyond the walls
   for (let i = 0; i < all.length; i++) {
-    const b = all[i], f = foot[i]; if (b.area < (least ? M.rib * M.rib * 1.2 : 0.03)) continue; const base = from(f);
-    const roles = cut && (b.ruin ? cut.roles(b).slice(0, 1) : cut.roles(b)), apart = roles?.length > 1, m = house(b, { s, close: rich, ...(apart && rich && s >= 3 * M.rib ? { K: cut.K, split: 'quick' } : {}), e: f.up / (Math.max(0.1, b.h) * s), ground, floor: base, windows: floor >= enough, min, open: (x, y, z) => { const o = at(x, y); if (o < 0 || !within(lay.inner, x, y)) return false; const w = who[o]; return !w || w === i + 1 || z > tops[w - 1]; } });
+    const b = all[i], f = foot[i]; if (f.gone || b.area < (least ? M.rib * M.rib * 1.2 : 0.03)) continue; const base = from(f);
+    const roles = cut && (b.ruin || paved(b) ? cut.roles(b).slice(0, 1) : cut.roles(b)), apart = roles?.length > 1, m = house(b, { s, close: rich, ...(apart && rich ? { K: cut.K, split: s >= 3 * M.rib ? 'quick' : 'flat' } : {}), e: f.up / (Math.max(0.1, b.h) * s), ground, floor: base, windows: floor >= enough, min, open: open(i) });
     if (!m) continue; count++; windows += m.windows || 0; solid += b.area * f.up; const mesh = { pos: m.pos, tri: m.tri, deep: m.deep }; let high = -1e9; if (s > 0.12) over[i] = reach([m], boxOf(b.rings[0]));
-    // close up the gables and everything of stone keep the colour of the wall
+    // close up the gables and everything of stone keep the colour of the wall, and at every size the wall round a flat roof does
     if (m.split) { for (const q of m.split.wall) put(q, i, roles[0], base); for (const q of m.split.roof) put(q, i, m.roof === 'flat' ? 'flat' : roles[1], null); } else { if (apart) for (let q = 2; q < m.pos.length; q += 3) if (m.pos[q] > high) high = m.pos[q];
     if (!apart || m.eaves >= high - 0.01) put(mesh, i, roles?.[0], base); else {      // battlements belong to the wall
       // the wall ends where the roof begins: a level cut, so that a printer changes the colour between two layers
-      const top = f.mid + f.up, plain = m.roof === 'flat', eaves = plain ? Math.min(top, m.eaves ?? top) - cut.skin : m.eaves ?? top - (b.roof.h || Math.min(4, b.h * 0.35)) * f.up / Math.max(0.1, b.h), z = Math.round(Math.max(f.mid + 0.3, Math.min(top - cut.skin * 0.5, eaves)) / cut.layer) * cut.layer;
+      const top = f.mid + f.up, plain = m.roof === 'flat', eaves = plain ? Math.min(top, m.eaves ?? top) - cut.skin : m.eaves ?? top - (b.roof.h || Math.min(4, b.h * 0.35)) * f.up / Math.max(0.1, b.h), z = Math.floor(Math.max(f.mid + 0.3, Math.min(top - cut.skin * 0.5, eaves)) / cut.layer + 0.02) * cut.layer;      // never above the eaves, or a low roof gets a rim in the colour of the wall
       cut.K.sync(() => { const [hi, lo] = cut.K.solid(m.pos, m.tri, m.deep).splitByPlane([0, 0, 1], z); if (!lo.isEmpty()) put(cut.K.marked(lo), i, roles[0], base); if (!hi.isEmpty()) put(cut.K.marked(hi), i, plain ? 'flat' : roles[1], null); });
     } }
     if (count % 60 === 0) { on(i / all.length); await pause(); } if (fresh.length >= 400) show();
@@ -112,7 +130,7 @@ export function sawn(K, homes, cut, lay) {
     const k = (role ? role + i : '') + (Math.max(b[2] - b[0], b[3] - b[1]) > T ? 'big' + i : Math.floor((b[0] + b[2]) / 2 / T) + ' ' + Math.floor((b[1] + b[3]) / 2 / T)); if (!jobs.has(k)) jobs.set(k, { box: b.slice(), list: [], role, i, base }); const j = jobs.get(k); j.list.push(mesh); for (const n of [0, 1]) { j.box[n] = Math.min(j.box[n], b[n]); j.box[n + 2] = Math.max(j.box[n + 2], b[n + 2]); }
   }
   for (const { box, list: l, ...own } of jobs.values()) {
-    const near = cut.intersect(K.section([square(box, 0.3)])), all3 = joinMarked(l), m = K.solid(all3.pos, all3.tri, all3.deep).subtract(near.extrude(TOP).translate([0, 0, -1]));
+    const near = cut.intersect(K.section([square(box, 0.3)])), all3 = joinMarked(l), m = K.solid(all3.pos, all3.tri, all3.deep).subtract(near.extrude(sawHeight(all3.pos)).translate([0, 0, -1]));
     for (const q of m.isEmpty() ? [] : m.decompose()) if (q.volume() > 0.004) stay.push({ ...K.marked(q), ...own }); else gone++;
   }
   return { meshes: stay, gone, hole };
@@ -135,10 +153,10 @@ export function resinBody(K, design, b, homes, detail, on = () => {}) {
 
     // 1. the coloured parts, the most important first: signs, the run, water, parks
     on('Fitting the coloured parts', 0.1);
-    const stands = b.stands || [], coloured = stands.filter(q => q.color), feet = S(stands.flatMap(q => q.foot)), signs = names.items.filter(i => i.plate), loose = glue.includes('names') ? signs : [], plates = S(signs.map(i => i.plate)), eaves = S(stands.flatMap(q => shade(K, q))), free = less(less(less(window, grow(plates, gap * 2 + 0.4)), grow(feet, gap * 2 + 0.4)), grow(eaves, gap + 0.12)), wood = city ? 'green' : 'forest', road = S(reg.route), own = r => glue.includes(r === wood ? 'green' : r);
+    const stands = b.stands || [], coloured = stands.filter(q => q.color), feet = S(stands.flatMap(q => q.foot)), signs = names.items.filter(i => i.plate), loose = glue.includes('names') ? signs : [], plates = S(signs.map(i => i.plate)), eaves = S(stands.flatMap(q => shade(K, q))), free = less(less(less(window, grow(plates, gap * 2 + 0.4)), grow(feet, gap * 2 + 0.4)), grow(eaves, gap + 0.12)), wood = city ? 'green' : 'forest', own = r => glue.includes(r === wood ? 'green' : r), run = reg.run || reg.route, line = S(own('route') ? reg.run && reg.border : reg.route);      // line: what of the route and of a country's border is raised in the resin itself
     const soft = [...(own('water') ? reg.water || [] : []), ...(city && own('green') ? reg.green || [] : [])], wet0 = homes && soft.length ? spots(homes, soft) : null, wide = wet0 ? homes.all.filter(h => h.area > 1.6 && wet0.any(boxOf(h.rings[0]), 8)).flatMap(h => h.rings) : [], big = wide.length ? K.CrossSection.nonZero(wide).offset(gap + Math.max(0.15, Math.min(0.8, homes.over.reduce((a, v) => Math.max(a, v), 0)) + 0.12), 'Miter', 2) : none;
-    const want = [['route', reg.route, lv.route], ['water', reg.water, -0.3, 14], [wood, city ? reg.green : reg.forest, 0, 36]].filter(w => own(w[0]) && w[1]?.length).map(([role, rs, up, most]) => {
-      let c = S(rs).intersect(free); if (role !== 'route') c = less(less(c, big), S(reg.deck)); if (role === wood && reg.water?.length) c = less(c, S(reg.water)); if (role !== 'route' && !own('route')) c = less(c, grow(road, 0.3)); return { role, rings: rings(c), up, ...F, ...(role === 'route' ? { slim: Math.min(F.slim, reg.routeWidth * 0.9), deep: lv.route + 0.8 } : {}), small: most ? worth(c.offset(-F.slim / 2, 'Miter', 2).offset(F.slim / 2, 'Miter', 2), F.small, most) : F.small };
+    const want = [['route', run, lv.route], ['water', reg.water, -0.3, 14], [wood, city ? reg.green : reg.forest, 0, 36]].filter(w => own(w[0]) && w[1]?.length).map(([role, rs, up, most]) => {
+      let c = S(rs).intersect(free); if (role !== 'route') c = less(less(c, big), S(reg.deck)); if (role === wood && reg.water?.length) c = less(c, S(reg.water)); if (role !== 'route') c = less(c, grow(line, 0.3)); return { role, rings: rings(c), up, ...F, ...(role === 'route' ? { slim: Math.min(F.slim, reg.routeWidth * 0.9), deep: lv.route + 0.8 } : {}), small: most ? worth(c.offset(-F.slim / 2, 'Miter', 2).offset(F.slim / 2, 'Miter', 2), F.small, most) : F.small };
     });
     const made = inlays(K, want, { gap, under: 0.1, ground: gr.bare ? (x, y) => heightAt(G, gr.bare, x, y) : ground, lowest: lv.dig, inside: [lay.inner], keep: [], wall: city ? 0.35 : 0.8, grid: city ? 0.8 : 0.6, flat: !!gr.flat });
     const pockets = made.pockets.concat(loose.map(i => ({ rings: rings(grow(S([i.plate]), gap)), floor: Math.max(lv.dig - 0.1, i.parts[0].from - 0.1) })), coloured.map(q => ({ rings: rings(grow(S(sole(K, q, ground)), gap)), floor: Math.max(lv.dig - 0.1, q.floor - 0.1) }))), holes = pockets.length ? K.CrossSection.union(pockets.map(p => S(p.rings))) : none;
@@ -147,7 +165,7 @@ export function resinBody(K, design, b, homes, detail, on = () => {}) {
 
     // 2. the ground with everything that has the colour of the resin
     on('Building the ground', 0.3);
-    const wet = S(own('water') ? made.left.water : reg.water), line = own('route') ? none : road, out = [], shells = [], bore = lay.style === 'none' ? holesOf(K, { ...lay, back: design.back }, lv, b.back) : null, deepest = bore?.boundingBox().max[2] ?? -1; const add = m => { if (!m || m.isEmpty()) return; if (bore && m.boundingBox().min[2] < deepest) m = m.subtract(bore); if (!m.isEmpty()) shells.push(K.mesh(m)); };
+    const wet = S(own('water') ? made.left.water : reg.water), out = [], shells = [], bore = lay.style === 'none' ? holesOf(K, { ...lay, back: design.back }, lv, b.back) : null, deepest = bore?.boundingBox().max[2] ?? -1; const add = m => { if (!m || m.isEmpty()) return; if (bore && m.boundingBox().min[2] < deepest) m = m.subtract(bore); if (!m.isEmpty()) shells.push(K.mesh(m)); };
     if (city) {
       // Streets, water and plots stand side by side, each from the bottom up to its own height, and a pocket is a lower block between them. Nothing has to be cut in three dimensions, which would take long.
       const rail = less(S(reg.rail), wet), street = less(less(S(reg.road), wet), rail), path = less(less(less(S(reg.walk), wet), rail), street), dry = less(window, holes); for (const [c, up] of [[less(less(less(less(window, wet), street), rail), path), 0], [grow(street, 0.03), -STREET], [grow(path, 0.02), -STREET / 2], [grow(rail, 0.02), -STREET / 2], [grow(wet, 0.03), -lv.water], [S(reg.deck), 0], [line, lv.route]]) add(sheet(c.intersect(dry).simplify(0.008), null, up)?.simplify(0.003));
@@ -166,11 +184,14 @@ export function resinBody(K, design, b, homes, detail, on = () => {}) {
     let gone = 0, trees = 0; if (homes) {
       on('Setting the houses', 0.6); const { W, H, to, at, who, px } = homes, [x0, y0, x1, y1] = lay.box, clear = [grow(holes, 0.1), ...coloured.map(q => grow(S(shade(K, q)), gap)), grow(line, 0.1), ...(loose.length < signs.length ? [grow(plates, 0.1)] : []), S(stands.filter(q => !q.color).flatMap(q => q.foot))].filter(c => !c.isEmpty());
       const cut = K.CrossSection.union([...clear, beyond(K, lay, homes, window)]), s = sawn(K, { ...homes, list: left(homes, b.without) }, cut, lay), hole = s.hole.on; gone = s.gone; if (s.meshes.length) out.push({ role: 'resin', kind: 'houses', ...joinMarked(s.meshes) });
-      on('Planting the trees', 0.85); const k = lay.scale, list = detail.trees.slice(), seen = new Uint8Array(W * H), most = homes.few ? 2500 : 9000;
+      on('Planting the trees', 0.85); const k = lay.scale, list = detail.trees.slice(), most = homes.few ? 2500 : 9000;
       if (design.show.forest !== false) { const park = S(own('green') ? made.left.green : reg.green), step = Math.max(0.42, 9 * k); if (!park.isEmpty()) { const lawn = new Uint8Array(W * H); fill(lawn, W, H, rings(park).map(to)); for (let j = 0; j * step < y1 - y0; j++) for (let i = 0; i * step < x1 - x0; i++) { const x = x0 + (i + 0.5 + (luck(i, j, 5) - 0.5) * 0.8) * step, y = y0 + (j + 0.5 + (luck(i, j, 6) - 0.5) * 0.8) * step, o = at(x, y); if (o >= 0 && lawn[o] && luck(i, j, 7) > 0.3) list.push({ x, y, h: 7 + 7 * luck(i, j, 8), r: 2.6 + 1.6 * luck(i, j, 9), needle: luck(i, j, 10) > 0.85 }); } } }
-      const crowns = []; for (const t of list) {
-        if (crowns.length >= most) break; const r = Math.max(0.16, t.r * k), o = at(t.x, t.y); if (o < 0 || seen[o] || who[o] || hole[o] || [[r, 0], [-r, 0], [0, r], [0, -r]].some(([a, c]) => { const q = at(t.x + a * 0.9, t.y + c * 0.9); return q < 0 || hole[q]; })) continue;
-        const m = tree({ ...t, r: r / k, h: Math.max(t.h, 0.3 / (k * homes.e)) }, { s: k, e: Math.min(1.3, homes.e), ground, floor: ground(t.x, t.y) - 0.2 }); if (!m) continue; crowns.push(m); const n = Math.ceil(r / px * 0.8), i = o % W, j = o / W | 0; for (let v = Math.max(0, j - n); v <= Math.min(H - 1, j + n); v++) for (let u = Math.max(0, i - n); u <= Math.min(W - 1, i + n); u++) seen[v * W + u] = 1;
+      /** Whether a crown would hang into a pocket or over the edge: a corner can reach into a big one between any few points on its rim. */
+      const hangs = (x, y, r) => { if (x - r < x0 || y - r < y0 || x + r > x1 || y + r > y1) return true; if (!s.hole.any([x - r, y - r, x + r, y + r], 0)) return false; const [[u, v]] = to([[x, y]]), n = r / px; for (let j = Math.max(0, Math.floor(v - n)); j <= Math.min(H - 1, v + n); j++) for (let i = Math.max(0, Math.floor(u - n)); i <= Math.min(W - 1, u + n); i++) if (hole[j * W + i] && Math.hypot(i + 0.5 - u, j + 0.5 - v) < n) return true; return false; };
+      const crowns = [], stand = []; for (const t of list) { const r = Math.max(0.16, t.r * k), o = at(t.x, t.y); if (o >= 0 && !who[o] && !hole[o] && !hangs(t.x, t.y, r * 1.05)) stand.push({ ...t, r }); }
+      for (const t of roomy(stand, 0.16, most)) {
+        const { r } = t;
+        const m = tree({ ...t, r: r / k, h: Math.max(t.h, 0.3 / (k * homes.e)) }, { s: k, e: Math.min(1.3, homes.e), ground, floor: ground(t.x, t.y) - 0.2 }); if (m) crowns.push(m);
       }
       trees = crowns.length; if (trees) out.push({ role: 'resin', kind: 'trees', ...join(crowns) });
     }

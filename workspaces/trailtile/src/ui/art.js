@@ -28,9 +28,21 @@ export function shapeArt(shape, w = 40) {
   if (shape === 'circle') return svg('svg', at, svg('circle', { cx: 22, cy: 22, r: 18.5, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4 }));
   return svg('svg', at, svg('rect', { x: x + 1.2, y: y + 1.2, width: W - 2.4, height: H - 2.4, rx: 2, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4 }), svg('path', { d: `M${x + 5} ${y + H - (shape === 'poster' ? 9 : 7)}H${x + W * 0.62}`, stroke: 'currentColor', 'stroke-width': 2.4 }));
 }
+/** The kinds of frame, on a hexagon: with a name on it, a plate with all the text, a wide quiet one, a narrow border, none. */
+export function frameArt(id) {
+  const land = [p('M22 24 46 12 62 22 74 34 60 48 34 46Z', G.b), p('M46 12 62 22 52 26Z', '#fff'), line('M26 40c8-2 9-9 18-10s8-9 14-10', 3.4)], hex = k => { const w = 38 * k, h = 33 * k; return `M${48 + w} 33 ${48 + w / 2} ${33 + h}H${48 - w / 2}L${48 - w} 33 ${48 - w / 2} ${33 - h}H${48 + w / 2}Z`; }, cut = 'fa' + ++n, flat = (k, y) => { const w = 38 * k, h = 33 * k, q = w - w / 2 * y / h; return `M${48 + w} 33 ${48 + q} ${33 + y}H${48 - q}L${48 - w} 33 ${48 - w / 2} ${33 - h}H${48 + w / 2}Z`; }, map = id === 'plate' ? flat(0.92, 11) : hex({ text: 0.74, mat: 0.6, slim: 0.92, none: 1 }[id]), text = (d, w, stroke = '#fff') => svg('path', { d, stroke, 'stroke-width': w, 'stroke-linecap': 'round', fill: 'none' });
+  return svg('svg', { viewBox: '8 -2 80 70' }, svg('clipPath', { id: cut }, svg('path', { d: map })), id !== 'none' && svg('path', { d: hex(1), fill: '#3a4146' }), svg('path', { d: map, fill: G.a }), svg('g', { 'clip-path': `url(#${cut})` }, ...land), ...({ text: [text('M36 61.600H60', 4.2), text('M18.500 42 26 55M77.500 42 70 55', 2.4, '#c9d0d4')], plate: [text('M37 52H59', 4.4), text('M34 59.500H62', 2.4, '#c9d0d4')], mat: [svg('path', { d: hex(0.68), fill: 'none', stroke: G.r, 'stroke-width': 1.5 }), text('M42 61H54', 3)] }[id] || []));
+}
+const LAND = 'M5 28 11 17 21 19 28 11 37 15 46 9 56 13 67 15 62 26 52 27 45 32 34 30 27 37 13 36Z';
+/** What to do with the outline of a country: only the land itself on a plate, a line around it, nothing. */
+export function borderArt(as) {
+  const id = 'ba' + ++n, own = as === 'land', plate = more => svg('rect', { width: 72, height: 44, rx: 3, ...more });
+  return svg('svg', { viewBox: '0 0 72 44' }, svg('clipPath', { id }, own ? svg('path', { d: LAND }) : plate()), own && plate({ fill: '#3a4146' }), own && svg('path', { d: LAND, transform: 'translate(0 2.6)', fill: '#1b2023' }),
+    svg('g', { 'clip-path': `url(#${id})` }, plate({ fill: G.a }), p('M0 44V27l11-9 9 9 15-18 11 15 8-9 18 17v14Z', G.b), p('M35 9l11 15 5 20H29l9-20Z', G.c), p('M35 9l6 8-5 3-6-4Z', '#fff'), p('M54 15l18 17v12H57l-6-20Z', G.c)), as === 'line' && line('M20 19 16 0M47 9 52 0M66 16 72 13M52 27 57 44M14 36 8 44', 1.5), as === 'line' && line(LAND, 3.2));
+}
 /** The outline of a size next to a sheet of A4 paper. */
 export function sizeArt(shape, mm) {
-  const r = SHAPES[shape].ratio, w = mm, h = mm * r, k = 300; const x = (k - w) / 2, y = k - h, d = shape === 'hexagon' ? `M${x} ${y + h / 2}L${x + w / 4} ${y}H${x + w * 3 / 4}L${x + w} ${y + h / 2}L${x + w * 3 / 4} ${y + h}H${x + w / 4}Z` : '';
+  const r = SHAPES[shape].ratio, w = mm, h = mm * r, k = 340; const x = (k - w) / 2, y = k - h, d = shape === 'hexagon' ? `M${x} ${y + h / 2}L${x + w / 4} ${y}H${x + w * 3 / 4}L${x + w} ${y + h / 2}L${x + w * 3 / 4} ${y + h}H${x + w / 4}Z` : '';
   return svg('svg', { viewBox: `-4 -4 ${k + 8} ${k + 8}` }, svg('rect', { x: (k - 210) / 2, y: k - 297, width: 210, height: 297, fill: 'none', stroke: '#b9c1c5', 'stroke-width': 4, 'stroke-dasharray': '10 9' }), d ? svg('path', { d, fill: 'currentColor' }) : shape === 'circle' ? svg('circle', { cx: k / 2, cy: k - w / 2, r: w / 2, fill: 'currentColor' }) : svg('rect', { x, y, width: w, height: h, rx: w * 0.03, fill: 'currentColor' }));
 }
 

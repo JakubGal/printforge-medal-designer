@@ -1,0 +1,46 @@
+/* The window "Bring your run" (findrun.js) and the page on the way to a file (go.html). The rest of the window stands in style.css. */
+
+/* one yellow button at a time; the others wait in white, and a step that is behind you gets a tick */
+.finder .sign.later { background: var(--ink); isolation: isolate; }
+.finder .sign.later::before { content: ""; position: absolute; inset: 1.5px 2px 1.5px 1.5px; z-index: -1; background: var(--paper); clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%); }
+.finder .sign.later:hover::before { background: var(--soft-fill); }
+.finder .sign { position: relative; }
+.finder .sign:focus-visible { outline: none; background: var(--ink); isolation: isolate; }
+.finder .sign:focus-visible::before { content: ""; position: absolute; inset: 4px 7px 4px 4px; z-index: -1; background: var(--sign); clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%); }
+.finder .sign.later:focus-visible::before { background: var(--paper); }
+.steps li.done::before { content: "\2713"; background: var(--ink); box-shadow: none; }
+
+/* the last step, always in sight */
+.finder .catch { position: sticky; bottom: 0; padding-bottom: 14px; background: var(--paper); box-shadow: 0 -14px 14px -4px var(--paper); }
+.finder .have { list-style: none; margin: auto 0 0; padding: 12px 0 0; border-top: 1px solid var(--rule); position: sticky; bottom: 0; background: var(--paper); }
+.finder .have .catch { position: static; box-shadow: none; }
+.have b { display: block; font: 600 1.1875rem/1.3 var(--head); }
+.catch .self, .catch.waits .hand { display: none; }
+.catch.waits .self { display: grid; gap: 4px; }
+.catch .hint { margin-top: 8px; }
+.bring .sign { white-space: normal; }
+.trip { width: 100%; height: auto; margin-top: 8px; overflow: visible; }
+.trip path { fill: #fff; stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; }
+.trip .way { fill: none; stroke: var(--mark); stroke-width: 3; stroke-linecap: round; stroke-dasharray: .1 9; }
+.trip .band { fill: var(--mark); stroke: none; }
+.trip .line { fill: none; stroke: var(--mark); stroke-linecap: round; }
+.trip .sheet { animation: trip 3.4s cubic-bezier(.5, .05, .4, 1) infinite; }
+@keyframes trip { 0%, 12% { transform: none; opacity: 1; } 74% { transform: translateX(262px); opacity: 1; } 84%, 90% { transform: translateX(270px); opacity: 0; } 91% { transform: none; opacity: 0; } 100% { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .trip .sheet { animation: none; } }
+
+.paste input { width: 100%; }
+.paste .sign { justify-self: start; }
+.apps .btn { font: 600 1.0625rem/1.2 var(--head); }
+@media (pointer: coarse) { .apps .btn { min-height: 50px; } .finder .sign { min-height: 54px; } }
+
+.shorter h2 { outline: none; }
+.shorter .steps span { display: block; }
+.shorter .sign { margin-top: 10px; }
+.shorter .where { max-width: 340px; }
+.shorter .done .sign { display: none; }
+
+/* go.html: what a phone shows while it saves the file */
+.going { min-height: 100dvh; padding: 24px; display: grid; align-content: center; justify-items: start; gap: 18px; background: var(--paper); }
+.going h1 { font-size: 2.125rem; }
+.going p { font-size: 1.125rem; }
+.going .sign { min-height: 56px; }
