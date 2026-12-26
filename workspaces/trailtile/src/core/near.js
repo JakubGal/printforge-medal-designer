@@ -2,7 +2,7 @@
 // Wider maps are made of whole blocks instead, see city.js.
 import { sawn, beyond, left } from './resin.js';
 import { rings } from './scene.js';
-import { joinMeshes, buildingScale, rise } from './city.js';
+import { joinMeshes, buildingScale, rise, flatRoofs } from './city.js';
 import { heightAt } from './terrain.js';
 import { sized, holds } from './stand.js';
 import * as osm from './osm.js';
@@ -17,10 +17,14 @@ export const LEAST = NOZZLE;
 export const forNozzle = (K, D, lv, roles = ['wall', 'roof']) => { const layer = D.layer, skin = Math.max(2, Math.round(0.36 / layer)) * layer; return { least: LEAST[D.id], floor: lo => lo - lv.skin - lv.water - 0.3, cut: { K, skin, layer, roles: () => roles } }; };
 
 /** Heights from the air or from the land survey for this map, or null where nobody publishes them. */
-export const askHeights = (lay, { signal } = {}) => loadSurface(lay.placement.world(lay.box), { step: Math.min(4, Math.max(0.5, 0.3 / lay.scale)), signal, limit: 9000 });
+export const askHeights = (lay, { signal, known } = {}) => loadSurface(lay.placement.world(lay.box), { step: Math.min(4, Math.max(0.5, 0.3 / lay.scale)), signal, known, limit: 9000 });
+/** A slim tower that nobody has drawn, see crown.js, gets as thick as a printer needs it, but no more than half as thick again. */
+function stout(list, lay) {
+  const least = lay.D.id === 'resin' ? 0.7 : 3.6 * NOZZLE[lay.D.id].rib; for (const b of list) if (b.made && !b.stout) { const w = Math.sqrt(b.area), k = Math.min(1.5, least / w); if (k <= 1) continue; const r = b.rings[0], x = r.reduce((v, p) => v + p[0], 0) / r.length, y = r.reduce((v, p) => v + p[1], 0) / r.length; b.rings = [r.map(p => [x + (p[0] - x) * k, y + (p[1] - y) * k])]; b.area *= k * k; b.stout = true; }
+}
 /** Gives the houses of a map their measured heights and roofs. A house that is high in front and low behind becomes two. detail.measured: {n, credit} when it worked. */
 export function measured(detail, seen, lay) {
-  if (!seen || !detail.real) return detail; const r = measure(detail.buildings, seen, { toLngLat: (x, y) => lay.placement.toLonLat(x, y), groundAt: null }); if (!r?.n) return detail;
+  stout(detail.buildings, lay); if (!seen || !detail.real) return detail; const r = measure(detail.buildings, seen, { toLngLat: (x, y) => lay.placement.toLonLat(x, y), groundAt: null, flat: flatRoofs(lay.center) }); if (!r?.n) return detail; stout(detail.buildings, lay);
   const high = new Map(); for (const b of detail.buildings) if (b.measured) { const k = b.of ?? b.id; high.set(k, Math.max(high.get(k) || 0, b.h)); } for (const p of detail.places || []) if (high.has(p.id)) p.h = high.get(p.id);
   detail.measured = { n: r.n, source: r.source, credit: r.credit }; return detail;
 }

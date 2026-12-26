@@ -1,6 +1,7 @@
 // What stands on the ground of a map close up: stairs, walls, hedges, fences, fountains, statues, lamps, trees. Every piece is a closed solid with a flat
 // bottom under the ground, and nothing hangs over by more than 45 degrees, so all of it prints without supports.
 import { ringArea } from './geo.js';
+import { roomy, treeRows } from './trees.js';
 
 const RAD = Math.PI / 180, SIDE = 25, MOST = 105000;      // mm: a square of the map whose small things make one solid; triangles after which benches and lamps are left out
 /** Metres: how much higher one step is. */
@@ -133,13 +134,13 @@ function build(K, g, { s, e = 1, level, trees = [], homes = [], least, resin = f
   const lowest = rs => { let z = Infinity; for (const r of rs) for (const p of r) z = Math.min(z, level(...p)); return z; };
 
   // ---- walls, the highest first: where two meet, the spot belongs to the higher one
-  const groups = (list, thin) => { const m = new Map(); for (const q of list || []) { const h = q.h * k, w = Math.max(q.w * s, thin); if (!(h >= low)) continue; const id = `${q.kind} ${Math.round(h / 0.05)} ${Math.round(w / 0.05)}`; if (!m.has(id)) m.set(id, { kind: q.kind || '', h, w, real: q.h, rings: [], list: [] }); const c = m.get(id); c.rings.push(...q.rings || strip(q.line, w)); c.list.push(q); } return [...m.values()].sort((a, b) => b.h - a.h); };
+  const groups = (list, thin) => { const m = new Map(); for (const q of list || []) { const h = q.h * k, w = Math.max(q.w * s, thin); if (!(h >= low)) continue; const stub = !q.rings && q.line.slice(1).reduce((v, b, i) => v + far(q.line[i], b), 0) < 8 * s, id = `${q.kind} ${Math.round(h / 0.05)} ${Math.round(w / 0.05)} ${stub}`; if (!m.has(id)) m.set(id, { kind: q.kind || '', h, w, stub, real: q.h, rings: [], list: [] }); const c = m.get(id); c.rings.push(...q.rings || strip(q.line, w)); c.list.push(q); } return [...m.values()].sort((a, b) => b.h - a.h); };
   for (const c of groups(g.wall, rib)) {
     const cs = used.off(room(S(c.rings))); if (cs.isEmpty()) continue; used.add(cs); const { h, w } = c, bank = c.kind === 'retaining_wall', around = (x, y) => Math.max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => level(x + a * (w / 2 + s), y + b * (w / 2 + s))));
     // a wall that holds back the ground is hardly higher than the ground behind it
     const top = bank ? (x, y) => Math.max(level(x, y) + Math.max(low, 0.45 * h), around(x, y) + Math.max(low, 0.25 * k)) : up => (x, y) => level(x, y) + up;
-    // battlements: a parapet on both sides where there is room for it, with a gap after every 1.4 m
-    const wide = Math.max(1.4 * s, 2 * rib), gap = Math.max(s, 1.8 * rib), par = Math.max(rib, 0.4 * s), teeth = /city|castle/.test(c.kind) && c.real > 3.4 && 1.4 * s > 1.4 * rib && k > low, walk = teeth && w > 3.4 * par ? cs.offset(-par, 'Miter', 2) : none;
+    // battlements: a parapet on both sides where there is room for it, with a gap after every 1.4 m; none on what is only left of a wall
+    const wide = Math.max(1.4 * s, 2 * rib), gap = Math.max(s, 1.8 * rib), par = Math.max(rib, 0.4 * s), teeth = /city|castle/.test(c.kind) && !c.stub && c.real > 3.4 && 1.4 * s > 1.4 * rib && k > low, walk = teeth && w > 3.4 * par ? cs.offset(-par, 'Miter', 2) : none;
     const merlons = !teeth ? none : S(c.list.flatMap(q => q.line.slice(1).flatMap((b, i) => { const a = q.line[i], l = far(a, b), n = Math.floor((l + gap * 0.3) / (wide + gap)), at = u => [a[0] + (b[0] - a[0]) * u / l, a[1] + (b[1] - a[1]) * u / l], d = (l - n * (wide + gap) + gap) / 2; return Array.from({ length: n }, (_, j) => strip([at(d + j * (wide + gap)), at(d + j * (wide + gap) + wide)], q.rings ? 2 * par : w + 0.1)).flat(); }))).intersect(less(cs, walk));
     for (const { cs: p, at } of cut(cs, rib * 0.6)) {
       const rs = bent(p.toPolygons()), lo = lowest(rs); if (!teeth) { put('wall', 'wall', at, lo, base => [column(rs, base, bank ? top : top(h))]); continue; }
@@ -148,7 +149,7 @@ function build(K, g, { s, e = 1, level, trees = [], homes = [], least, resin = f
   }
 
   // ---- things
-  const corners = r => clamp(Math.round(Math.sqrt(r) * (resin ? 15 : 9)), 6, 32), feet = [], things = (g.things || []).filter(t => LOOK[t.kind] && !(SLIM[t.kind] * s < (resin ? tip / 3 : 1))).sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)), wet = region([...g.water || [], ...g.pool || []]);
+  const corners = r => { const n = Math.round(Math.sqrt(r) * (resin ? 17 : 12)); return n < 9 ? Math.max(6, n) : clamp(n, 16, 40); }, feet = [], things = (g.things || []).filter(t => LOOK[t.kind] && !(SLIM[t.kind] * s < (resin ? tip / 3 : 1))).sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)), wet = region([...g.water || [], ...g.pool || []]);
   const benches = things.some(t => t.dir === null && /bench|table/.test(t.kind)), path = benches && g.walk?.length ? region(S(g.walk).toPolygons()) : region([]), solid = benches ? region([...homes.flatMap(b => b.rings), ...used.l.map(q => q[0])]) : null;
   /** Where a bench looks when nobody has written it down: away from the wall behind it, or to the path that it stands at. */
   const looks = (x, y) => { let q = solid.edge(x, y, 2.5 * s), away = true; if (!q) { q = path.edge(x, y, 6 * s); away = path.has(x, y); } if (!q || q[0] < 1e-6) return -90; const a = Math.atan2(y - q[2], x - q[1]) / RAD; return away ? a : a + 180; };
@@ -230,14 +231,13 @@ function build(K, g, { s, e = 1, level, trees = [], homes = [], least, resin = f
     }
   }
 
-  // ---- trees for a nozzle: a drop that grows out of the ground
+  // ---- trees for a nozzle
   if (!resin && trees.length) {
-    const near = tip > 0.6 ? 0.85 : 0.53, full = used.l.length ? region(used.l.map(q => q[0])) : null, cells = new Map(), cell = 8, key = (i, j) => i * 65536 + j; let left = 800;
-    for (const t of trees.map(t => ({ t, v: luck(t.x, t.y, 3) })).sort((a, b) => a.v - b.v).map(q => q.t)) {
-      if (!left || !open(t.x, t.y) || full?.has(t.x, t.y)) continue; let r = Math.max(t.r * s, near); const wall = Math.min(...[map, blocked, full].map(q => q?.edge(t.x, t.y, r)?.[0] ?? r)); if (wall < near) continue; r = Math.min(r, wall);
-      const i = Math.floor(t.x / cell), j = Math.floor(t.y / cell); let ok = true; for (let a = i - 1; a <= i + 1 && ok; a++) for (let b = j - 1; b <= j + 1 && ok; b++) for (const q of cells.get(key(a, b)) || []) if (Math.hypot(q[0] - t.x, q[1] - t.y) < 0.8 * (q[2] + r)) { ok = false; break; } if (!ok) continue;
-      if (!cells.has(key(i, j))) cells.set(key(i, j), []); cells.get(key(i, j)).push([t.x, t.y, r]); left--; const n = clamp(corners(r), 7, 14), a = Math.max(tip / 2, 0.42 * r), z1 = r - a, H = clamp(t.h * k, z1 + 1.15 * r, 5 * r), P = (u, v) => [t.x + u, t.y + v], foot = oval(n)(0, a, a, 0, 0).map(([u, v]) => P(u, v)), zs = foot.map(p => level(...p)), mid = Math.max(z1, 0.36 * H);
-      const list = t.needle ? [[0, a], [z1, r], [0.55 * H + 0.45 * z1, 0.6 * r], [H, 0.12 * r]] : [[0, a], [mid - z1, a], [mid, r], [mid + 0.4 * (H - mid), 0.94 * r], [mid + 0.76 * (H - mid), 0.66 * r], [H, 0.2 * r]]; load += list.length * n * 2; put('green', 'tree', [t.x, t.y], Math.min(...zs), stand([{ rows: rise(oval(n), 0.1, list) }], P, Math.max(...zs)));
+    const near = tip > 0.6 ? 0.85 : 0.53, full = used.l.length ? region(used.l.map(q => q[0])) : null, fit = [];
+    for (const t of trees) if (open(t.x, t.y) && !full?.has(t.x, t.y)) { const r = Math.max(t.r * s, near), wall = Math.min(...[map, blocked, full].map(q => q?.edge(t.x, t.y, r)?.[0] ?? r)); if (wall >= near) fit.push({ ...t, r: Math.min(r, wall) }); }
+    for (const t of roomy(fit, near, 800)) {
+      const { r } = t; let turn = 4; const rnd = () => luck(t.x, t.y, turn++), H = clamp(t.h * k * (0.88 + 0.24 * rnd()), 1.9 * r, 5 * r), rows = treeRows({ r, h: H, stem: tip / 2, needle: t.needle, rnd, fine: tip > 0.6 ? 0.6 : 0.36, most: trees.length > 300 ? 260 : 540 }), P = (u, v) => [t.x + u, t.y + v], zs = rows[0].map(p => level(...P(p[0], p[1])));
+      load += rows.length * rows[0].length * 2; put('green', 'tree', [t.x, t.y], Math.min(...zs), stand([{ rows }], P, Math.max(...zs)));
     }
   }
 

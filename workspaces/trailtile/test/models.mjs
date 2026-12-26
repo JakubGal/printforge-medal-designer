@@ -6,6 +6,7 @@ import { readAsset } from '../src/core/platform-node.js';
 import { zipSync } from '../vendor/fflate.js';
 import { COMMONS, LANDMARKS, SCANS } from '../src/core/landmarks.js';
 import * as M from '../src/core/models.js';
+import { crumpled, ironed, roofs } from '../src/core/iron.js';
 
 const K = await kernel(readAsset), T0 = performance.now(), near = (a, b, d) => Math.abs(a - b) <= d, n1 = v => v.toFixed(1);
 const rng = seed => () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -73,6 +74,22 @@ for (const [mm, thin] of [[1, 0.42], [0.2, 0.3], [0.2, 0.15], [0.5, 0.6]]) { con
   const sheet = { pos: [-10, 0, 0, 10, 0, 0, 10, 0, 8, -10, 0, 8], tri: [0, 1, 2, 0, 2, 3] }, w = M.printable(K, mesh(join(box(-10, -6, 0, 10, -4, 8), sheet)), { mm: 1, thin: 0.6, floor: -1 }), s = w && cut(w[0], 4); check('A wall without thickness gets one', !!w && solid(w[0], 2) && s.n === 2 && s.area > 40 + 20 * 0.5 && s.area < 40 + 20 * 1.2, w ? `${s.area.toFixed(1)} mm²` : M.why);
   const e = M.printable(K, fitted, { mm: 1, thin: 0.42, floor: -1, clip: [[-30, -5], [2, -5], [2, 5], [-30, 5]] }), y = e && sizeOf(e[0]); check('Nothing crosses the edge of the map', !!e && solid(e[0]) && y[3] <= 2.011 && y[1] >= -5.011 && y[4] <= 5.011, e ? y.map(n1).join(' ') : M.why);
   const one = M.printable(K, { ...f, pos: f.pos.slice() }, { mm: 0.5, thin: 0.3 }), two = M.printable(K, { ...f, pos: f.pos.slice() }, { mm: 0.5, thin: 0.3 }); check('The same model gives the same solid', !!one && one[0].pos.length === two[0].pos.length && one[0].pos.every((v, i) => v === two[0].pos[i]) && one[0].tri.every((v, i) => v === two[0].tri[i])); check('Nothing in, nothing out', M.printable(K, null, { mm: 1 }) === null && M.printable(K, mesh({ pos: [0, 0, 0], tri: [] }), { mm: 1 }) === null && !!M.why);
+}
+
+// ------------------------------------------------------------------ models made from photographs
+{
+  /** Cuts all triangles into four until no edge is longer than d. */
+  const fine = (m, d) => { let { pos, tri } = m; pos = [...pos]; for (let n = 0; n < 9; n++) { const long = Math.max(...tri.filter((_, i) => i % 97 === 0 || tri.length < 5000).map((_, i) => { const a = tri[i] * 3, b = tri[i - i % 3 + (i + 1) % 3] * 3; return Math.hypot(pos[a] - pos[b], pos[a + 1] - pos[b + 1], pos[a + 2] - pos[b + 2]); })); if (long < d) break; const mid = new Map(), half = (a, b) => { const k = a < b ? a * 1e6 + b : b * 1e6 + a; let i = mid.get(k); if (i === undefined) { mid.set(k, i = pos.length / 3); for (let q = 0; q < 3; q++) pos.push((pos[a * 3 + q] + pos[b * 3 + q]) / 2); } return i; }, out = []; for (let i = 0; i < tri.length; i += 3) { const [a, b, c] = [tri[i], tri[i + 1], tri[i + 2]], u = half(a, b), v = half(b, c), w = half(c, a); out.push(a, u, w, u, b, v, w, v, c, u, v, w); } tri = out; } return { pos, tri }; };
+  // a house 20 m long with a roof of 45 degrees, its walls go down into a hill that is as steep as many a roof
+  const house = { pos: [-10, -6, -12, 10, -6, -12, 10, 6, -12, -10, 6, -12, -10, -6, 10, 10, -6, 10, 10, 6, 10, -10, 6, 10, -10, 0, 16, 10, 0, 16], tri: [0, 2, 1, 0, 3, 2, 0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6, 1, 2, 6, 1, 6, 5, 5, 6, 9, 3, 0, 4, 3, 4, 7, 7, 4, 8, 4, 5, 9, 4, 9, 8, 6, 7, 8, 6, 8, 9] };
+  const slope = x => x * 0.35, hill = { pos: [-30, -30, slope(-30), 30, -30, slope(30), 30, 30, slope(30), -30, 30, slope(-30)], tri: [0, 1, 2, 0, 2, 3] }, r = rng(5), flat = fine(join(house, hill), 0.8), rough = mesh(move(flat, (x, y, z) => [x + (r() - 0.5) * 0.18, y + (r() - 0.5) * 0.18, z + (r() - 0.5) * 0.18]));
+  const looks = m => { const out = []; for (let i = 0; i < m.tri.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => corner(m, i + k)), u = b.map((v, q) => v - a[q]), w = c.map((v, q) => v - a[q]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n); out.push({ n: n.map(v => v / (l || 1)), a: l / 2, z: Math.min(a[2], b[2], c[2]) }); } return out; };
+  const off = m => { const good = looks(flat); let sum = 0, bad = 0; looks(m).forEach((q, i) => { sum += good[i].a; if (q.n.reduce((s, v, k) => s + v * good[i].n[k], 0) < Math.cos(4 * Math.PI / 180)) bad += good[i].a; }); return bad / sum; };
+  const ball = fine(box(-5, -5, -5, 5, 5, 5), 1), dome = mesh(move(ball, (x, y, z) => { const l = Math.hypot(x, y, z) / 5; return [x / l, y / l, z / l]; })); check('A model made from photographs is known by its folds, one that was drawn has none, and a dome is just round', crumpled(rough) > 0.5 && crumpled(mesh(flat)) === 0 && crumpled(dome) === 0, [rough, mesh(flat), dome].map(m => crumpled(m).toFixed(2)).join(', '));
+  const m = ironed(rough), far = Math.max(...[...m.pos].map((v, i) => Math.abs(v - flat.pos[i]))); check('Ironed, its walls and roofs are flat and stay where they were', off(rough) > 0.35 && off(m) < 0.05 && far < 0.6 && m.tri.length === flat.tri.length, `${(off(rough) * 100).toFixed(0)} % of it was off by more than 4 degrees, now ${(off(m) * 100).toFixed(1)} %, moved ${far.toFixed(2)} m at most`);
+  const s = roofs(m, { ground: slope }), top = s && looks(s).filter((q, i) => !s.under[s.tri[i * 3]] && !s.under[s.tri[i * 3 + 1]] && !s.under[s.tri[i * 3 + 2]]), area = top?.reduce((v, q) => v + q.a, 0), sides = new Map(); if (s) for (let i = 0; i < s.tri.length; i++) { const k = `${s.tri[i]} ${s.tri[i - i % 3 + (i + 1) % 3]}`; sides.set(k, (sides.get(k) || 0) + 1); }
+  check('Its roof gets a closed skin, but not the hill, which is as steep', !!s && near(area, 20 * 2 * Math.hypot(6, 6), 20) && top.every(q => q.z > 9.3) && [...sides].every(([k, n]) => n === 1 && sides.has(k.split(' ').reverse().join(' '))), s && `${area.toFixed(0)} of ${(40 * Math.hypot(6, 6)).toFixed(0)} m2, lowest ${Math.min(...top.map(q => q.z)).toFixed(1)} m`);
+  check('Without a roof there is no skin', roofs(mesh(hill), { ground: slope }) === null);
 }
 
 // ------------------------------------------------------------------ the sources

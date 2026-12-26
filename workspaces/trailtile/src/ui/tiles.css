@@ -1,0 +1,19 @@
+/* The small plan of the tiles from which somebody chooses one (src/ui/tiles.js). */
+.tile-pick { display: block; width: 100%; max-width: 220px; max-height: 170px; }
+.tile-pick path { fill: #fff; stroke: #3a4146; stroke-linejoin: round; stroke-width: var(--w); }
+.tile-pick text { fill: var(--ink); text-anchor: middle; font-family: var(--head); font-weight: 600; pointer-events: none; }
+.tile-pick g { cursor: pointer; outline: none; }
+.tile-pick g:is(:hover, :focus-visible) path { fill: #fff3c2; }
+.tile-pick g:focus-visible path { stroke-width: calc(var(--w) * 2.4); }
+.tile-pick g[aria-checked=true] path { fill: var(--ink); }
+.tile-pick g[aria-checked=true] text { fill: #fff; }
+.shot-pick { position: absolute; left: 20px; top: 108px; width: 150px; padding: 8px; background: rgba(255, 255, 255, .94); border-radius: var(--round); box-shadow: 0 1px 4px rgba(22, 24, 26, .16); }
+.shot-pick .tile-pick { max-height: 150px; }
+@media (max-width: 759px) { .shot-pick { left: 10px; top: calc(68px + env(safe-area-inset-top)); width: 104px; padding: 5px; } .shot-pick .tile-pick { max-height: 104px; } }
+
+/* on a phone the signs are smaller than the place that can be touched, so the map stays to be seen */
+@media (max-width: 600px) {
+  .plus-sign { background: radial-gradient(circle, #fff 13px, #fff0 13.6px); box-shadow: none; filter: drop-shadow(0 1px 2px #0005); }
+  .plus-sign:hover, .plus-sign:active { background: radial-gradient(circle, var(--sign) 13px, #fff0 13.6px); }
+  .plus-sign svg { width: 16px; height: 16px; }
+}

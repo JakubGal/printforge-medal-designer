@@ -1,9 +1,9 @@
 // The card of one building: what it is and what can be done with it. It stands beside the building in the 3D view, on phones it covers the settings.
-import { el, icon, toast, narrow, touch } from './dom.js';
+import { el, icon, toast, undoable, narrow, touch } from './dom.js';
 import { tx, said, num } from './lang.js';
 import { Controls } from './controls.js';
 import { looks, setMark, mark, markOf, named, showName, around, beside, MOST } from './marks.js';
-import { colorsOf } from '../core/design.js';
+import { DETAIL, colorsOf, roofIsEnough } from '../core/design.js';
 import { keepOwn, ownName, typeOf, BIGGEST } from '../core/own.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -18,7 +18,7 @@ export const called = p => p.name || p.address || whatIs(p);
 const WHY = { 'no room beside its neighbours': tx('There is no room for it beside the others.'), 'outside this map': tx('It lies outside this map.'), 'no outline': tx('The map data does not show its shape.') };
 export const whyNot = p => p.no ? WHY[p.no] || said(p.no) : '';
 /** The same for somebody who marked it: its middle may lie beside the map. */
-export const lost = (app, p, l) => whyNot(p) || (l.on === 'mark' && !l.hide && app.state.layout && beside(app.toMm(...p.at), app.state.layout.box) ? tx('Its middle lies outside this map, so it cannot stand out here.') : '');
+export const lost = (app, p, l) => whyNot(p) || (l.on === 'mark' && !l.hide && app.state.layout && (app.state.layout.tiles || [app.state.layout]).every(t => beside(app.toMm(...p.at), t.box)) ? tx('Its middle lies outside this map, so it cannot stand out here.') : '');
 export const highOf = (p, miles) => !p.h ? '' : miles ? tx('about {n} ft high', { n: num(Math.round(p.h * 3.28084)) }) : tx('about {n} m high', { n: num(Math.round(p.h)) });
 export const times = v => `${num(v, 1)}\u00d7`;
 /** Addresses come from other websites, so only ordinary ones become links. */
@@ -27,7 +27,7 @@ const web = u => /^https?:\/\/[^\s]+$/.test(u || '') ? u : '';
 export class Card {
   constructor(app) {
     this.app = app; this.turn = 0; this.place = null; this.box = el('section', { id: 'card', tabIndex: -1, hidden: true });
-    app.store.on(() => { if (this.place) this.c.sync(); });
+    app.store.on(() => { if (this.place || this.around_) this.c.sync(); });
     addEventListener('keydown', e => { if (e.key !== 'Escape' || this.box.hidden || document.querySelector('dialog[open], #picker')) return; e.preventDefault(); if (this.sub) this.fill(); else this.close(true); });
     new ResizeObserver(() => this.inside()).observe(this.box); new ResizeObserver(() => this.put()).observe($('stage'));
   }
@@ -57,6 +57,8 @@ export class Card {
     this.show({ ...p, ring: Array.from({ length: 24 }, (_, i) => [p.x + r * Math.cos(i * Math.PI / 12), p.y + r * Math.sin(i * Math.PI / 12)]) }, { at: [p.x, p.y, z], role: '' }); this.box.classList.toggle('late', !!viewer.anim); setTimeout(() => { this.box.classList.remove('late'); if (turn === this.turn) this.put(); }, viewer.anim ? 720 : 0); if (back) this.box.focus({ preventScroll: true });
     this.rough = true; if (app.state.placed) this.refine();
   }
+  /** The building that somebody has searched for: what can be done with it stands beside it, and the whole piece stays in sight. p: as the engine tells about it. */
+  meet(p) { this.turn++; this.show(p, { at: [p.x, p.y, this.app.groundAt([p.x, p.y])], role: '' }); }
   /** Gets the real outline and the address of a building from the list, on a wide map from the internet. */
   async refine() {
     const p = this.place, { turn } = this, a = await this.app.engine.ask('pick', { x: p.x, y: p.y }).catch(() => ({})); if (turn !== this.turn || a.place?.id !== p.id) return;
@@ -65,18 +67,22 @@ export class Card {
   /** The outline as the building stands in the world, without what the map did to it: a grown one has moved a little. */
   trace() { const { app, place: p } = this, c = app.toMm(...p.at), f = p.big || 1; this.ll = p.ring.map(v => app.toLonLat(c[0] + (v[0] - p.x) / f, c[1] + (v[1] - p.y) / f)); }
   wait(hit) {
-    this.place = null; this.at = hit.at; const r = 1.4; this.app.viewer.spotlight(Array.from({ length: 20 }, (_, i) => [hit.at[0] + r * Math.cos(i * Math.PI / 10), hit.at[1] + r * Math.sin(i * Math.PI / 10)]), false);
+    this.place = this.around_ = null; this.at = hit.at; const r = 1.4; this.app.viewer.spotlight(Array.from({ length: 20 }, (_, i) => [hit.at[0] + r * Math.cos(i * Math.PI / 10), hit.at[1] + r * Math.sin(i * Math.PI / 10)]), false);
     this.box.setAttribute('aria-label', tx('Building')); this.box.replaceChildren(this.head(tx('Which building is it?')), el('div.wait', { role: 'status' }, el('span', tx('Looking it up in OpenStreetMap')), el('div', el('i')))); this.appear();
   }
   show(p, hit) {
-    if (this.place?.id !== p.id) this.models_ = null; this.place = p; this.rough = false; this.at = hit.at; this.role = hit.role; this.trace();
+    this.around_ = null; if (this.place?.id !== p.id) this.models_ = null; this.place = p; this.rough = false; this.at = hit.at; this.role = hit.role; this.trace();
     this.light(); this.fill(); this.appear();
   }
   /** The line around the building. One that is marked keeps its own colour. */
   light(flash = true) { this.app.viewer.spotlight(this.place.ring, flash, looks(this.app.store.d, this.place).color ? 0 : undefined, this.place.kind === 'bridge'); }
-  appear() { const was = this.box.hidden; this.box.hidden = false; this.put(); this.box.scrollTop = 0; if (was) { this.word = document.body.dataset.drop; document.body.dataset.drop = tx('Drop a 3D model of this building here'); } $('hint').hidden = true; }
+  appear() { const was = this.box.hidden; this.box.hidden = false; this.put(); this.box.scrollTop = 0; if (was) this.word = document.body.dataset.drop; document.body.dataset.drop = this.around_ ? this.word : tx('Drop a 3D model of this building here'); $('hint').hidden = true; }
+  /** A card for something else than a building, such as a name or a text on the frame. at: where it is in mm, ring: its outline, body: what stands in the card, c: its controls. */
+  thing({ at, ring, title, small, body, c }) {
+    this.turn++; const { viewer } = this.app; viewer.spotlight(null); this.place = this.sub = this.news = null; this.at = at; this.around_ = ring || [at]; this.c = c; this.box.setAttribute('aria-label', title); this.box.replaceChildren(this.head(title, small), el('div.card-in', ...body)); this.appear();
+  }
   close(back) {
-    this.turn++; if (this.box.hidden) return; this.box.hidden = true; this.place = this.sub = null; this.app.viewer.spotlight(null); document.body.dataset.drop = this.word; if (!back) return; const to = this.back?.isConnected ? this.back : this.app.viewer.el; this.back = null; to.focus({ preventScroll: true });
+    this.turn++; this.around_ = null; if (this.box.hidden) return; this.box.hidden = true; this.place = this.sub = null; this.app.viewer.spotlight(null); document.body.dataset.drop = this.word || document.body.dataset.drop; if (!back) return; const to = this.back?.isConnected ? this.back : this.app.viewer.el; this.back = null; to.focus({ preventScroll: true });
   }
   /** The engine has built the map again: the building may be bigger, stand elsewhere, or be gone. */
   renew(list) {
@@ -88,8 +94,8 @@ export class Card {
   // ---------------------------------------------------------------- where the card stands
   /** Beside the building, on small screens over the settings. */
   put() {
-    if (this.box.hidden) return; const { viewer } = this.app, stage = $('stage'), W = stage.clientWidth, H = stage.clientHeight, sheet = narrow.matches || W < 620 || innerHeight <= 500, home = sheet ? $('panel') : $('over'); if (this.box.parentNode !== home) home.append(this.box); this.box.classList.toggle('sheet', sheet);
-    if (sheet) { this.box.style.left = this.box.style.top = ''; return; } const w = this.box.offsetWidth, h = this.box.offsetHeight, z = this.at[2], P = (this.place?.ring || [this.at]).flatMap(p => [viewer.screen([p[0], p[1], z]), viewer.screen([p[0], p[1], Math.max(1, z - 4)])]), X = P.map(p => p[0]), Y = P.map(p => p[1]), a = Math.min(...X), b = Math.max(...X);
+    if (this.box.hidden) return; const { viewer } = this.app, stage = $('stage'), W = stage.clientWidth, sheet = narrow.matches || W < 620 || innerHeight <= 500, home = sheet ? $('panel') : $('over'); if (this.box.parentNode !== home) home.append(this.box); this.box.classList.toggle('sheet', sheet);
+    if (sheet) { this.box.style.left = this.box.style.top = ''; return; } const w = this.box.offsetWidth, h = this.box.offsetHeight, z = this.at[2], P = (this.place?.ring || this.around_ || [this.at]).flatMap(p => [viewer.screen([p[0], p[1], z]), viewer.screen([p[0], p[1], Math.max(1, z - 4)])]), X = P.map(p => p[0]), Y = P.map(p => p[1]), a = Math.min(...X), b = Math.max(...X);
     const x = b + 26 + w < W - 12 ? b + 26 : a - 26 - w > 12 ? a - 26 - w : W - w - 14; this.box.style.left = Math.round(x) + 'px'; this.box.style.top = Math.round((Math.min(...Y) + Math.max(...Y)) / 2 - h * 0.38) + 'px'; this.inside();
   }
   inside() { if (this.box.hidden || this.box.classList.contains('sheet')) return; const H = $('stage').clientHeight, h = this.box.offsetHeight, x = this.box.offsetLeft, y = this.box.offsetTop, to = Math.max(74, Math.min(H - h - (x < 280 ? 80 : 14), y)); if (to !== y) this.box.style.top = to + 'px'; }
@@ -99,11 +105,12 @@ export class Card {
   /** Changes the design; `key` joins quick changes to one step for undo. */
   change(fn, key) { let ok = true; this.app.store.change(d => { ok = fn(d) !== false; }, key); if (!ok) toast(tx('A map can have {n} marked buildings. Take one back first.', { n: MOST }), { bad: true }); }
   fill() {
-    const { app } = this, { store } = app, p = this.place, c = this.c = new Controls(store), bridge = p.kind === 'bridge', L = d => looks(d, p), put = (what, key) => this.change(d => setMark(d, p, what), key), name = called(p), mi = store.d.units === 'mi'; this.sub = null; this.box.setAttribute('aria-label', name);
+    const { app } = this, { store } = app, p = this.place, c = this.c = new Controls(store), bridge = p.kind === 'bridge', L = d => looks(d, p), put = (what, key) => this.change(d => setMark(d, p, what), key), high = d => roofIsEnough(d, p, (app.state.layout?.scale || 0) * L(d).big), seen = d => d.style === 'city' && !DETAIL[d.detail].resin && (p.h || 0) * (app.state.layout?.scale || 0) * L(d).big > 2, name = called(p), mi = store.d.units === 'mi'; this.sub = null; this.box.setAttribute('aria-label', name);
     const known = el('small'), title = el('span'), own = () => L(store.d).name; this.facts = () => { title.textContent = own() || name; known.textContent = [own() || p.address ? whatIs(p) : '', own() && p.address, highOf(p, mi), p.year && tx('from the year {n}', { n: p.year })].filter(Boolean).join(', '); }; this.facts();
     // marked in colour
-    const dot = el('i'), word = el('span'), main = el('button.marker', { type: 'button', onclick: () => this.change(d => mark(d, p)) }, dot, word), ink = el('button.link', { type: 'button', onclick: () => app.pickColour(['mark'], ink) }, tx('Another colour'));
+    const dot = el('i'), word = el('span'), main = el('button.marker', { type: 'button', onclick: () => this.change(d => mark(d, p, undefined, high(d))) }, dot, word), ink = el('button.link', { type: 'button', onclick: () => app.pickColour(['mark'], ink) }, tx('Another colour'));
     c.follow(d => { const on = L(d).color; main.setAttribute('aria-pressed', on); word.textContent = on ? tx('Marked') : tx('Mark it'); dot.style.background = colorsOf(d).mark; ink.hidden = !on; });
+    const part = !bridge && c.choice(tx('What gets the colour'), { options: [{ id: 'roof', label: tx('Only the roof') }, { id: 'all', label: tx('The whole building') }], get: d => L(d).roof ? 'roof' : 'all', set: (d, v) => { setMark(d, p, { roof: v === 'roof' }); } }); if (part) c.follow(d => { part.hidden = !L(d).color || !seen(d) && !L(d).roof; });      // a second colour through every layer of a house costs a lot
     // its name
     const field = el('input', { type: 'text', maxLength: 60, autocomplete: 'off', spellcheck: false, 'aria-label': tx('Name on the map'), placeholder: p.name || tx('For example: Our house'), oninput: () => put({ name: field.value.trim() }, 'mark-name') }), show = el('input', { type: 'checkbox', role: 'switch', onchange: () => { const on = show.checked; this.change(d => showName(d, p, on)); if (on && !field.value) field.focus(); } });
     c.follow(d => { const m = markOf(d, p), v = m ? m.name : p.name || '', on = named(d, p); show.checked = on; field.hidden = !on; if (field.value.trim() !== v && !(document.activeElement === field && !v)) field.value = v; });
@@ -112,7 +119,7 @@ export class Card {
     const now = el('small'), from = el('a.icon', { target: '_blank', rel: 'noopener', title: tx('Where it comes from'), 'aria-label': tx('Where it comes from'), hidden: true }, icon('out', 19)), look = el('div.model', this.row('cube', tx('3D model'), now, () => this.models(), 'right'), from), only = this.row('whole', bridge ? tx('Only this bridge') : tx('Only this building'), el('small', tx('It fills the map, with a little around it')), () => this.only());
     this.news = () => { const l = L(store.d); note.textContent = lost(app, p, l) || (p.on && p.big > l.big + 0.06 ? tx('It stands {n} times bigger than real here, so that it can be seen.', { n: num(p.big, 1) }) : p.on && p.big < l.big - 0.06 ? p.big < 1.06 ? tx('There is no room to make it bigger here.') : tx('There is room for {n} here.', { n: times(p.big) }) : ''); note.hidden = !note.textContent; };
     c.follow(d => { this.news(); this.tell(now, L(d).model, from); only.hidden = !!d.area && d.area.width < around(p).only * 1.25; });
-    const body = el('div.card-in', !bridge && el('div.marks', main, ink), el('label.switch', el('span', tx('Show its name')), show), field, !bridge && el('h4', tx('How big')), !bridge && size, note, el('div.rows', only, !bridge && look, !bridge && this.row('hide', tx('Leave it out'), null, () => put({ hide: true })), this.role && this.role !== 'mark' && this.row('look', this.role === 'resin' ? tx('Colour of the resin') : bridge ? tx('Colour of this surface') : tx('Colour of all buildings'), null, () => app.pickColour([this.role], this.box))));
+    const body = el('div.card-in', !bridge && el('div.marks', main, ink), part, el('label.switch', el('span', tx('Show its name')), show), field, !bridge && el('h4', tx('How big')), !bridge && size, note, el('div.rows', only, !bridge && look, !bridge && this.row('hide', tx('Leave it out'), null, () => put({ hide: true })), this.role && this.role !== 'mark' && this.row('look', this.role === 'resin' ? tx('Colour of the resin') : bridge ? tx('Colour of this surface') : tx('Colour of all buildings'), null, () => app.pickColour([this.role], this.box))));
     const gone = el('div.card-in', el('p', tx('This building is left out of the map.')), el('button.btn', { type: 'button', onclick: () => put({ hide: false }) }, icon('undo', 20), el('span', tx('Put it back')))); c.follow(d => { const h = L(d).hide; body.hidden = h; gone.hidden = !h; });
     c.follow(() => this.facts()); this.box.replaceChildren(this.head(title, known), body, gone);
   }
@@ -131,7 +138,7 @@ export class Card {
   only() {
     const { app } = this, { store, state, viewer } = app, p = this.place, name = p.name || p.address || '', own = store.d.title && store.d.title !== state.fileTitle; this.close(); if (name && !(own && store.d.route)) state.fileTitle = name;
     store.change(d => { d.area = { center: p.at, width: around(p).only }; d.zoom = 1; d.style = 'city'; d.names.move = {}; if (name && !own) d.title = name; }); state.focus = { at: p.at, size: p.size, h: p.h }; viewer.moved = false; viewer.view('start', 700);
-    toast(name ? tx('Now the map shows only this: {name}.', { name }) : tx('Now the map shows only this building.'), { action: tx('Undo'), onaction: () => store.undo() });
+    undoable(store, name ? tx('Now the map shows only this: {name}.', { name }) : tx('Now the map shows only this building.'));
   }
   /** Which 3D model stands on the map: found ones, the shape of the map data, or a file of one's own. */
   async models() {

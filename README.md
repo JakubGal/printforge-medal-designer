@@ -136,8 +136,8 @@ they do not certify structural strength or replace mechanical simulation.
 Trailtile turns a run, a hike, a city, a single building, or any other place
 into a 3D map for a 3D printer. Open **Trailtile** in the gallery, or visit
 [http://127.0.0.1:4173/workspaces/trailtile/](http://127.0.0.1:4173/workspaces/trailtile/).
-It is in English and Slovak, and a video guide on its start page shows the whole
-way. [Its own README](./workspaces/trailtile/README.md) describes it in detail.
+It is in English and Slovak, and guided walks lead through the real page, step by
+step. [Its own README](./workspaces/trailtile/README.md) describes it in detail.
 
 - Upload a GPX, FIT, or TCX file, draw a route that follows real paths and
   streets, or choose a place without a route. A guide shows where to find the
@@ -149,7 +149,13 @@ way. [Its own README](./workspaces/trailtile/README.md) describes it in detail.
 - Mark, name, enlarge, or leave out any building, or make a map of just one
   house. Famous buildings use free 3D models and official scans where there are
   any, and a tourist map makes them stand out by itself.
-- **As printed** slices the map in the browser and shows it layer by layer.
+- **At home** hangs the map in a room in its real size, or on a photo of your own
+  wall. **As printed** slices it in the browser and shows it layer by layer.
+- Put up to 25 tiles side by side for one large picture. Each tile is a print of
+  its own, up to the plate of a Bambu Lab H2S.
+- Keep maps in a basket, look at them together on one wall, and order them or
+  save their files at once.
+- Say which printer and which filaments you have, and every map fits them.
 - Download a multicolor 3MF or STL files, or send a link that opens the same map.
 - Claude can make maps too. Claude Code and Claude Desktop get a tool from the
   site; other Claude chats read a short guide and answer with a link.

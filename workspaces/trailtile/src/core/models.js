@@ -252,7 +252,7 @@ export async function lookAround(place, o = {}) {
 }
 /** Free models on Sketchfab whose title names the place. The older ones lie in Objaverse too, where nobody needs an account. */
 async function onFab(place, o) {
-  const name = place.names?.en || place.name, out = []; if (!words(name).length) return out; const town = (place.address?.split?.(',').pop() || '').replace(/[\d\s]+/g, ' ').trim();
+  const name = place.names?.en || place.name, out = []; if (!words(name).length) return out;
   for (const q of new Set([name, place.name])) { const j = await ask(`${FAB}search?${new URLSearchParams({ type: 'models', downloadable: 'true', count: '24', q })}`, o); for (const r of j?.results || []) { const licence = LABELS[r.license?.label]; if (licence && !out.some(m => m.uid === r.uid) && !COPIES.test(r.user?.displayName || '') && speaksOf(r.name, place)) out.push({ uid: r.uid, title: r.name, author: r.user?.displayName || '', licence, page: 'https://sketchfab.com/3d-models/' + r.uid, picture: pictureOf(r), old: (r.publishedAt || '') < '2023', likes: r.likeCount || 0 }); } }
   out.sort((a, b) => b.likes - a.likes); const old = out.filter(m => m.old).slice(0, 6); if (old.length) {
     const body = new URLSearchParams(); for (const m of old) for (let i = 0; i < 160; i++) body.append('paths', `glbs/000-${String(i).padStart(3, '0')}/${m.uid}.glb`);
@@ -532,7 +532,7 @@ function inside(G, L, of, kind) {
     }
     for (let i = 0; i < out.length; i++) out[i] = S[i] > 0 ? 2 : 0;
   }
-  const { from, at, by, nb } = L[0]; if (kind.includes(1)) for (let l = 0; l < from.length - 1; l++) { let w = 0, k = 0; for (let i = from[l]; i < from[l + 1]; i++) { const q = by[i]; if (kind[of[(q < 0 ? -q : q) - 1]] !== 1) continue; const end = Math.min(nx, Math.ceil(at[i])); if (w > 0 && end > k) out.fill(1, l * nx + k, l * nx + end); k = end; w += q < 0 ? 1 : -1; } }
+  const { from, at, by } = L[0]; if (kind.includes(1)) for (let l = 0; l < from.length - 1; l++) { let w = 0, k = 0; for (let i = from[l]; i < from[l + 1]; i++) { const q = by[i]; if (kind[of[(q < 0 ? -q : q) - 1]] !== 1) continue; const end = Math.min(nx, Math.ceil(at[i])); if (w > 0 && end > k) out.fill(1, l * nx + k, l * nx + end); k = end; w += q < 0 ? 1 : -1; } }
   return out;
 }
 
@@ -713,6 +713,39 @@ function cutWalls(G, rings, count) {
   } } return { W: [X, Y], more };
 }
 
+/**
+ * A closed mesh without posts and blades thinner than `tol`: points that lie closer together than that become one, and what then has two faces back to back and nothing between them goes. null when nothing changes or the rest would not be closed.
+ */
+function slimmer(K, { pos, tri }, tol) {
+  const n = pos.length / 3, up = Int32Array.from({ length: n }, (_, i) => i), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, E = [], B = new Float32Array(n * 6), S = Float64Array.from(pos), m = new Uint32Array(n).fill(1); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) B[i * 6 + k] = B[i * 6 + 3 + k] = pos[i * 3 + k];
+  for (let i = 0; i < tri.length; i++) { const a = tri[i], b = tri[i - i % 3 + (i + 1) % 3]; if (a > b) continue; const l = Math.hypot(pos[a * 3] - pos[b * 3], pos[a * 3 + 1] - pos[b * 3 + 1], pos[a * 3 + 2] - pos[b * 3 + 2]); if (l < tol) E.push([l, a, b]); } if (!E.length) return null;
+  for (const [, x, y] of E.sort((p, q) => p[0] - q[0])) { const a = root(x), b = root(y); if (a === b) continue; let d = 0; for (let k = 0; k < 3; k++) d += (Math.max(B[a * 6 + 3 + k], B[b * 6 + 3 + k]) - Math.min(B[a * 6 + k], B[b * 6 + k])) ** 2; if (d > tol * tol) continue; up[b] = a; m[a] += m[b]; for (let k = 0; k < 3; k++) { B[a * 6 + k] = Math.min(B[a * 6 + k], B[b * 6 + k]); B[a * 6 + 3 + k] = Math.max(B[a * 6 + 3 + k], B[b * 6 + 3 + k]); S[a * 3 + k] += S[b * 3 + k]; } }
+  const id = new Int32Array(n).fill(-1), P = [], at = i => { const r = root(i); if (id[r] < 0) { id[r] = P.length / 3; P.push(S[r * 3] / m[r], S[r * 3 + 1] / m[r], S[r * 3 + 2] / m[r]); } return id[r]; }, T = []; for (let i = 0; i < tri.length; i += 3) { const a = at(tri[i]), b = at(tri[i + 1]), c = at(tri[i + 2]); if (a !== b && b !== c && a !== c) T.push(a, b, c); }
+  // pieces of the surface that hang together over sides with two faces; where four faces meet, a blade stands on the rest
+  const N = P.length / 3, F = T.length / 3, key = (a, b) => a < b ? a * N + b : b * N + a, sides = new Map(); for (let i = 0; i < T.length; i++) { const k = key(T[i], T[i - i % 3 + (i + 1) % 3]), l = sides.get(k); if (l) l.push(i / 3 | 0); else sides.set(k, [i / 3 | 0]); }
+  const of = Int32Array.from({ length: F }, (_, i) => i), head = i => { while (of[i] !== i) i = of[i] = of[of[i]]; return i; }; for (const l of sides.values()) if (l.length === 2) of[head(l[1])] = head(l[0]);
+  const vol = new Map(), area = new Map(); for (let f = 0; f < F; f++) { const [a, b, c] = [T[f * 3] * 3, T[f * 3 + 1] * 3, T[f * 3 + 2] * 3], h = head(f), o = T[h * 3] * 3, [ax, ay, az, bx, by, bz, cx, cy, cz] = [a, b, c].flatMap(q => [P[q] - P[o], P[q + 1] - P[o + 1], P[q + 2] - P[o + 2]]), x = (by - ay) * (cz - az) - (bz - az) * (cy - ay), y = (bz - az) * (cx - ax) - (bx - ax) * (cz - az), z = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax); vol.set(h, (vol.get(h) || 0) + (ax * x + ay * y + az * z) / 6); area.set(h, (area.get(h) || 0) + Math.hypot(x, y, z) / 2); }
+  const open = new Map(); for (const [k, l] of sides) if (l.length > 2) for (const f of l) { const h = head(f), q = [T[f * 3], T[f * 3 + 1], T[f * 3 + 2]], a = Math.floor(k / N), b = k % N, way = q[(q.indexOf(a) + 1) % 3] === b ? 1 : -1; if (!open.has(h)) open.set(h, new Map()); open.get(h).set(k, (open.get(h).get(k) || 0) + way); }
+  const gone = new Set(); for (const [h, l] of open) if (Math.abs(vol.get(h)) < area.get(h) * tol * 0.3 && [...l.values()].every(v => !v)) gone.add(h); const left = []; for (let f = 0; f < F; f++) if (!gone.has(head(f))) left.push(T[f * 3], T[f * 3 + 1], T[f * 3 + 2]);
+  try { const f = { pos: new Float32Array(P), tri: new Uint32Array(left) }; return K.solid(f.pos, f.tri).isEmpty() ? null : f; } catch { return null; }
+}
+
+/** The solid without sheets that have a front and a back on the same plane and nothing between them: drawn models have such strips where two halves of an arch meet. They would stand in the picture as blades. */
+function sheetless(K, solid) {
+  const { pos, tri } = K.mesh(solid), F = tri.length / 3, N = new Float64Array(F * 4), half = new Map(), mate = new Int32Array(tri.length).fill(-1);
+  for (let f = 0; f < F; f++) { const [a, b, c] = [tri[f * 3] * 3, tri[f * 3 + 1] * 3, tri[f * 3 + 2] * 3], u = [0, 1, 2].map(k => pos[b + k] - pos[a + k]), v = [0, 1, 2].map(k => pos[c + k] - pos[a + k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n); for (let k = 0; k < 3; k++) N[f * 4 + k] = l ? n[k] / l : 0; N[f * 4 + 3] = l / 2; }
+  for (let i = 0; i < tri.length; i++) { const a = tri[i], b = tri[i % 3 === 2 ? i - 2 : i + 1], q = half.get(b * 8388608 + a); if (q === undefined) half.set(a * 8388608 + b, i); else { mate[i] = q; mate[q] = i; } }
+  const along = (f, g) => N[f * 4] * N[g * 4] + N[f * 4 + 1] * N[g * 4 + 1] + N[f * 4 + 2] * N[g * 4 + 2], off = (f, g) => Math.max(...[0, 1, 2].map(k => { const a = tri[f * 3] * 3, p = tri[g * 3 + k] * 3; return Math.abs((pos[p] - pos[a]) * N[f * 4] + (pos[p + 1] - pos[a + 1]) * N[f * 4 + 1] + (pos[p + 2] - pos[a + 2]) * N[f * 4 + 2]); })), cuts = [], done = new Set();
+  for (let i = 0; i < tri.length && cuts.length < 400; i++) {
+    const f = i / 3 | 0, g = mate[i] / 3 | 0; if (mate[i] < i || done.has(f) || N[f * 4 + 3] < 0.02 || N[g * 4 + 3] < 0.02 || along(f, g) > -0.998 || off(f, g) > 0.03) continue;
+    const n = [N[f * 4], N[f * 4 + 1], N[f * 4 + 2]], u = Math.abs(n[2]) < 0.9 ? [-n[1], n[0], 0] : [0, -n[2], n[1]], l = Math.hypot(...u); u.forEach((v, k) => { u[k] = v / l; }); const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]], o = tri[f * 3] * 3, at = p => { const d = [pos[p * 3] - pos[o], pos[p * 3 + 1] - pos[o + 1], pos[p * 3 + 2] - pos[o + 2]]; return [d[0] * u[0] + d[1] * u[1] + d[2] * u[2], d[0] * v[0] + d[1] * v[1] + d[2] * v[2]]; };
+    // everything that lies on this plane round the fold, once looking forwards and once backwards: a sheet is where both are
+    const side = (from, way) => { const list = [from], seen = new Set(list); for (let k = 0; k < list.length && k < 500; k++) for (let j = 0; j < 3; j++) { const m = mate[list[k] * 3 + j], q = m < 0 ? -1 : m / 3 | 0; if (q >= 0 && !seen.has(q) && way * along(f, q) > 0.998 && off(f, q) < 0.03) { seen.add(q); list.push(q); } } for (const q of list) done.add(q); return K.section(list.map(q => { const r = [0, 1, 2].map(j => at(tri[q * 3 + j])); return way > 0 ? r : r.reverse(); })); };
+    const both = side(f, 1).intersect(side(g, -1)); if (both.isEmpty() || both.area() < 0.02) continue; cuts.push(both.extrude(0.08).translate([0, 0, -0.04]).transform([...u, 0, ...v, 0, ...n, 0, pos[o], pos[o + 1], pos[o + 2], 1]));
+  }
+  return cuts.length ? solid.subtract(K.Manifold.union(cuts)) : solid;
+}
+
 /** A model that is drawn as closed bodies is joined as it is, so all its edges stay exact; only what the grid has added to it (thin parts, rooms, feet) comes from there. P in mm. */
 function joined(K, P, T, { of, count, open }, extra, base, floor) {
   const list = Array.from({ length: count }, () => []); for (let i = 0; i < of.length; i++) if (!open[of[i]]) list[of[i]].push(i); const solids = extra ? [extra] : [], to = new Int32Array(P.length / 3).fill(-1);
@@ -740,8 +773,14 @@ export function printable(K, model, { mm, up = mm, thin = 0.42, floor = -1, clip
     const key = [mm, up, thin, floor, most, JSON.stringify(clip)].join(), old = made.get(model.pos); if (old?.key === key) return old.list;
     const T = model.tri.slice(), H = shells(model.pos.length / 3, T); let n = 0; for (const s of H.of) n += H.open[s] ? 0 : 1;
     const o = { mm, up, thin, floor: -Math.abs(floor), edge: ringsOf(clip), outline: ringsOf(model.clip).map(r => r.map(p => [p[0] * mm, p[1] * mm])), most }; o.exact = !o.outline.length && H.count < 4000 && n > H.of.length * 0.9;
-    const exact = () => { try { return solid(K, model, T, H, o); } catch { return null; } }, s = K.sync(() => o.exact && exact() || solid(K, model, T, H, { ...o, exact: false })), list = s && [s]; made.set(model.pos, { key, list }); return list;
+    const exact = () => { try { return solid(K, model, T, H, o); } catch { return null; } }, plain = () => { try { return asDrawn(K, model, T, H, o); } catch { return null; } }, s = K.sync(() => model.clean && !o.outline.length && !o.edge.length && plain() || o.exact && exact() || solid(K, model, T, H, { ...o, exact: false })), list = s && [s]; made.set(model.pos, { key, list }); return list;
   } catch (e) { return no(`This model cannot be made solid (${e.message}).`); }
+}
+
+/** Bodies that were drawn for the printer already (planes.js) only have to be joined and set on the floor. */
+function asDrawn(K, model, T, H, { mm, up, floor, most }) {
+  const P = new Float32Array(model.pos.length); for (let i = 0; i < P.length; i++) P[i] = model.pos[i] * (i % 3 === 2 ? up : mm); const s = joined(K, P, T, H, null, Math.max(floor, (model.low || 0) * up) + 0.25 * up, floor); if (!s || !s.numTri()) return null;
+  const g = K.mesh(s), f = fewer(g.pos, g.tri, 0.006, most); for (let i = 2; i < f.pos.length; i += 3) if (f.pos[i] < floor + 0.02) f.pos[i] = floor; K.solid(f.pos, f.tri); return f;
 }
 
 function solid(K, model, T, H, { mm, up, thin, floor, edge, outline, most, exact }) {
@@ -768,7 +807,7 @@ function solid(K, model, T, H, { mm, up, thin, floor, edge, outline, most, exact
     // only what is new, and a little of what it hangs on
     const X = B.copy().with(was, (x, y) => x & ~y), all = B.many, more = X.many; if (more > all * 0.25) return null; let extra = null;
     if (more) { X.both(2).with(B, (x, y) => x & y).bytes(S); measure(S); neatly(G, S); measure(S); const s = skin(G, S, L, N, null, base), f = fewer(back(s.pos), s.tri, r * 0.2); extra = K.solid(f.pos, f.tri); }
-    for (let i = 0; i < P.length; i++) P[i] = M[i] * (i % 3 === 2 ? up : mm); let p = P, q = T, h = H; if (T.length > 4e5) { ({ pos: p, tri: q } = fewer(P, T, 0.008)); h = shells(p.length / 3, q); } let s = joined(K, p, q, h, extra, base * r + o[2], floor); if (s && edge.length) s = s.intersect(K.section(edge.map(q => ringArea(q) < 0 ? q.slice().reverse() : q)).extrude(b[4] - floor + 2).translate([0, 0, floor - 1])); if (!s || !s.numTri()) return null; const g = K.mesh(s); const f = even(fewer(g.pos, g.tri, 0.01, most)); K.solid(f.pos, f.tri); return f;
+    for (let i = 0; i < P.length; i++) P[i] = M[i] * (i % 3 === 2 ? up : mm); let p = P, q = T, h = H; if (T.length > 4e5) { ({ pos: p, tri: q } = fewer(P, T, 0.008)); h = shells(p.length / 3, q); } let s = joined(K, p, q, h, extra, base * r + o[2], floor); if (s) s = sheetless(K, s); if (s && edge.length) s = s.intersect(K.section(edge.map(q => ringArea(q) < 0 ? q.slice().reverse() : q)).extrude(b[4] - floor + 2).translate([0, 0, floor - 1])); if (!s || !s.numTri()) return null; let g = K.mesh(s); g = slimmer(K, g, Math.min(0.12, thin / 2)) || g; const f = even(fewer(g.pos, g.tri, 0.01, most)); K.solid(f.pos, f.tri); return f;
   }
   B.bytes(S); measure(S); neatly(G, S); measure(S); const all = [...cutOut, ...cutEdge]; let W = null; if (all.length) { const w = cutWalls(G, all, T.length / 3), n = new Float32Array(N.length + w.more.length); n.set(N); n.set(w.more, N.length); N = n; W = w.W; }
   const s = skin(G, S, L, N, W, base); if (!s.tri.length) return no('Nothing of this model is big enough to be printed.');

@@ -10,6 +10,10 @@ export const latToY = lat => {
   return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
 };
 export const xToLon = x => x * 360 - 180;
+/** The same longitude between -180° and 180°. */
+export const lonIn = lon => Math.abs(lon) > 180 ? lon - 360 * Math.round(lon / 360) : lon;
+/** The same lines, but one across 180° goes on with 181°, so that no step in it is a way around the world. */
+export const onward = lines => { let was = null; return lines.map(l => l.map(p => { const lon = was === null ? lonIn(p[0]) : p[0] - 360 * Math.round((p[0] - was) / 360); was = lon; return lon === p[0] ? p : [lon, ...p.slice(1)]; })); };
 export const yToLat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) / RAD;
 
 /** Metres between two [lon, lat] points. */
@@ -39,10 +43,11 @@ export class Placement {
     const u = x * this.c + y * this.s, v = -x * this.s + y * this.c;
     return [this.wx + u / this.k, this.wy - v / this.k];
   }
-  toMm(lon, lat) { return this.worldToMm(lonToX(lon), latToY(lat)); }
-  toLonLat(x, y) { const w = this.mmToWorld(x, y); return [xToLon(w[0]), yToLat(w[1])]; }
-  /** The same box as {south, west, north, east}, all four corners because the map may be turned. */
-  world([x0, y0, x1, y1]) { const p = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => this.toLonLat(...q)), lon = p.map(q => q[0]), lat = p.map(q => q[1]); return { south: Math.min(...lat), west: Math.min(...lon), north: Math.max(...lat), east: Math.max(...lon) }; }
+  /** A place beyond 180° is just as near as one before it. */
+  toMm(lon, lat) { const x = lonToX(lon); return this.worldToMm(x - Math.round(x - this.wx), latToY(lat)); }
+  toLonLat(x, y) { const w = this.mmToWorld(x, y); return [lonIn(xToLon(w[0])), yToLat(w[1])]; }
+  /** The same box as {south, west, north, east}. Across 180° one of the two sides lies beyond it. */
+  world(box) { const [a, b, c, d] = this.worldBox(...box); return { south: yToLat(d), west: xToLon(a), north: yToLat(b), east: xToLon(c) }; }
   /** World bounding box of a box in mm (all four corners, because the map may be turned). */
   worldBox(x0, y0, x1, y1) {
     const p = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => this.mmToWorld(...q));
@@ -50,6 +55,8 @@ export class Placement {
   }
 }
 
+/** The outer hull of points. */
+export const hull = pts => { const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = l => { const h = []; for (const q of l) { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (q[1] - h.at(-2)[1]) - (h.at(-1)[1] - h.at(-2)[1]) * (q[0] - h.at(-2)[0]) <= 0) h.pop(); h.push(q); } h.pop(); return h; }; return [...half(p), ...half(p.reverse())]; };
 /** Douglas-Peucker on [x, y, ...] points, in the points' own units. */
 export function simplify(pts, tol) {
   const n = pts.length;

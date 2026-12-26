@@ -8,6 +8,9 @@ export const CONFIG = {
   partOf: { name: 'PrintForge', href: '../../', lang: 'printforge-language-v1' },
   // Where orders go. Empty = people can only download the files or copy a link.
   orderEmail: '',
+  // How many days it usually takes you until an order can be sent off, for example 10. The basket and the order then say
+  // "Usually ready in about 10 days, plus delivery". null = they say nothing about it.
+  readyInDays: null,
   currency: '€',
   // How a price is made: base + filament + machine time + colour changes, for each nozzle. Example numbers.
   price: {

@@ -44,7 +44,7 @@ async function assertModuleGraph(moduleFile, { releaseKey = true } = {}) {
     assertInsideOutput(target, `${reference} from ${normalized} must not escape public/`);
     assert.equal(await exists(target), true, `${reference} from ${normalized} must exist`);
     if (target.endsWith('.js')) {
-      if (releaseKey) assert.match(reference, /\?v=20261226-release49$/u, `${reference} from ${normalized} must carry the current release cache key`);
+      if (releaseKey) assert.match(reference, /\?v=20261226-release50$/u, `${reference} from ${normalized} must carry the current release cache key`);
       await assertModuleGraph(target, { releaseKey });
     }
   }
@@ -84,9 +84,10 @@ assert.ok((await stat(join(output,'assets','voronoi','manifold','manifold.wasm')
 assert.equal(await exists(join(output,'assets','voronoi','manifold','LICENSE')), true, 'rod kernel license must be included');
 // Trailtile's modules load each other by plain relative addresses, without a release key.
 for (const entry of ['ui/app.js', 'worker.js', 'helper.js']) await assertModuleGraph(join(trailtileFolder, 'src', ...entry.split('/')), { releaseKey: false });
-for (const film of ['guide-wide.mp4', 'guide-wide-sk.mp4', 'guide-tall.mp4', 'guide-tall-sk.mp4', 'teaser.mp4', 'teaser-sk.mp4']) {
-  const { size } = await stat(join(trailtileFolder, 'assets', 'guide', film));
-  assert.ok(size > 100_000 && size < 25 * 1024 * 1024, `${film} must be complete and below Cloudflare Pages' 25 MiB file limit`);
+// The guided walks open these recorded runs, the rooms are photographs, and the installed app needs its description and its helper.
+for (const file of ['assets/runs/washington-town.gpx', 'assets/runs/lysefjord-mountains.gpx', 'assets/rooms/living-day.webp', 'assets/home/hero.webp', 'assets/app.webmanifest', 'src/share/sw.js']) {
+  const { size } = await stat(join(trailtileFolder, ...file.split('/')));
+  assert.ok(size > 300 && size < 25 * 1024 * 1024, `${file} must be complete and below Cloudflare Pages' 25 MiB file limit`);
 }
 const { CONFIG: trailtileConfig } = await import(`${pathToFileURL(join(trailtileFolder, 'config.js')).href}?release=${Date.now()}`);
 assert.match(trailtileConfig.site, /^https:\/\/.+\/workspaces\/trailtile\/$/u, 'Trailtile must know its public address');

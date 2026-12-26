@@ -6,7 +6,7 @@ import { CONFIG } from '../config.js';
 
 const args = process.argv.slice(2), online = args.find(a => !a.startsWith('--')) || CONFIG.site, site = (online || 'http://localhost:8321/').replace(/\/?$/, '/'), link = o => `${site}#${Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v).replace(/%7C/g, '|').replace(/%2C/g, ',').replace(/%3A/g, ':')}`).join('&')}`;
 const row = ([k, w]) => `- \`${k}\`${w.list ? ' (several, separated by |)' : ''}: ${w.say}${w.of && !w.of.every(o => w.say.includes(o)) ? ` One of: ${w.of.join(', ')}.` : ''}`, pick = (...ks) => ks.map(k => row([k, WORDS[k]])).join('\n');
-const used = [['via', 'way', 'trail', 'near', 'line', 'place', 'width'], ['title', 'subtitle', 'km', 'climb', 'time', 'date', 'runs', 'frame', 'font', 'facts', 'units', 'format', 'flag'], ['style', 'palette', 'colors', 'filaments', 'height', 'turn'], ['shape', 'size', 'detail', 'gap', 'printer', 'back', 'message'], ['names', 'count', 'hide', 'lang'], ['trim'], ['mark', 'tourist']], left = Object.keys(WORDS).filter(k => !used.flat().includes(k)); if (left.length) throw new Error(`llms.mjs does not mention: ${left.join(', ')}`);
+const used = [['via', 'way', 'trail', 'near', 'line', 'place', 'width', 'border', 'neighbours'], ['title', 'subtitle', 'km', 'climb', 'time', 'date', 'runs', 'frame', 'font', 'caps', 'facts', 'units', 'format', 'flag'], ['style', 'palette', 'colors', 'filaments', 'height', 'turn'], ['shape', 'size', 'tiles', 'detail', 'gap', 'printer', 'back', 'message'], ['names', 'count', 'hide', 'signs', 'lang'], ['trim'], ['mark', 'tourist']], left = Object.keys(WORDS).filter(k => !used.flat().includes(k)); if (left.length) throw new Error(`llms.mjs does not mention: ${left.join(', ')}`);
 
 const text = `# ${CONFIG.name}
 
@@ -18,21 +18,24 @@ If a person asks you for a 3D map, write a link like the ones below and give it 
 
 \`${site}#\` followed by \`word=value\` pairs, joined with \`&\`. Several values are separated by \`|\`. Write special letters as they are or percent-encoded; always encode \`&\` as %26, \`#\` as %23, \`%\` as %25 and spaces as %20. Start with exactly one of \`via\`, \`trail\`, \`line\` or \`place\`. Everything else is optional and has good defaults.
 
-- A hike there and back: ${link({ via: 'Štrbské Pleso|Rysy', way: 'return', title: 'Rysy', palette: 'wall' })}
-- A loop on a poster: ${link({ via: 'Rifugio Auronzo|Rifugio Lavaredo|Rifugio Locatelli|Malga Langalm', way: 'loop', near: 'Tre Cime di Lavaredo', title: 'Tre Cime', shape: 'poster', palette: 'hiking' })}
+- A hike there and back: ${link({ via: 'Štrbské Pleso|Rysy', way: 'return', title: 'Rysy', palette: 'meadow' })}
+- A loop on a poster: ${link({ via: 'Rifugio Auronzo|Rifugio Lavaredo|Rifugio Locatelli|Malga Langalm', way: 'loop', near: 'Tre Cime di Lavaredo', title: 'Tre Cime', shape: 'poster', palette: 'riso' })}
 - A marathon, with the official distance and the runner's time: ${link({ via: 'Brandenburger Tor|Alexanderplatz|Potsdamer Platz|Brandenburger Tor', near: 'Berlin', title: 'Berlin', km: '42.2', time: '3:58:12', date: '2026-09-27', style: 'city', detail: 'fine' })}
-- A city without a route: ${link({ place: 'Staroměstské náměstí, Praha', width: '2.2', title: 'Praha', style: 'city', detail: 'fine', palette: 'rose' })}
+- A city without a route: ${link({ place: 'Staroměstské náměstí, Praha', width: '2.2', title: 'Praha', style: 'city', detail: 'fine', palette: 'oldtown' })}
 - An old town for a resin printer, with single windows: ${link({ place: 'Staroměstské náměstí, Praha', width: '1.1', title: 'Praha', style: 'city', detail: 'resin', size: '160' })}
+- A country, whose land rises out of a flat plate: ${link({ place: 'Slovensko' })}
 - One building close up, with a little of what stands around it: ${link({ place: 'Dóm svätej Alžbety, Košice', width: '0.12', title: 'Dóm svätej Alžbety', subtitle: 'Košice', style: 'city', detail: 'fine', shape: 'circle', size: '160' })}
 - A tourist map, with the sights bigger than they are and their names: ${link({ place: 'Staroměstské náměstí, Praha', width: '2', title: 'Praha', style: 'city', detail: 'fine', tourist: '1.6' })}
+- A mountain range as one large picture of seven hexagons that are printed one by one: ${link({ place: 'Gerlachovský štít', width: '20', title: 'Vysoké Tatry', tiles: 'flower7', size: '150' })}
 - A city run with one building in its own colour: ${link({ via: 'Brandenburger Tor|Reichstag|Siegessäule', near: 'Berlin', title: 'Berlin', style: 'city', detail: 'fine', mark: 'Brandenburger Tor x2' })}
 
 ## What makes a good map
 
 - Use local spellings and add the region or \`near\` when a name is common. If you know the coordinates, "lat,lon" is safest.
 - Two to six places in \`via\` are usually enough; the line between them follows real paths. Add places where the route would otherwise take another way.
-- A title has room for about 16 letters on a 200 mm hexagon in standard detail. Longer ones are cut.
+- A short title looks best. One with up to about 16 letters stands on one line of a 200 mm hexagon, a longer one gets smaller or takes two lines. It is never cut. \`frame=plate\` gives long titles and a second line more room.
 - Mountains: \`style=relief\` with \`detail=standard\`. Cities: \`style=city\` with \`detail=fine\` and 1.5 to 4 km across, so houses stay visible. For a resin (SLA) printer: \`style=city\` with \`detail=resin\` and 1 to 2 km across, so that windows show.
+- A country, a region or a national park: \`place\` alone is enough, the width, the border and the names of its towns come by themselves. With \`border=line\` the land around it is there as well, and the borders of the neighbouring countries.
 - One building: \`place\` with its name and town, \`style=city\`, \`detail=fine\` or \`resin\`, and a \`width\` of about twice the building. The roofs, towers, trees and stairs around it come by themselves, and for many famous buildings a real 3D model.
 - You can't see the result from a link, so tell the person what you chose and offer to change it. To change it, write the link again with other values.
 
@@ -67,7 +70,7 @@ A link can't carry their file. They can drop the GPX, FIT or TCX file onto ${sit
 
 Open ${site} and run this on the page. Both functions wait until the map is ready and return a short text with its size, price, print time and colours. \`trailtile.link()\` returns a link that keeps every detail, also what the person changed by hand.
 
-    await trailtile.make({ via: ['Štrbské Pleso', 'Rysy'], way: 'return', palette: 'wall' })
+    await trailtile.make({ via: ['Štrbské Pleso', 'Rysy'], way: 'return', palette: 'meadow' })
     await trailtile.change({ title: 'Rysy 2026', hide: ['Satan'], size: 250 })
     trailtile.link()
 

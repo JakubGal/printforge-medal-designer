@@ -17,15 +17,17 @@ const ICONS = {
   route: 'M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
   look: 'M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9L12 3ZM4.4 13.2l4-3.4 3.2 2.6 3.6-4.6 4.4 4.6',
   frame: 'M4 4.5h16v15H4zM8 9.5h8M8 14h5',
+  drop: 'M12 3.500s6.200 6.600 6.200 11a6.200 6.200 0 0 1-12.400 0C5.800 10.100 12 3.500 12 3.500ZM9 14.800a3 3 0 0 0 2.600 2.900', hexa: 'M21 12l-4.500 7.800h-9L3 12l4.500-7.800h9L21 12Z', ruler: 'M3.500 15.500l12-12 5 5-12 12-5-5ZM7 12l2 2M10 9l2.500 2.500M13 6l2 2', fine: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200L12 3Z',
+  basket: 'M3.500 9.500h17l-1.700 10.500H5.200L3.500 9.500ZM8 9.500L11 3.500M16 9.500l-3-6M9 13v3.500M12 13v3.500M15 13v3.500', sofa: 'M5.500 11V8a2.500 2.500 0 0 1 2.500-2.500h8A2.500 2.500 0 0 1 18.500 8v3M3.500 12.800a1.900 1.900 0 0 1 3.800 0V14h9.400v-1.200a1.900 1.900 0 0 1 3.800 0V18h-17v-5.200ZM5.500 18v2M18.500 18v2',
   names: 'M12 21s6.5-5.6 6.5-11a6.5 6.5 0 0 0-13 0C5.5 15.4 12 21 12 21ZM12 12.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8Z',
   print: 'M5 3.5h14v4H5zM9.5 7.5v3l2.5 3 2.5-3v-3M7 17h10M4 20.5h16',
   upload: 'M12 16.5V4.5M7 9.5l5-5 5 5M5 20h14', download: 'M12 4v12M7 11l5 5 5-5M5 20h14',
   draw: 'M4 20l1-4.2L16.2 4.6a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19 4 20ZM14.2 6.6l3.2 3.2',
   map: 'M9 4L3.5 6.4v13.2L9 17.2l6 2.8 5.5-2.4V4.4L15 6.8 9 4ZM9 4v13.2M15 6.8V20',
   undo: 'M8.5 5l-4.5 4.5L8.5 14M4 9.5h9.5a5.5 5.5 0 0 1 0 11H10', redo: 'M15.5 5l4.5 4.5-4.5 4.5M20 9.5h-9.5a5.5 5.5 0 0 0 0 11H14',
-  copy: 'M9 9h11v11H9zM15 9V4H4v11h5',
+  copy: 'M9 9h11v11H9zM15 9V4H4v11h5', tiles: 'M8 3.700l4 2.300v4.600l-4 2.300-4-2.300V6l4-2.300ZM16 3.700l4 2.300v4.600l-4 2.300-4-2.300V6l4-2.300ZM12 10.600l4 2.300v4.600l-4 2.300-4-2.300v-4.600l4-2.300Z',
   link: 'M10 13.8a4 4 0 0 0 5.7 0l3.1-3.1a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10.2a4 4 0 0 0-5.7 0l-3.1 3.1a4 4 0 0 0 5.7 5.7l1.2-1.2',
-  play: 'M8.5 5.5v13L19 12 8.5 5.5Z', close: 'M6 6l12 12M18 6L6 18', search: 'M10.5 16.5a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM15 15l5 5', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5',
+  play: 'M8.5 5.5v13L19 12 8.5 5.5Z', close: 'M6 6l12 12M18 6L6 18', search: 'M10.5 16.5a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM15 15l5 5', warn: 'M12 4.500 3 19.500h18L12 4.500ZM12 10.500v4M12 17v.2', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5',
   trash: 'M5 7h14M10 7V4.5h4V7M7 7l.9 12.5h8.2L17 7', edit: 'M5 19l.8-3.4L15.6 5.8l2.6 2.6-9.8 9.8L5 19Z', chevron: 'M7 10l5 5 5-5', left: 'M14.5 5.5L8 12l6.5 6.5', right: 'M9.500 5.500L16 12l-6.500 6.500', out: 'M9.5 5H5v14h14v-4.5M13.5 4.5h6v6M19 5l-8 8', back: 'M4 9h14l-4-4M20 15H6l4 4', loop: 'M19 12a7 7 0 1 1-2.2-5.1M19 4v4h-4',
   flip: 'M12 3.5v2M12 8.5v2M12 13.5v2M12 18.5v2M9 7L3.5 17H9ZM15 7l5.5 10H15Z', gift: 'M4.5 11.5h15V20h-15zM3 7.5h18v4H3zM12 7.5V20M12 7.5S10.8 3.2 8.3 3.2a2.1 2.1 0 0 0 0 4.3H12ZM12 7.5s1.2-4.3 3.7-4.3a2.1 2.1 0 0 1 0 4.3H12Z',
   apart: 'M12 3l7 3.4-7 3.4-7-3.4L12 3ZM5 12l7 3.4 7-3.4M5 17l7 3.4 7-3.4', whole: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', above: 'M12 4l7 4v8l-7 4-7-4V8l7-4ZM12 12h.01', side: 'M3 17h18M5 17l5-8 3 4 2-2.6L19 17', close_up: 'M10.5 16.5a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM15 15l5 5M10.5 8v5M8 10.5h5',
@@ -40,12 +42,19 @@ export const narrow = matchMedia('(max-width: 860px) and (min-height: 501px), (m
 export const touch = matchMedia('(pointer: coarse)').matches, Tap = touch ? tx('Tap') : tx('Click');
 export const debounce = (fn, ms) => { let t; const f = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; f.now = (...a) => { clearTimeout(t); fn(...a); }; f.stop = () => clearTimeout(t); return f; };
 export function save(data, name, type = 'application/octet-stream') { const u = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type })), a = el('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000); }
+/** Puts a text on the clipboard. Some browsers never answer when they would have to ask first: after a moment the old way is taken. */
 export async function copy(text) {
-  try { await navigator.clipboard.writeText(text); return true; } catch { const t = el('textarea', { value: text, style: { position: 'fixed', opacity: 0 } }); document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok; }
+  try { await Promise.race([navigator.clipboard.writeText(text), new Promise((_, no) => setTimeout(no, 700))]); return true; } catch { const t = el('textarea', { value: text, style: { position: 'fixed', opacity: 0 } }), was = document.activeElement, top = [...document.querySelectorAll('dialog:modal')].at(-1); (top || document.body).append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); was?.focus?.({ preventScroll: true }); return ok; }      // the page under a window cannot be selected
 }
+/** Where messages appear: in the window that is open, because everything outside of it can neither be clicked nor be heard. */
+export function toasts() {
+  const box = document.getElementById('toasts') || el('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }), top = [...document.querySelectorAll('dialog:modal')].at(-1) || document.body; if (box.parentNode === top) return box;
+  top.append(box); if (top !== document.body) top.addEventListener('close', () => { if (box.parentNode !== top) return; document.body.append(box); if (box.children.length) box.showPopover?.(); }, { once: true }); return box;
+}
+/** A message about the change that was just made, with "Undo". It goes with the next change, because then the button would take back that one. */
+export function undoable(store, text) { const gone = toast(text, { action: tx('Undo'), onaction: () => store.undo() }), off = store.on((_, why) => { if (why !== 'amend') { off(); gone(); } }); }
 /** A short message at the bottom of the screen. */
 export function toast(text, { bad = false, action, ms = action ? 9000 : 4200, onaction } = {}) {
-  let box = document.getElementById('toasts'); if (!box) document.body.append(box = el('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }));
-  if (box.matches(':popover-open')) box.hidePopover(); box.popover = 'manual'; box.showPopover?.();
-  const t = el('div.toast', { class: bad ? 'bad' : '' }, el('span', text), action && el('button', { type: 'button', onclick: () => { onaction?.(); t.remove(); } }, action)); while (box.children.length > 2) box.firstChild.remove(); box.append(t); let timer; const gone = () => { t.remove(); if (!box.children.length) box.hidePopover?.(); }, wait = n => { clearTimeout(timer); timer = setTimeout(gone, n); }; t.onpointerenter = () => clearTimeout(timer); t.onpointerleave = () => wait(4000); wait(bad ? ms * 1.8 : ms); return gone;      // it stays while the pointer rests on it
+  const box = toasts(); if (box.matches(':popover-open')) box.hidePopover(); box.popover = 'manual'; box.showPopover?.();
+  const t = el('div.toast', { class: bad ? 'bad' : '' }, el('span', text), action && el('button', { type: 'button', onclick: () => { onaction?.(); t.remove(); } }, action)); while (box.children.length > 2) box.firstChild.remove(); box.append(t); let timer; const gone = () => { t.remove(); if (!box.children.length) box.hidePopover?.(); }, wait = n => { clearTimeout(timer); timer = setTimeout(gone, n); }; t.onpointerenter = () => clearTimeout(timer); t.onpointerleave = () => wait(4000); t.addEventListener('focusin', () => clearTimeout(timer)); t.addEventListener('focusout', () => wait(4000)); wait(bad ? ms * 1.8 : ms); return gone;      // it stays while the pointer or the focus rests on it
 }

@@ -67,6 +67,9 @@ export function tidy(K, cs, gap, wall, { area = wall * wall * 2, hole = area, jo
   return sieve(K, c.simplify(simple), area, hole);
 }
 
+/** How the shapes of a map are tidied up: in a very small picture nobody sees narrow gaps and thin parts, and closing them takes most of the time. rough: how many mm a shape may be off there. */
+export const tidier = rough => rough ? (K, cs, gap, wall, { area = wall * wall * 2, hole = area } = {}) => cs.isEmpty() ? cs : sieve(K, cs.simplify(rough), area, hole) : tidy;
+
 /** Pieces thinner than `wall` are not lost but widened to it. */
 export function widen(K, cs, gap, wall, opts) { const seg = 12, core = cs.offset(-wall / 2, 'Round', 2, seg).offset(wall / 2, 'Round', 2, seg), thin = sieve(K, cs.subtract(core.offset(0.02, 'Round', 2, seg)), wall * wall * 0.3); return thin.isEmpty() ? tidy(K, cs, gap, wall, opts) : tidy(K, cs.add(thin.offset(wall * 0.35, 'Round', 2, seg)), gap, wall, opts); }
 

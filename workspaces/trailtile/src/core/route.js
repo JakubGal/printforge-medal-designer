@@ -1,7 +1,7 @@
 // Reading runs: GPX, TCX, KML, GeoJSON and Garmin/Coros/Suunto FIT files, plus the numbers printed on the frame.
 // No DOM is used, so the same code runs in the page, in a worker and in Node.
 import { unzipSync, gunzipSync } from '../../vendor/fflate.js';
-import { distM, simplify, encodeLine, decodeLine, metresPerWorld, lonToX, latToY } from './geo.js';
+import { distM, simplify, encodeLine, decodeLine, metresPerWorld, lonToX, latToY, onward } from './geo.js';
 
 const num = s => { const v = parseFloat(s); return Number.isFinite(v) ? v : null; };
 const time = s => { const t = Date.parse(s); return Number.isFinite(t) ? t : null; };
@@ -126,7 +126,7 @@ export function parseRun(fileName, buf) {
   let run;
   if (ext === 'fit' || (u8.length > 12 && String.fromCharCode(...u8.slice(8, 12)) === '.FIT')) run = parseFit(buf);
   else {
-    const t = new TextDecoder().decode(buf), head = t.slice(0, 3000);
+    const t = new TextDecoder().decode(buf), head = t.slice(0, 3000), end = /<(gpx|TrainingCenterDatabase|kml)\b/i.exec(head)?.[1]; if (end && !new RegExp(`</${end}\\s*>`, 'i').test(t)) throw new Error('This file is damaged. Export the run once more.');      // it breaks off in the middle, so the end of the run is missing
     if (/<gpx/i.test(head)) run = parseGpx(t);
     else if (/<TrainingCenterDatabase/i.test(head)) run = parseTcx(t);
     else if (/<kml/i.test(head)) run = parseKml(t);
@@ -185,13 +185,15 @@ export function climbOf(eles) {
   return Math.round(up);
 }
 
+/** The time between two parts of one file in which nothing was recorded for hours, such as the nights of a hike. */
+const nights = lines => { const l = lines.map(q => q.map(p => p[3]).filter(Boolean)).filter(q => q.length); return l.slice(1).reduce((s, q, i) => { const gap = q[0] - l[i].at(-1); return s + (gap > 4 * 36e5 ? gap : 0); }, 0); };
 export function statsOf(lines) {
   const dist = lines.reduce((s, l) => s + lineLength(l), 0), all = lines.flat();
   const el = [];
   for (const l of lines) { const w = 7; for (let i = 0; i < l.length; i++) { let s = 0, n = 0; for (let k = Math.max(0, i - w >> 0); k <= Math.min(l.length - 1, i + w); k++) if (l[k][2] != null) { s += l[k][2]; n++; } if (n) el.push(s / n); } }
   const t = all.map(p => p[3]).filter(Boolean);
   return { km: Math.round(dist / 10) / 100, climb: el.length > all.length / 2 ? climbOf(el) : null,
-    seconds: t.length > 1 ? Math.round((t.at(-1) - t[0]) / 1000) : null, date: t.length ? clockAt(t[0], all.find(p => p[3])[0]).slice(0, 10) : null };
+    seconds: t.length > 1 ? Math.max(0, Math.round((t.at(-1) - t[0] - nights(lines)) / 1000)) : null, date: t.length ? clockAt(t[0], all.find(p => p[3])[0]).slice(0, 10) : null };
 }
 /**
  * What a clock at the place showed, like 2026-07-04T19:30. Run files only know world time, so it is the time of this computer, except for a run on another side
@@ -199,7 +201,9 @@ export function statsOf(lines) {
  */
 export function clockAt(ms, lon) { const own = -new Date(ms).getTimezoneOffset() / 60, sun = Math.round(lon / 15), off = Math.abs(((own - sun) % 24 + 36) % 24 - 12); return new Date(ms + (off > 3.5 ? sun : own) * 36e5).toISOString().slice(0, 16); }
 
-export const fmtTime = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = Math.round(s % 60); const p = v => String(v).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(r)}` : `${m}:${p(r)}`; };
+/** What somebody wrote as a time, in seconds: 4:05:30, 4h 05, 25:30. Two numbers are minutes and seconds, unless nobody could be that fast: 4:05 for 42 km is four hours and five minutes. null: nothing was written; undefined: this is no time. */
+export const parseTime = (s, km = 0) => { const t = String(s).trim().toLowerCase(); if (!t) return null; let m = /^(\d+)\s*h\s*(\d{1,2})?\s*(?:m|min)?\s*(?:(\d{1,2})\s*s?)?$/.exec(t); if (m) return +m[1] * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0); m = /^(?:(\d+)[:.])?(\d{1,2})[:.](\d{2})$/.exec(t); if (!m) return undefined; const v = +m[2] * 60 + +m[3]; return m[1] ? +m[1] * 3600 + v : v < km * 40 ? v * 60 : v; };
+export const fmtTime = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60; const p = v => String(v).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(r)}` : `${m}:${p(r)}`; };
 export const MONTHS = 'JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split(' ');
 /** 5 APR 2026, or with `comma` the way most of Europe writes it: 5. 4. 2026 */
 export const fmtDate = (iso, comma = false) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return !m ? '' : comma ? `${+m[3]}. ${+m[2]}. ${m[1]}` : `${+m[3]} ${MONTHS[m[2] - 1]} ${m[1]}`; };
@@ -208,14 +212,15 @@ export const fmtDate = (iso, comma = false) => { const m = /^(\d{4})-(\d{2})-(\d
 export function packRoute(lines, extra = {}) {
   const all = lines.flat(); if (!all.length) return null;
   const lat = all.reduce((s, p) => s + p[1], 0) / all.length, m = metresPerWorld(lat);
-  const flat = lines.map(l => l.map(p => [lonToX(p[0]) * m, latToY(p[1]) * m, p]));
+  const flat = onward(lines).map(l => l.map(p => [lonToX(p[0]) * m, latToY(p[1]) * m, p]));
   const xs = flat.flat(), span = Math.max(range(xs, 0), range(xs, 1), 200);
   let tol = span / 6000, out;
   for (let i = 0; i < 12; i++, tol *= 1.35) { out = flat.map(l => simplify(l, tol).map(q => q[2])); if (out.reduce((s, l) => s + l.length, 0) <= 1800) break; }
   return { lines: out.map(encodeLine), ...extra };
 }
 const range = (a, k) => { let lo = Infinity, hi = -Infinity; for (const p of a) { if (p[k] < lo) lo = p[k]; if (p[k] > hi) hi = p[k]; } return hi - lo; };
-export const unpackRoute = r => (r?.lines || []).map(s => decodeLine(s)).filter(l => l.length > 1);
+/** The lines as lists of [lon, lat], see onward(). */
+export const unpackRoute = r => onward((r?.lines || []).map(s => decodeLine(s)).filter(l => l.length > 1));
 
 /**
  * Leaves out everything within m metres of the first start and of the last finish, however often the run comes past there, so a shared map does not show a front door.
@@ -252,5 +257,6 @@ export function factText(design) {
   if (r.seconds) out.time = fmtTime(r.seconds);
   if (r.seconds && dist) out.pace = `${fmtTime(Math.round(r.seconds / dist))} /${mi ? 'MI' : 'KM'}`;
   if (r.date) out.date = fmtDate(r.date, comma);
+  if (!design.route && design.area) { const [lon, lat] = design.area.center, deg = (v, s) => `${point(Math.abs(v).toFixed(4), comma)}\u00b0 ${s}`; out.coords = `${deg(lat, lat < 0 ? 'S' : 'N')}   ${deg(lon, lon < 0 ? 'W' : 'E')}`; }      // a map without a run has no other numbers
   return out;
 }

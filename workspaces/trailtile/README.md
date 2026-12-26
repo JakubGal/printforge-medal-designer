@@ -2,14 +2,14 @@
 
 [Slovensky](README.sk.md) | [Open Trailtile](https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/) | one of the studios of [PrintForge](../../README.md)
 
-A website that turns a run, a hike, a city, a single building or any place into a 3D map for a 3D printer. Upload a run or draw a route, choose the style, the colours and the frame, turn it around in 3D, then download the print file.
+A website that turns a run, a hike, a city, a single building or any place into a 3D map for a 3D printer. Type a place, upload a run or draw a route. The first map is ready in seconds; change its look, colours, text and size, see it on a wall at home, then order it or download the print file.
 
 ![The editor with a run through Prague](docs/editor.jpg)
 
 | | | | |
 | --- | --- | --- | --- |
-| ![Rysy, mountains](assets/examples/tatry.webp) | ![Prague, city with buildings](assets/examples/praha.webp) | ![Tre Cime, poster](assets/examples/trecime.webp) | ![Manhattan, city by night](assets/examples/manhattan.webp) |
-| ![Grand Canyon, desert colours](assets/examples/canyon.webp) | ![Yr Wyddfa, stacked layers](assets/examples/snowdon.webp) | ![Prague, Old Town for a resin printer](assets/examples/oldtown.webp) | ![St Elisabeth's in Košice, one building close up](assets/examples/dom.webp) |
+| ![Rysy, mountains](assets/examples/tatry.webp) | ![Prague, city with buildings](assets/examples/praha.webp) | ![Tre Cime, poster](assets/examples/trecime.webp) | ![Manhattan, black and gold](assets/examples/manhattan.webp) |
+| ![Český Krumlov, tourist map](assets/examples/krumlov.webp) | ![Yr Wyddfa, wooden layers](assets/examples/snowdon.webp) | ![Prague, Old Town for a resin printer](assets/examples/oldtown.webp) | ![St Elisabeth's in Košice, one building close up](assets/examples/dom.webp) |
 
 It is a static website: no server program, no database, no account, no key. The visitor's browser does all the work. The file of an uploaded run is never sent anywhere; the map services only see which area is loaded and, for a drawn route, the points along it.
 
@@ -17,16 +17,21 @@ It is a static website: no server program, no database, no account, no key. The 
 
 - **Route:** upload a run (GPX, FIT, TCX, KML, KMZ, GeoJSON, or a zip with such a file), draw a route that follows paths, pick a marked trail, or show a place without a route. Distance, climb, time and date come from the file and can be typed over, for example with the official 42.195 km of a marathon. The start and finish can be hidden, on the map and in every link to it.
 - **No file yet?** Choose your app or watch, and the site opens the right page there and shows where to click. It knows 21 of them, among them Strava, Garmin Connect, Polar, Suunto, COROS, Apple Watch and Samsung Health. You sign in on their own pages; this site never sees your password.
-- **Look:** five styles (mountains, city, layers, facets, just the line), 16 palettes, and every colour on its own.
-- **Buildings:** click any building to give it its own colour and name, make it bigger or leave it out. A tourist map does this by itself for the buildings people know. A map can be as small as one house, down to 10 metres across; then the houses get their roofs, windows and chimneys, and trees, stairs and walls stand around them.
+- **Look:** 16 ready looks and 30 palettes, shown on your own map, five ways to draw the land (mountains, city, layers, facets, just the line), and every colour on its own. In natural colours the tops are white only where there is snow, and a desert begins in red rock and sand.
+- **Buildings:** click any building, or find it by its name or address, to give it its own colour and name, make it bigger or leave it out. A tourist map does this by itself for the buildings people know. A map can be as small as one house, down to 10 metres across; then the houses get their roofs, windows and chimneys, and trees, stairs and walls stand around them.
 - **Famous buildings as they really look:** if somebody has made a free 3D model of a building, the site finds it by itself, sets it on its outline and makes it printable. The big churches and castles of Bratislava and Prague and more castles in western Slovakia come from official 3D scans, and houses in Slovakia and Czechia have measured heights. All other buildings are made from the map: real outlines and, where the map knows them, real heights and roofs. Neither the scans nor the map know the windows, so these are drawn where windows usually are.
+- **Countries, regions and national parks:** the site knows their outline. Only the land itself rises out of a flat base, or its border is a raised line with the neighbours and their borders around it. The names go to its own towns and peaks first. The largest countries fit too, on one tile or on several.
 - **Names:** peaks, towns, huts and lakes are suggested. Each name can be switched off, moved or renamed, and new ones added.
 - **Frame:** hexagon, circle, square or poster, with a title, a second line, the numbers of the run, every year of a race that was run more than once, and a flag. There are 60 flags, with coats of arms simplified so that they print. A flag uses the filaments of the map where the colours are alike, and its own where they are not.
-- **Print:** 60 to 340 mm, standard, fine or resin detail, nail slot, magnets or desk stand, a personal message on the back, price and print time, then a 3MF with all colours, STL files or a picture.
+- **Several tiles:** one picture can run over up to 19 hexagons, or 25 squares or posters. Every tile is a print of its own, and roads, rivers and mountains run on from one to the next.
+- **At home:** the map on the wall of a living room, a hallway or one big wall, or on a desk, in its real size, by day or in the evening, with any colour of the wall, or in a photo of your own wall. One press hangs the maps of the basket beside it. Drag everything to its place, change the size of the open map there and save the picture.
+- **Basket:** keep several maps, hang them on one wall together, then order them, get all print files at once or send the basket as a link. It is kept in the browser of the visitor.
+- **Print:** 50 mm up to the plate of a Bambu Lab H2S (a hexagon of 340 mm), standard, fine or resin detail, nail slot, magnets or desk stand, a personal message on the back, price and print time, then a 3MF with all colours, STL files or a picture.
+- **Your own printer:** choose your printer, its nozzles and the filaments you have. The site says whether the map fits, makes it fit with one click, and does the same for every new map.
 - **As printed:** the browser slices the map and shows it like a photo of the finished print, with every layer and line. A slider builds it up layer by layer, and the picture can be saved.
 
   ![A map of a cathedral as a finished print](docs/printed.jpg)
-- **Guide:** a video of 30 seconds on the start page shows all of this, from the run to the print file.
+- **Guide:** "How it works" leads through the real page, one small step after the other: a run in the city, an ultra in the mountains, one building, a home town as a present, several tiles. "How it was made" does the same for every example. You do each step yourself or let the page do it.
 - **Languages:** English and Slovak, with a switch in the top bar.
 
 ## Start it on your computer
@@ -34,6 +39,8 @@ It is a static website: no server program, no database, no account, no key. The 
 With all of PrintForge: run `pnpm run dev` in the main folder and open <http://127.0.0.1:4173/workspaces/trailtile/>.
 
 Trailtile alone needs only [Node.js](https://nodejs.org) 20 or newer, nothing to install or build: run `node scripts/serve.mjs` in this folder and open <http://localhost:8321/>.
+
+Started like this, a run needs no upload. Click **Strava**, **Garmin** or **Another app** on the start page: while the steps are on the screen, the small server looks into your downloads folder and opens every new run file on the page. `node scripts/serve.mjs --no-downloads` turns that off. On the internet, a website may not look into that folder; there, choose the file or drop it onto the page.
 
 ## How it gets online
 
@@ -62,18 +69,18 @@ Everything you may want to change is in [`config.js`](config.js).
 | Layers | 0.2 mm | 0.12 mm | 0.05 mm |
 | Thinnest line in a text | 0.8 mm | 0.42 mm | 0.3 mm |
 | Good for | mountains, large pieces | cities, small pieces | old towns, single buildings |
-| Rysy, 250 mm, 10 colours | 19 h, 380 g | 102 h, 630 g | |
-| Prague, 250 mm, 8 colours | 13 h, 190 g | 57 h, 270 g | |
-| Prague, Old Town, 200 mm | | | 4 h, 55 ml of resin, 76 g of filament |
-| St Elisabeth's in Košice, 120 m across | 200 mm: 13 h, 280 g | 160 mm: 51 h, 310 g | 120 mm: 3 h, 53 ml, 30 g |
+| Rysy, 250 mm, 7 colours | 14 h, 320 g | 78 h, 490 g | |
+| Prague, 250 mm, 6 colours | 9 h, 170 g | 42 h, 220 g | |
+| Prague, Old Town, 200 mm | | | 11 h on both printers, 56 ml of resin, 77 g of filament |
+| St Elisabeth's in Košice, 120 m across, one colour | 200 mm: 4 h, 110 g | 160 mm: 7 h, 50 g | 120 mm: 3 h, 43 ml, 24 g |
 
-The 3D view shows what the chosen printer can print. Smaller things are made wide enough or left out, so the preview and the print match. The **Print** tab shows the same spot in all of them, side by side.
+The 3D view shows what the chosen printer can print. Smaller things are made wide enough or left out, so the preview and the print match. **Quality** shows the same spot in all of them, side by side.
 
-**Resin maps come from two printers.** The map itself is printed in one colour on a resin printer, with roofs, towers and single windows. The route, the water, the parks and marked buildings come from an ordinary printer, each in its own filament; they drop into pockets of the map and are glued there. There is 0.15 mm of room around every part, which the **Print** tab can change. The ZIP also holds a small fit test for your two printers and a plan that shows where every part goes. A map that is bigger than the plate of the resin printer is cut into pieces.
+**Resin maps come from two printers.** The map itself is printed in one colour on a resin printer, with roofs, towers and single windows. The route, the water, the parks and marked buildings come from an ordinary printer, each in its own filament; they drop into pockets of the map and are glued there. There is 0.15 mm of room around every part, which you can change under **Quality**. The ZIP also holds a small fit test for your two printers and a plan that shows where every part goes. A map that is bigger than the plate of the resin printer is cut into pieces.
 
-**Close up, colour costs time.** Walls and roofs then stand side by side in nearly every layer, so the printer changes the filament hundreds of times. The site offers to print both in one colour, which takes less than half the time.
+**Close up, colour costs time.** Walls and roofs then stand side by side in nearly every layer, so the printer changes the filament hundreds of times. The site offers to print both in one colour, which takes less than half the time. For the same reason a building that you mark gets its colour only on the roof; the whole building is a choice beside it.
 
-Times are estimates for Bambu Lab printers (A2L for standard, H2S for fine) with 10 % infill. In 26 comparisons with Bambu Studio they were within about 5 %; see [`test/README.md`](test/README.md). Other printers take a different time.
+Times are estimates for Bambu Lab printers (A2L for standard, H2S for fine and for the largest pieces) with 10 % infill. In 34 comparisons with Bambu Studio they were within 8 %, mostly within 5 %; see [`test/README.md`](test/README.md). Other printers take a different time.
 
 ## Use it with Claude
 
@@ -95,7 +102,7 @@ The maps are made from open data, and its owners ask to be named. OpenStreetMap 
 
 > Map by OpenMapTiles, data from OpenStreetMap (openstreetmap.org/copyright), heights from Mapterhorn (mapterhorn.com/attribution).
 
-If a building comes from a real 3D model or a scan, its author, licence and address stand beside the map on the **Look** tab and inside the print files. Keep them with the print. Only models are used whose licence allows changes and selling prints (CC0, CC BY, CC BY-SA). A print with a CC BY-SA model has to be passed on under the same licence.
+If a building comes from a real 3D model or a scan, its author, licence and address stand under **Landmarks** in the editor and inside the print files. Keep them with the print. Only models are used whose licence allows changes and selling prints (CC0, CC BY, CC BY-SA). A print with a CC BY-SA model has to be passed on under the same licence.
 
 Measured heights, roofs and scans are open data too, all under CC BY 4.0. The site cuts them to the map, smooths them and turns them into shapes that can be printed:
 
@@ -115,6 +122,7 @@ All of them are free and need no key. They are run by volunteers or small compan
 | Single houses with their parts, roofs and names, trees, and the ground of close maps | [Overpass by Private.coffee](https://overpass.private.coffee), then [ovp.dresel.systems](https://ovp.dresel.systems) | [Overture Maps](https://overturemaps.org): the same houses without trees, lawns and steps |
 | Heights | [Mapterhorn](https://mapterhorn.com) | [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) |
 | Search | [Photon](https://photon.komoot.io) | [Nominatim](https://nominatim.org), for complete names |
+| The outline of a country, a region or a national park | [Nominatim](https://nominatim.org), asked once for each | the map without its border |
 | Which country a map lies in, to suggest its flag | [Nominatim](https://nominatim.org), asked with a rounded position | pick the flag from the list |
 | Routes along paths | [Valhalla](https://valhalla.openstreetmap.de) | [BRouter](https://brouter.de), then [OSRM](https://project-osrm.org) |
 | Marked trails | [Waymarked Trails](https://hiking.waymarkedtrails.org) | draw the route by hand |
@@ -131,36 +139,19 @@ These servers see which area is loaded. Private.coffee keeps [a shortened addres
 
 The page opens in Slovak when Slovak or Czech is chosen in the PrintForge gallery or, if nothing was chosen there, set in the browser. Otherwise it opens in English. The switch in the top bar changes it, and the browser remembers the choice. A link with `?lang=sk` or `?lang=en` always opens in that language.
 
-- In Slovak, new maps write the distance with a comma and the date as 5. 4. 2026 on the frame. The **Frame** tab has a setting for it. A map from a link stays the way its author made it.
-- Where a mountain has two local names, as on the border with Poland, a new map gets the Slovak one, or else the Czech one. The **Names** tab offers other languages.
+- In Slovak, new maps write the distance with a comma and the date as 5. 4. 2026 on the frame. **Text** has a setting for it. A map from a link stays the way its author made it.
+- Where a mountain has two local names, as on the border with Poland, a new map gets the Slovak one, or else the Czech one. **Names** offers other languages.
 - The names of the parts in the 3MF, the STL files and the note that comes with them are in the language of the page.
 - The search knows about 900 Slovak names of places that the map services don't know or list too low, such as Viedeň for Vienna. `node scripts/places.mjs sk` writes this list from OpenStreetMap.
 - The guide for Claude, the MCP server and the small credit line on the back of a print are in English only.
 
 All Slovak texts are in [`src/lang/sk.js`](src/lang/sk.js): the English text on the left, the Slovak one on the right. `node test/lang.mjs` shows every text that has no translation yet. For another language, copy that file, for example to `de.js`, translate the right side and add the language to `LANGS` in [`src/ui/lang.js`](src/ui/lang.js). The switch in the bar goes back and forth between two languages, so a third one also needs a small menu there.
 
-## The video guide
+## The guided walks
 
-**How it works** on the start page and in the editor opens a film of 30 seconds with sound, from the run to the print file. There is one in each language, and phones get an upright version. It works without sound too: the words are in the picture, and the window also shows them as text. In the editor, the button with the triangle starts it at the part about the open tab. A link that ends in `#guide` opens it directly. The files are in `assets/guide`; visitors load them only when they start the video.
+**How it works**, on the start page and in the editor, offers walks through the real page: a ring shows the control, a small card says what it is for, and you press it yourself or let the page do it. **How it was made** below every example does the same for that map, from the run or the place to the finished piece. A link that ends in `#guide` opens the window, `#guide=ultra` starts one of its walks, and `#guide=tatry` shows how that example was made.
 
-A script films the real app and makes the music, so after a change you can film it again. You need Chrome, [ffmpeg](https://ffmpeg.org) and Python with numpy and scipy.
-
-```
-node scripts/film/film.mjs draft wide30-en
-node scripts/film/film.mjs all wide30-en --again
-node scripts/film/film.mjs page
-```
-
-`draft` only takes a quick look and writes a sheet with two small pictures for every second into the folder `reels` next to this one. `all` films and cuts, which takes about a quarter of an hour; without `--again` it only films what is missing. `page` tells the site about the new films. There are four:
-
-| Film | What it is for | Languages |
-|---|---|---|
-| `wide30` | the guide on computers | `-en`, `-sk` |
-| `reel30` | the guide on phones, and a reel for Instagram | `-en`, `-sk`, `-cs` |
-| `reel10` | a reel of 10 seconds whose end runs into its beginning | `-en`, `-sk`, `-cs` |
-| `teaser` | the small silent picture on the start page | `-en`, `-sk` |
-
-The upright films and a cover picture for each are also in the folder `reels`. `--no-voice` leaves the voice out, `--hook 2` starts with other words. The order of the films and all their words are in [`scripts/film/story.mjs`](scripts/film/story.mjs); after a change there, `film.mjs cut reel30-en` is enough. What happens in each shot is in [`scripts/film/shots.mjs`](scripts/film/shots.mjs). To remove the guide, write `export const GUIDE = null;` into `src/ui/guide-data.js`.
+The walks are in [`src/ui/tours.js`](src/ui/tours.js). The examples need no work: the page compares the first map of their run or place with the finished design and turns every difference into a step, so a new example has its walk at once. The recorded runs that people can try are in `assets/runs`, the pictures of the window in `assets/walks`. After a change in the editor, `node test/tour.mjs` says whether a walk points at something that is gone.
 
 ## What is where
 
@@ -171,11 +162,13 @@ The upright films and a cover picture for each are also in the folder `reels`. `
 | `src/ui` | the editor, the map and the 3D view |
 | `src/lang` | the Slovak texts and the Slovak names of places |
 | `mcp` | the server for Claude and the two files made from it: the extension and the package for `npx` |
-| `assets`, `vendor` | letters, example pictures, the video guide, and libraries made by others |
-| `scripts` | local server, the scripts that build `llms.txt`, the files for Claude, the letter files and the list of Slovak names, and `film`, which films the video guide |
+| `assets`, `vendor` | letters, example pictures, recorded runs to try, and libraries made by others |
+| `scripts` | local server, the scripts that build `llms.txt`, the files for Claude, the letter files and the list of Slovak names |
 | `test` | tests and example run files |
 
 After a change, run `npm test` in this folder (about five minutes, needs the internet). If `config.js` or the words for Claude changed, also run `node scripts/llms.mjs`; PrintForge's own tests tell you when it was forgotten. The two files for Claude are packed fresh whenever PrintForge is built. `npm run build` makes them here, for Trailtile alone.
+
+The page was tried in Chrome and Firefox on Windows, also in the size of a phone. Safari, iPhones and Android phones have not been tried on real devices yet.
 
 ## Licence
 

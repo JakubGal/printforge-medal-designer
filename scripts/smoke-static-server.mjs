@@ -57,7 +57,7 @@ try {
   for (const [asset, type] of [
     ['src/ui/app.js', /^text\/javascript/u], ['src/worker.js', /^text\/javascript/u], ['style.css', /^text\/css/u], ['llms.txt', /^text\/plain/u],
     ['vendor/manifold/manifold.wasm', /^application\/wasm/u], ['vendor/fonts/fira-sans-latin-400-normal.woff2', /^font\/woff2/u], ['assets/examples/tatry.webp', /^image\/webp/u],
-    ['assets/guide/guide-wide.mp4', /^video\/mp4/u], ['mcp/trailtile.tgz', /^application\/gzip/u], ['mcp/trailtile.mcpb', /^application\/octet-stream/u],
+    ['assets/app.webmanifest', /^application\/manifest\+json/u], ['assets/runs/washington-town.gpx', /^application\/gpx\+xml/u], ['mcp/trailtile.tgz', /^application\/gzip/u], ['mcp/trailtile.mcpb', /^application\/octet-stream/u],
   ]) {
     const response = await request(`/workspaces/trailtile/${asset}`, { method: 'HEAD' });
     assert.equal(response.status, 200, `${asset} must be served`);
@@ -66,11 +66,11 @@ try {
   }
   assert.equal((await request('/workspaces/trailtile/src/ui/app.js', { method: 'HEAD' })).headers.get('cache-control'), 'no-cache');
   assert.equal((await request('/workspace-trailtile.webp', { method: 'HEAD' })).headers.get('content-type'), 'image/webp');
-  const filmPart = await request('/workspaces/trailtile/assets/guide/guide-wide.mp4', { headers: { Range: 'bytes=100-199' } });
-  assert.equal(filmPart.status, 206, 'films must be served in parts, or their chapters cannot be opened');
+  const filmPart = await request('/assets/medals/guides/01-overview.mp4', { headers: { Range: 'bytes=100-199' } });
+  assert.equal(filmPart.status, 206, 'films must be served in parts, or nobody can jump to a place in them');
   assert.match(filmPart.headers.get('content-range') || '', /^bytes 100-199\/\d{6,}$/u);
   assert.equal((await filmPart.arrayBuffer()).byteLength, 100);
-  assert.equal((await request('/workspaces/trailtile/assets/guide/guide-wide.mp4', { headers: { Range: 'bytes=99999999999-' } })).status, 416);
+  assert.equal((await request('/assets/medals/guides/01-overview.mp4', { headers: { Range: 'bytes=99999999999-' } })).status, 416);
   for (const unpublished of ['package.json', 'README.md', 'mcp/server.mjs', 'test/all.mjs']) assert.equal((await request(`/workspaces/trailtile/${unpublished}`)).status, 404, `${unpublished} of Trailtile must stay in the repository`);
 
   const canonical = await request('/workspaces/medals?qa=workflow&runtime=static');

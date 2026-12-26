@@ -1,11 +1,15 @@
 // A map described in words: place names and simple settings in, a finished design out.
 // The links that an assistant writes (#via=...) and the MCP server both use this file, so they understand the same words.
-import { blank, clean, STYLES, SHAPES, FRAMES, FONTS, PALETTES, ROLES, DETAIL, RESIN_PRINTERS } from './design.js';
-import { lookUp, widthFor, isBuilding, pool, routeOnFoot, trailInfo, trailLine, trailsIn, findTrails } from './data.js';
+import { blank, clean, roofIsEnough, BORDERS, STYLES, SHAPES, FRAMES, FONTS, SIGNS, PALETTES, ROLES, DETAIL, RESIN_PRINTERS, SMALLEST, LARGEST, setDetail } from './design.js';
+import { lookUp, isBuilding, spanOf, pool, routeOnFoot, trailInfo, trailLine, trailsIn, findTrails } from './data.js';
 import { plain } from './find.js';
 import { FLAGS, FLAG_ROLES, flagCode } from './flags.js';
-import { packRoute, lineLength, unpackRoute } from './route.js';
+import { inOne } from './printers.js';
+import { packRoute, lineLength, unpackRoute, parseTime } from './route.js';
 import { distM, decodeLine } from './geo.js';
+import { firstDesign, framed } from './looks.js';
+import { layout } from './layout.js';
+import { ARRANGEMENTS, arrange, arrangements, setShape, stepsOf, wholeOf } from './tiles.js';
 
 const PARTS = Object.keys(ROLES).filter(r => !(r in FLAG_ROLES));
 /**
@@ -18,22 +22,25 @@ export const WORDS = {
   trail: { say: 'A marked hiking trail by its name, for example "Tour du Mont Blanc". Add near if the name is common.' },
   near: { say: 'A place that helps to find the right via, trail or place when names are common.' },
   line: { list: true, say: 'The route as an encoded polyline with precision 5.' },
-  place: { say: 'A map around this place, without a route. It can be a mountain, a town or a single building, such as "Saint Elisabeth Cathedral, Košice".' },
+  place: { say: 'A map around this place, without a route. It can be a mountain, a town, a whole country, a region, a national park or a single building, such as "Saint Elisabeth Cathedral, Košice".' },
   width: { number: true, say: 'Kilometres shown across the map, down to 0.01 (10 metres) for a single house or a statue. Left out: the route fits nicely, or a width that suits the place.' },
+  border: { of: BORDERS, say: 'Only with a place that has a border, such as a country, a region or a national park: land = only that land rises like a relief out of a flat plate; line = its border is a raised line, and the land around it is there as well; none = without. Default: land, and line for an island state' },
+  neighbours: { of: ['on', 'off'], say: 'Only with border=line or none: on = the borders of the neighbouring countries are there as well, as thinner lines, off = without them. Default: on' },
   title: { say: 'Name on the frame. Left out: a peak, lake or town on the route.' },
-  subtitle: { say: 'Second, smaller line on the frame.' },
+  subtitle: { say: 'Second, smaller line on the frame. Left out: the country of a place, the town of a building, the height of a peak.' },
   km: { number: true, say: 'Distance to print, if it should differ from the measured one, for example the official 42.195.' },
   climb: { number: true, say: 'Metres climbed to print, if they should differ from the measured ones.' },
   time: { say: 'Finish time, like 4:05:30.' },
   date: { say: 'Date, like 2026-05-17.' },
   runs: { list: true, say: 'Several runs on the same route, each with a label and a time: "2024 4:12:07". They are all listed on the one frame.' },
-  style: { of: Object.keys(STYLES), say: `${Object.entries(STYLES).map(([k, v]) => `${k} = ${v.hint[0].toLowerCase()}${v.hint.slice(1)}`).join('; ')}. Left out: city where the print would show the houses, relief elsewhere.` },
-  palette: { of: PALETTES.map(p => p.id), say: `Colours: ${PALETTES.map(p => `${p.id} (${p.about})`).join(', ')}.` },
+  style: { of: Object.keys(STYLES), say: `${Object.entries(STYLES).map(([k, v]) => `${k} = ${v.hint[0].toLowerCase()}${v.hint.slice(1)}`).join('; ')}. Left out: city wherever people live and the print would show the houses, relief elsewhere.` },
+  palette: { of: PALETTES.map(p => p.id), say: `Colours: ${PALETTES.filter(p => !p.old).map(p => `${p.id} (${p.about})`).join(', ')}. Left out: one that suits this kind of map.` },
   colors: { list: true, say: `Single parts in other colours, such as "route:#ff3300". Parts: ${PARTS.join(', ')}.` },
-  filaments: { number: true, say: 'At most this many colours, 2 to 12. Fewer colours print faster and cost less.' },
+  filaments: { number: true, say: 'At most this many colours, 1 to 12. Fewer colours print faster and cost less.' },
   shape: { of: Object.keys(SHAPES), say: 'Outline of the piece. A poster has room for a height profile and more text. Default: hexagon' },
-  size: { number: true, say: 'Width in mm, 60 to 340: 80 fridge magnet, 120 small, 160 desk, 200 shelf, 250 large, 300 wall. Default: 200' },
-  detail: { of: Object.keys(DETAIL), say: 'standard = 0.4 mm nozzle, quick and cheaper, for mountains and big pieces. fine = 0.2 mm nozzle, shows small houses and narrow streets, takes about four times as long, for cities and small pieces. resin = for a resin (SLA) printer, the finest: the map in one colour with roofs, towers and windows; the route, the water and the parks are separate coloured parts from a filament printer that are glued in. Best for old towns, 1 to 2 km across.' },
+  size: { number: true, say: `Width in mm, any whole number from ${SMALLEST}: 80 fridge magnet, 120 small, 160 desk, 200 shelf, 250 large, 300 wall. The largest that fits on a Bambu Lab H2S: ${Object.entries(LARGEST).map(([k, v]) => `${v} for a ${k}`).join(', ')}. Default: 200` },
+  tiles: { of: ARRANGEMENTS, say: 'Several prints that lie side by side and make one larger picture; size is then the width of one of them. Hexagons: row2 = 2 side by side, row3 = 3 in a row, flower3 = 3 as a triangle, flower7 = 7 as a flower. Squares and posters: row2, row3, grid2 = 2 x 2, grid3x2 = 3 x 2, grid3 = 3 x 3. The map is spread over all of them, so everything on it gets larger; for more land give a larger width as well. Every tile is printed on its own. Default: one' },
+  detail: { of: Object.keys(DETAIL), say: 'standard = 0.4 mm nozzle, quick and cheaper, for mountains and big pieces. fine = 0.2 mm nozzle, shows small houses and narrow streets, takes about four times as long, for cities and small pieces. resin = for a resin (SLA) printer, the finest: the map in one colour with roofs, towers and windows; the route, the water and the parks are separate coloured parts from a filament printer that are glued in. Best for old towns, 1 to 2 km across. Default: fine' },
   gap: { number: true, say: 'Only with detail=resin: room around every glued-in part in mm, 0.05 to 0.4. Default: 0.15' },
   printer: { of: Object.keys(RESIN_PRINTERS), say: 'Only with detail=resin: the size of the resin printer, so that a big map is cut into pieces that fit. mars = small, saturn = medium, jupiter = big, whole = never cut. Default: saturn' },
   height: { number: true, say: 'Height of the mountains or buildings: 1 = normal, 0.3 to 2.5.' },
@@ -43,10 +50,12 @@ export const WORDS = {
   names: { list: true, say: 'Extra places to mark on the map.' },
   count: { number: true, say: 'How many names are chosen automatically, 0 to 30.' },
   hide: { list: true, say: 'Names that should not be shown.' },
+  signs: { of: Object.keys(SIGNS), say: `What carries the names on the map: ${Object.entries(SIGNS).map(([k, v]) => `${k} = ${v.hint[0].toLowerCase()}${v.hint.slice(1)}`).join('; ')}. Left out: low on city maps, plain on all others.` },
   lang: { say: 'Language of the names, two letters such as en, de or sk. Default: as on local maps.' },
   frame: { of: Object.keys(FRAMES), say: `${Object.entries(FRAMES).map(([k, v]) => `${k} = ${v.hint[0].toLowerCase()}${v.hint.slice(1)}`).join('; ')}. Default: text` },
   font: { of: Object.keys(FONTS), say: 'Letters on the frame: clear, sign (like trail signs), round, slab, bib (like race numbers). Default: clear' },
-  facts: { list: true, say: 'Numbers on the frame and their order, any of: km, climb, pace, time, date.' },
+  caps: { of: ['capitals', 'written'], say: 'Texts on the frame only in capitals, or exactly as they are written. Left out: what suits the letters.' },
+  facts: { list: true, say: 'Numbers on the frame and their order, any of: km, climb, pace, time, date, and coords, the latitude and longitude of a map without a route.' },
   units: { of: ['km', 'mi'], say: 'Default: km' },
   format: { of: ['point', 'comma'], say: 'How numbers and dates are written on the frame: point = 26.3 KM, 5 APR 2026; comma = 26,3 KM, 5. 4. 2026, as in most of Europe. Default: point' },
   flag: { say: `Flag of a country on the frame, in its own colours: the name of the country or its code. Left out: no flag. There are ${Object.keys(FLAGS).join(', ')}.` },
@@ -58,7 +67,7 @@ export const WORDS = {
 const list = v => (Array.isArray(v) ? v : String(v ?? '').split('|')).map(s => String(s).trim()).filter(Boolean);
 const number = (v, what) => { const n = Number(String(v).replace(',', '.').replace(/[^\d.+-]/g, '')); if (!Number.isFinite(n)) throw new Error(`"${v}" is not a number (${what}).`); return n; };
 const oneOf = (v, o, what) => { const s = String(v).trim().toLowerCase(), keys = Array.isArray(o) ? o : Object.keys(o); const hit = keys.find(k => k === s) || keys.find(k => o[k]?.label?.toLowerCase() === s || String(o[k]).toLowerCase() === s); if (!hit) throw new Error(`"${v}" is not a ${what}. Choose from: ${keys.join(', ')}.`); return hit; };
-export const seconds = v => { const t = String(v).trim().toLowerCase(), h = /^(\d+)\s*h(?:\s*(\d{1,2}))?\s*(?:m|min)?(?:\s*(\d{1,2})\s*s)?$/.exec(t), c = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(t); if (h) return +h[1] * 3600 + (+h[2] || 0) * 60 + (+h[3] || 0); if (c) return (+c[1] || 0) * 3600 + +c[2] * 60 + +c[3]; throw new Error(`"${v}" is not a time. Write it like 4:05:30.`); };
+export const seconds = (v, km) => { const s = parseTime(v, km); if (s == null) throw new Error(`"${v}" is not a time. Write it like 4:05:30.`); return s; };
 const coords = s => { const m = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(s); return m && Math.abs(m[1]) <= 85 && Math.abs(m[2]) <= 180 ? { name: '', lat: +m[1], lon: +m[2], detail: 'coordinates' } : null; };
 const at = p => [p.lon, p.lat], far = (a, b) => distM(at(a), at(b));
 const label = p => p.name ? `${p.name}${p.detail && p.detail !== 'coordinates' ? `, ${p.detail}` : ''}` : `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`;
@@ -89,9 +98,13 @@ async function findTrail(name, middle, signal) {
   const long = await pool(same.slice(0, 6), 2, async t => ({ ...t, of: same.length, metres: (await trailInfo(t.id, { signal }).catch(() => null))?.length || 0 })); return long.reduce((a, b) => b.metres > a.metres ? b : a);
 }
 
-/** {design, notes: [what was understood], places}. on(text, 0..1) reports progress. speak: the language for the names of the places. */
-export async function designFrom(q, { on = () => {}, base = null, signal, speak: lang } = {}) {
-  const known = Object.keys(WORDS), odd = Object.keys(q).filter(k => !known.includes(k) && q[k] !== undefined && q[k] !== ''), notes = [], b = blank(), d = structuredClone(base || b);
+/**
+ * {design, notes: [what was understood], places, guess}. on(text, 0..1) reports progress. base: the map to change; without it a new one is made, see firstDesign(). start: a recorded run for the new map, {route, title, runs}.
+ * speak: the language for the names of the places. guess: whether the style still has to be found out, because the map data did not come in time.
+ */
+export async function designFrom(q, { on = () => {}, base = null, start = null, signal, speak: lang } = {}) {
+  const known = Object.keys(WORDS), odd = Object.keys(q).filter(k => !known.includes(k) && q[k] !== undefined && q[k] !== ''), notes = []; let d = structuredClone(base || blank()), guess = false;
+  const laid = stepsOf(d); if (laid.length > 1 && ['place', 'via', 'trail', 'line', 'width'].some(k => k in q)) d.tiles = [[0, 0]];      // width and place speak of the whole picture: it is chosen for one tile and laid out again below
   const none = k => k in q && q[k] !== undefined && q[k] !== null && /^\s*-?\s*$/.test(String(q[k])), has = k => q[k] !== undefined && q[k] !== null && !none(k);      // '' or '-' takes something away again
   if (odd.length) notes.push(`Not understood: ${odd.join(', ')}.`);
   let lines = null, middle = null, places = [];
@@ -109,39 +122,47 @@ export async function designFrom(q, { on = () => {}, base = null, signal, speak:
     if (!t) throw new Error(`No marked trail called "${q.trail}" was found${middle ? ` near ${middle.name}` : ''}. Describe the route with "via" instead.`);
     on('Loading the trail', 0.4); lines = await trailLine(t.id, { signal }); if (!lines.length) throw new Error(`The line of "${t.name || q.trail}" could not be loaded.`); if (!has('title') && !d.title && t.name) d.title = t.name; notes.push(`Trail: ${t.name || t.id}, ${Math.round(lines.reduce((s, l) => s + lineLength(l), 0) / 100) / 10} km${t.of > 1 ? `, the longest of ${t.of} with this name` : ''}`);
   } else if (has('line')) { lines = list(q.line).map(s => decodeLine(s)).filter(l => l.length > 1); if (!lines.length) throw new Error('The "line" could not be read. It has to be an encoded polyline with precision 5.'); }
-  if (lines) { d.route = packRoute(lines, { km: Math.round(lines.reduce((s, l) => s + lineLength(l), 0) / 10) / 100, climb: null, seconds: null, date: null, ele: null }); d.area = null; d.zoom = 1; d.names = { ...d.names, on: {}, move: {}, like: has('via') ? [...new Set([...places.map(p => p.name), ...list(q.via).filter(n => !coords(n)).map(n => n.split(',')[0].trim())])].filter(Boolean) : [] }; }
+  // a new map: everything that is not said is chosen to suit the place or the route
+  const begin = async what => { const set = base ? { shape: base.shape, size: base.size, detail: base.detail } : {}; if (has('style')) set.style = oneOf(q.style, STYLES, 'style'); if (has('shape')) set.shape = oneOf(q.shape, SHAPES, 'shape'); if (has('detail')) set.detail = oneOf(q.detail, DETAIL, 'detail level'); if (has('size')) set.size = number(q.size, 'size'); on('Looking at the land', 0.5); const r = await firstDesign({ title: d.title, ...what }, { set, maker: !lang || lang === 'en' ? '' : lang, signal }), o = await r.late?.catch(() => null); d = o ? framed(r.design, o) : r.design; guess = !r.sure && !set.style; };      // nobody sees the map yet, so there is time to wait for the outline of a country
+  if (start && !base) await begin(start); else if (lines && !base) await begin({ lines });
+  if (lines) { if (base) d.route = packRoute(lines, { km: Math.round(lines.reduce((s, l) => s + lineLength(l), 0) / 10) / 100, climb: null, seconds: null, date: null, ele: null }); if (base) { d.area = null; d.zoom = 1; d.border = null; } d.names = { ...d.names, on: {}, move: {}, like: has('via') ? [...new Set([...places.map(p => p.name), ...list(q.via).filter(n => !coords(n)).map(n => n.split(',')[0].trim())])].filter(Boolean) : [] }; }
 
   if (has('place')) {
     on('Looking up the place', 0.2); const [p] = await findPlaces([String(q.place)], { near: middle && at(middle), signal, lang }); places.push(p);
-    const w = has('width') ? number(q.width, 'width') * 1000 : widthFor(p, { size: has('size') ? number(q.size, 'size') : d.size, detail: q.detail || d.detail, style: q.style || d.style }); d.area = { center: at(p), width: w }; if (!has('style') && !base && isBuilding(p)) d.style = 'city'; if (!has('title') && !d.title) d.title = p.name; notes.push(`Map around ${label(p)}, ${w < 1000 ? `${Math.round(w)} m` : `${Math.round(w / 100) / 10} km`} wide`);
+    const w = has('width') ? number(q.width, 'width') * 1000 : 0, was = d; await begin({ place: p, width: w }); if (base) { d = { ...was, area: d.area, border: d.border, frame: d.border || was.border ? { ...was.frame, facts: d.frame.facts } : was.frame, title: was.title || p.name, style: ['city', 'relief'].includes(was.style) ? d.style : was.style }; guess = false; } const wide = d.area.width; notes.push(`Map around ${label(p)}, ${wide < 1000 ? `${Math.round(wide)} m` : `${Math.round(wide / 100) / 10} km`} wide`);
   } else if (has('width') && (d.route || d.area)) {
     const w = number(q.width, 'width') * 1000; if (d.area) d.area.width = w; else { const { layout } = await import('./layout.js'), c = clean({ ...d, zoom: 1 }), L = layout(c); d.area = { center: L.center, width: w }; }
   }
+  if (none('border') && d.border) d.border.as = 'none'; if (has('border')) { const as = oneOf(q.border, BORDERS, 'way to show a border'); if (d.border) d.border.as = as; else if (as !== 'none') notes.push('This map has no border to show. For that "place" has to be a country, a region or a national park.'); }
+  if (has('neighbours')) { const on = oneOf(q.neighbours, WORDS.neighbours.of, 'choice for the neighbours') === 'on'; if (typeof d.border?.near === 'boolean') { d.border.near = on; if (on && !has('border') && d.border.as === 'land') d.border.as = 'line'; } else if (on) notes.push('There are no borders of neighbours to show on this map.'); }
   if (!d.route && !d.area) throw new Error('Say what the map should show: "via" for a route through places, "trail" for a marked trail, or "place" for an area.');
 
   if (base) { for (const k of ['title', 'subtitle']) if (none(k)) d[k] = ''; if (none('message')) d.message = ''; if (none('runs')) d.frame.runs = []; if (none('flag')) d.frame.flag = ''; if (none('colors')) d.colors = {}; if (none('names')) d.names.own = []; if (none('mark')) d.marks = []; if (none('tourist')) d.tour = { ...d.tour, on: false }; if (none('hide')) d.names.hide = []; if (none('count')) d.names.count = null; if (none('lang')) d.names.lang = ''; if (none('filaments')) d.maxColors = 0; if (d.route) { if (none('time')) d.route.seconds = null; if (none('date')) d.route.date = null; } if (none('width')) { d.zoom = 1; if (d.route) d.area = null; } }
   if (has('title')) d.title = String(q.title); if (has('subtitle')) d.subtitle = String(q.subtitle);
-  if (d.route) { const drawn = d.route.km; if (has('km')) d.route.km = number(q.km, 'km'); if (has('km') && !has('climb') && !has('facts') && drawn && Math.abs(d.route.km / drawn - 1) > 0.2) { d.frame.facts = d.frame.facts.filter(f => f !== 'climb'); notes.push(`The line drawn is ${Math.round(drawn * 10) / 10} km long, so its climb would not fit ${d.route.km} km. It was left off the frame; give "climb" to print one.`); } if (has('climb')) d.route.climb = number(q.climb, 'climb'); if (has('time')) d.route.seconds = seconds(q.time); if (has('date')) { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(q.date).trim()); if (!m) throw new Error(`"${q.date}" is not a date. Write it like 2026-05-17.`); d.route.date = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; } }
+  if (d.route) { const drawn = d.route.km; if (has('km')) d.route.km = number(q.km, 'km'); if (has('km') && !has('climb') && !has('facts') && drawn && Math.abs(d.route.km / drawn - 1) > 0.2) { d.frame.facts = d.frame.facts.filter(f => f !== 'climb'); notes.push(`The line drawn is ${Math.round(drawn * 10) / 10} km long, so its climb would not fit ${d.route.km} km. It was left off the frame; give "climb" to print one.`); } if (has('climb')) d.route.climb = number(q.climb, 'climb'); if (has('time')) d.route.seconds = seconds(q.time, d.route.km); if (has('date')) { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(q.date).trim()); if (!m) throw new Error(`"${q.date}" is not a date. Write it like 2026-05-17.`); d.route.date = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; } }
   if (has('runs')) d.frame.runs = list(q.runs).map(r => { const m = /^(.*?)\s+(\d{1,3}(?::\d{2}){1,2}|\d{1,2}\s?h(?:\s?\d{1,2})?(?:\s?m(?:in)?)?)$/i.exec(r); return m ? [m[1].trim(), m[2].trim()] : [r, '']; });
-  if (has('style')) d.style = oneOf(q.style, STYLES, 'style'); if (has('shape')) d.shape = oneOf(q.shape, SHAPES, 'shape'); if (has('detail')) d.detail = oneOf(q.detail, DETAIL, 'detail level'); if (has('gap')) d.resin.gap = number(q.gap, 'gap'); if (has('printer')) d.resin.printer = oneOf(q.printer, RESIN_PRINTERS, 'resin printer'); if (has('size')) d.size = number(q.size, 'size');
+  if (has('style')) d.style = oneOf(q.style, STYLES, 'style'); if (laid.length > 1 && d.tiles.length < 2) arrange(d, laid, 'finer'); if (has('shape')) setShape(d, oneOf(q.shape, SHAPES, 'shape')); if (has('detail')) { if (!base) d.detail = 'fine'; setDetail(d, oneOf(q.detail, DETAIL, 'detail level')); } if (has('gap')) d.resin.gap = number(q.gap, 'gap'); if (has('printer')) d.resin.printer = oneOf(q.printer, RESIN_PRINTERS, 'resin printer'); if (has('size')) d.size = number(q.size, 'size');
+  if (has('tiles') || none('tiles')) { const id = none('tiles') ? 'one' : oneOf(q.tiles, ARRANGEMENTS, 'arrangement of tiles'); if (d.shape === 'circle' && id !== 'one') throw new Error('Circles do not touch along a side, so a circle stays on its own. Choose another shape for several tiles.'); if (d.shape !== 'circle' && !arrange(d, id, 'finer')) throw new Error(`"${id}" does not fit the shape ${d.shape}. Choose from: ${arrangements(d).map(a => a.id).join(', ')}.`); }
+  if (has('width') && d.area && stepsOf(d).length > 1) d.area.width = number(q.width, 'width') * 1000 * d.size / wholeOf(d).w;
   if (has('palette')) { d.palette = oneOf(q.palette, Object.fromEntries(PALETTES.map(p => [p.id, p])), 'palette'); d.colors = {}; }
   if (has('colors')) for (const c of (typeof q.colors === 'object' && !Array.isArray(q.colors) ? Object.entries(q.colors).map(e => e.join(':')) : list(q.colors))) { const m = /^\s*(\w+)\s*[:=]\s*#?([0-9a-f]{6})\s*$/i.exec(c); if (!m || !(m[1] in ROLES)) throw new Error(`"${c}" is not a colour. Write it like route:#ff3300. Parts: ${PARTS.join(', ')}.`); d.colors[m[1]] = '#' + m[2].toLowerCase(); }
   if (has('filaments')) d.maxColors = number(q.filaments, 'filaments'); if (has('height')) d.height = number(q.height, 'height'); if (has('turn')) d.turn = number(q.turn, 'turn'); if (has('trim')) d.trim = number(q.trim, 'trim');
   if (has('count')) d.names.count = number(q.count, 'count'); if (has('lang')) d.names.lang = String(q.lang).trim().toLowerCase().slice(0, 2);
-  if (has('frame')) d.frame.style = oneOf(q.frame, FRAMES, 'frame'); if (has('font')) d.frame.font = oneOf(q.font, FONTS, 'font'); if (has('facts')) d.frame.facts = list(String(q.facts).replace(/,/g, '|')).map(f => oneOf(f, ['km', 'climb', 'pace', 'time', 'date'], 'number for the frame'));
-  if (has('flag')) { const f = flagCode(q.flag); if (!f) throw new Error(`There is no flag for "${q.flag}". Choose from: ${Object.values(FLAGS).map(v => v[0]).join(', ')}.`); d.frame.flag = f; if (d.frame.style !== 'text') notes.push('The flag only shows on a frame with text.'); }
+  if (has('frame')) d.frame.style = oneOf(q.frame, FRAMES, 'frame'); if (has('font')) d.frame.font = oneOf(q.font, FONTS, 'font'); if (has('caps')) d.frame.caps = oneOf(q.caps, ['capitals', 'written'], 'way to write the texts') === 'capitals'; if (has('signs')) d.names.sign = oneOf(q.signs, SIGNS, 'kind of sign'); if (has('facts')) d.frame.facts = list(String(q.facts).replace(/,/g, '|')).map(f => oneOf(f, ['km', 'climb', 'pace', 'time', 'date', 'coords'], 'number for the frame'));
+  if (has('flag')) { const f = flagCode(q.flag); if (!f) throw new Error(`There is no flag for "${q.flag}". Choose from: ${Object.values(FLAGS).map(v => v[0]).join(', ')}.`); d.frame.flag = f; if (['slim', 'none'].includes(d.frame.style)) notes.push('The flag only shows on a frame with text.'); }
   if (has('units')) d.units = oneOf(q.units, ['km', 'mi'], 'unit'); if (has('format')) d.comma = oneOf(q.format, ['point', 'comma'], 'format') === 'comma'; if (has('back')) d.back = oneOf(q.back, ['nail', 'magnets', 'stand', 'plain'], 'back'); if (has('message')) d.message = String(q.message);
   if (has('names')) {
     on('Looking up the names', 0.7); const c = d.area?.center || unpackRoute(d.route).flat().at(0), found = await pool(list(q.names), 2, async n => { try { return [n, (await findPlaces([n], { near: c, signal, lang }))[0]]; } catch { return [n, null]; } });
-    for (const [n, p] of found) if (p && distM(c, at(p)) < 400000) d.names.own.push({ id: Math.random().toString(36).slice(2, 8), text: coords(n) ? n : p.name || n, lon: p.lon, lat: p.lat, kind: 'dot' }); else notes.push(`"${n}" was not found near this map, so it is not marked.`);
+    for (const [n, p] of found) if (p && distM(c, at(p)) < Math.max(400000, d.border ? d.area.width : 0)) d.names.own.push({ id: Math.random().toString(36).slice(2, 8), text: coords(n) ? n : p.name || n, lon: p.lon, lat: p.lat, kind: 'dot' }); else notes.push(`"${n}" was not found near this map, so it is not marked.`);
   }
   if (has('mark')) {
     on('Looking up the buildings', 0.8); const c = d.area?.center || unpackRoute(d.route).flat().at(0), { buildingAt } = await import('./osm.js'), wish = list(q.mark).map(v => { const m = /^(.*?)\s+x\s*(\d+(?:[.,]\d+)?)$/i.exec(v); return m ? [m[1].trim(), number(m[2], 'mark')] : [v, 1]; });
-    const found = await pool(wish, 2, async ([n]) => { try { const [p] = await findPlaces([n], { near: c, signal, lang }); if (!p || distM(c, at(p)) > 100000) return null; if (p.id && isBuilding(p)) return { id: p.id, at: at(p), name: p.name }; const b = await buildingAt(p.lon, p.lat, { signal, reach: 60, sure: true }); return b && { id: b.id, at: b.at, name: b.name || (coords(n) ? '' : p.name) }; } catch (e) { return e.silent ? 0 : null; } });
-    found.forEach((b, i) => { if (b) d.marks = [...(d.marks || []).filter(m => m.id !== b.id), { ...b, big: wish[i][1] }]; else notes.push(b === 0 ? `"${wish[i][0]}" could not be looked up, because the map server does not answer right now. Try again in a few minutes.` : `"${wish[i][0]}" was not found as a building near this map, so it is not marked.`); });
+    const found = await pool(wish, 2, async ([n]) => { try { const [p] = await findPlaces([n], { near: c, signal, lang }); if (!p || distM(c, at(p)) > 100000) return null; if (p.id && isBuilding(p)) return { id: p.id, at: at(p), name: p.name, size: spanOf(p), h: 9 }; const b = await buildingAt(p.lon, p.lat, { signal, reach: 60, sure: true }); return b && { id: b.id, at: b.at, name: b.name || (coords(n) ? '' : p.name), size: b.size, h: b.h }; } catch (e) { return e.silent ? 0 : null; } });
+    const scale = found.some(Boolean) ? layout(clean(d)).scale : 0; found.forEach((b, i) => { if (b) { const { size, h, ...m } = b, big = wish[i][1]; d.marks = [...(d.marks || []).filter(o => o.id !== b.id), { ...m, big, roof: roofIsEnough(d, { size, h }, scale * big) }]; } else notes.push(b === 0 ? `"${wish[i][0]}" could not be looked up, because the map server does not answer right now. Try again in a few minutes.` : `"${wish[i][0]}" was not found as a building near this map, so it is not marked.`); });
   }
   if (has('tourist')) { const v = String(q.tourist).trim().toLowerCase(); d.tour = { ...d.tour, on: !/^(off|no|false|0)$/.test(v), ...(/^\d/.test(v) && +v.replace(',', '.') >= 1 ? { big: number(v, 'tourist') } : {}) }; }
   if (has('hide')) { const gone = list(q.hide), low = new Set(gone.map(h => h.toLowerCase())); d.names.own = d.names.own.filter(o => !low.has(o.text.toLowerCase())); d.names.hide = [...new Set([...(d.names.hide || []), ...gone])]; }
   if (has('names')) { const back = new Set(list(q.names).map(n => n.toLowerCase())); d.names.hide = (d.names.hide || []).filter(h => !back.has(h.toLowerCase())); }
-  on('Building the map', 0.9); return { design: clean(d), notes, places: places.map(p => ({ name: p.name, detail: p.detail, lat: p.lat, lon: p.lon })), guess: !has('style') && !base };
+  if (d.maxColors === 1) { inOne(d); d.maxColors = 0; }
+  on('Building the map', 0.9); return { design: clean(d), notes, places: places.map(p => ({ name: p.name, detail: p.detail, lat: p.lat, lon: p.lon })), guess };
 }

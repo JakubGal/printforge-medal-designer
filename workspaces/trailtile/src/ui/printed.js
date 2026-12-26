@@ -8,6 +8,8 @@ import { el, icon, narrow, save, svg, toast } from './dom.js';
 import { num, tx } from './lang.js';
 import { slug } from '../core/files.js';
 import { Studio, Still, settled } from './studio.js';
+import { pickTile } from './tiles.js';
+import { tilesOf } from '../core/tiles.js';
 
 const few = () => (navigator.deviceMemory || 8) <= 4 || /Android|iPhone|iPad/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)), calm = matchMedia('(prefers-reduced-motion: reduce)'), rad = Math.PI / 180;
 const FOV = 24, ease = f => f * f * (3 - 2 * f), keep = (v, a, b) => Math.max(a, Math.min(b, v)), nap = ms => new Promise(ok => setTimeout(ok, ms));
@@ -42,25 +44,32 @@ class Printed {
     this.bar = el('i'); this.what = el('span'); this.busy = el('div.shot-busy', { role: 'status' }, this.what, el('div', this.bar)); this.info = el('p');
     this.range = el('input', { type: 'range', id: 'shot-layer', min: 1, max: 1, value: 1, oninput: () => { this.playing = false; this.at(+this.range.value); } }); this.out = el('output', { for: 'shot-layer' }); this.play = b('play', tx('Watch it being printed'), () => this.grow()); this.shoot = el('button.sign', { type: 'button', onclick: () => this.keep() }, el('span', tx('Save picture')));
     this.tools = el('div.shot-tools', { hidden: true }, el('div.views', { role: 'group', 'aria-label': tx('View') }, b('whole', tx('Whole piece'), () => this.fly('whole')), b('above', tx('From above'), () => this.fly('above')), b('close_up', tx('Close-up'), () => this.fly('close'))), el('div.shot-layer', this.play, el('div', el('div', el('label', { for: 'shot-layer' }, tx('Layer')), this.out), this.range)), this.shoot);
-    this.box = el('dialog.shot', { 'aria-label': tx('As printed'), oncancel: e => { e.preventDefault(); this.close(); } }, this.canvas, el('div.shot-top', el('div', el('h2', tx('As printed')), this.info), el('button.icon.solid', { type: 'button', title: tx('Close'), 'aria-label': tx('Close'), onclick: () => this.close() }, icon('close'))), this.busy, this.tools);
-    this.app.viewer?.picture(960, Math.round(960 * innerHeight / innerWidth), 'start', 'image/jpeg').then(b => { if (this.closed || !b) return; this.was = URL.createObjectURL(b); this.box.style.setProperty('--was', `url(${this.was})`); }).catch(() => {});      // the map as it was, out of focus, until there is something to photograph
+    this.box = el('dialog.shot', { 'aria-label': tx('As printed'), oncancel: e => { e.preventDefault(); this.close(); } }, this.canvas, el('div.shot-top', el('div', el('h2', tx('As printed')), this.info), this.app.ways?.('printed'), el('button.icon.solid', { type: 'button', title: tx('Close'), 'aria-label': tx('Close'), onclick: () => this.close() }, icon('close'))), this.busy, this.tools);
+    this.app.viewer?.picture(Math.min(1600, innerWidth * 1.5 | 0), Math.min(1600, innerWidth * 1.5 | 0) * innerHeight / innerWidth | 0, 'start', 'image/jpeg').then(b => { if (this.closed || !b) return; this.was = URL.createObjectURL(b); this.box.style.setProperty('--was', `url(${this.was})`); }).catch(() => {});      // the map as it was, out of focus, until there is something to photograph
     document.body.append(this.box); this.box.showModal(); this.canvas.focus({ preventScroll: true }); history.pushState({ ...history.state, shot: true }, ''); this.left = () => { if (!history.state?.shot) this.close(); }; addEventListener('popstate', this.left);      // "back" on a phone leaves this view, not the page
     this.start().then(() => this.fine(this), e => { this.bad(e); if (this.closed) return; if (e.name !== 'AbortError') { console.error(e); toast(e.text || tx('This view could not be opened. Reload the page and try again.'), { bad: true }); } this.close(); });
   }
   say(text, f = 0) { this.busy.hidden = text === null; if (text !== null) { if (text) this.what.textContent = text; this.bar.style.transform = `scaleX(${keep(f, 0.03, 1)})`; } }
   close() {
-    if (this.closed) return; this.closed = true; this.playing = false; this.end.abort(); cancelAnimationFrame(this.loop); this.watch?.disconnect(); this.ctl?.dispose(); this.still?.free(); this.studio?.free(); this.box.close(); this.box.remove(); URL.revokeObjectURL(this.was); removeEventListener('popstate', this.left); if (history.state?.shot) history.back(); if (window.trailtile?.printed === this) delete window.trailtile.printed;
+    if (this.closed) return; this.closed = true; this.playing = false; this.end.abort(); this.turn?.abort(); cancelAnimationFrame(this.loop); this.watch?.disconnect(); this.ctl?.dispose(); this.still?.free(); this.studio?.free(); this.box.close(); this.box.remove(); URL.revokeObjectURL(this.was); removeEventListener('popstate', this.left); if (history.state?.shot) history.back(); if (window.trailtile?.printed === this) delete window.trailtile.printed;
   }
   lost() { if (this.closed) return; const text = tx('The 3D view was stopped by the browser. Reload the page.'); if (this.busy.hidden) { toast(text, { bad: true }); this.close(); } else this.gone = Object.assign(new Error('lost'), { text }); }
 
-  /** Gets the solids of the print file, shows them growing while they are cut into lines, and then the lines themselves. */
   async start() {
-    const { signal } = this.end, check = () => { signal.throwIfAborted(); if (this.gone) throw this.gone; }, key = JSON.stringify(this.d); this.say(tx('Preparing the print file')); await frame(); check();
-    let S; try { S = this.studio = new Studio(this.canvas, { few: this.few }); } catch (e) { console.error(e); throw Object.assign(e, { text: tx('Your browser cannot show 3D here. Turn on hardware acceleration or try another browser.') }); } this.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost(); });
-    const again = last?.key === key ? last : null, p = this.p = again?.p || (await this.app.engine.ask('pieces', { design: this.d }, (t, f) => { if (!this.closed) this.say(t, f * 0.4); }).catch(e => { throw Object.assign(e, { text: e.message }); })).print; check();
-    S.load(p); this.range.max = p.levels.length; const n = p.levels.length, h = num(p.layer, 2); this.info.textContent = p.resin ? tx('{n} layers of {h} mm in resin, coloured parts in lines', { n, h }) : tx('{n} layers of {h} mm, {w} mm nozzle', { n, h, w: num(p.nozzle, 1) }); this.move(); this.fit(); this.watch = new ResizeObserver(() => this.fit()); this.watch.observe(this.canvas); this.tick = this.tick.bind(this); this.loop = requestAnimationFrame(this.tick);
+    this.say(tx('Preparing the print file')); await frame(); this.end.signal.throwIfAborted(); const all = tilesOf(this.d);
+    if (all.length > 1) { this.tile = all[0].id; this.pick = pickTile(this.d, 'radio', t => tx('Tile {name}', { name: t.name }), t => { if (t.id === this.tile) return; this.tile = t.id; this.pick.show(t.id); this.playing = false; this.load().catch(e => { if (e.name === 'AbortError' || this.closed) return; console.error(e); toast(e.text || e.message, { bad: true }); this.close(); }); }, this.tile); this.box.insertBefore(el('div.shot-pick', this.pick.box), this.busy); }
+    try { this.studio = new Studio(this.canvas, { few: this.few }); } catch (e) { console.error(e); throw Object.assign(e, { text: tx('Your browser cannot show 3D here. Turn on hardware acceleration or try another browser.') }); } this.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost(); });
+    const table = this.app.viewer?.U.uTable.value; if (table) this.studio.U.uTable.value.set(table.r, table.g, table.b).multiplyScalar(0.92);      // the table of the 3D view: light under a dark piece, deeper and warmer under a white one
+    await this.load();
+  }
+  /** Gets the solids of the print file, shows them while they are cut into lines, and then the lines themselves. Of a picture of several tiles one tile. */
+  async load() {
+    this.turn?.abort(); const { signal } = this.turn = new AbortController(), check = () => { signal.throwIfAborted(); if (this.gone) throw this.gone; }, S = this.studio, { tile } = this, key = JSON.stringify([this.d, tile]); check(); this.say(tx('Preparing the print file'), 0.02);
+    const again = last?.key === key ? last : null, p = again?.p || (await this.app.engine.ask('pieces', { design: this.d, tile }, (t, f) => { if (!signal.aborted) this.say(t, f * 0.4); }).catch(e => { throw Object.assign(e, { text: e.message }); })).print; check();
+    this.p = p; S.load(p); this.range.max = p.levels.length; const n = p.levels.length, h = num(p.layer, 2); this.info.textContent = p.resin ? tx('{n} layers of {h} mm in resin, coloured parts in lines', { n, h }) : tx('{n} layers of {h} mm, {w} mm nozzle', { n, h, w: num(p.nozzle, 1) }); if (this.cam) { this.free = false; this.view = {}; this.fit(); } else { this.move(); this.fit(); this.watch = new ResizeObserver(() => this.fit()); this.watch.observe(this.canvas); this.tick = this.tick.bind(this); this.loop = requestAnimationFrame(this.tick); }
     if (again) S.lines(copy(again.lines)); else {
-      this.at(1); const on = f => { this.at(Math.max(1, f * n)); this.say(tx('Slicing it into layers and lines'), 0.4 + f * 0.57); }; on(0); const lines = await cut(p, on, signal); check(); last = this.few ? null : { key, p, lines: copy(lines) }; S.lines(lines);
+      this.at(n); const on = f => { if (!signal.aborted) this.say(tx('Slicing it into layers and lines'), 0.4 + f * 0.57); }; on(0);      // the finished piece stands there from the beginning
+      const lines = await cut(p, on, signal); check(); last = this.few ? null : { key, p, lines: copy(lines) }; S.lines(lines);
     }
     this.at(n); this.say(null); this.tools.hidden = false; this.fit();
   }
@@ -77,7 +86,7 @@ class Printed {
   spec() { const d = this.cam.position.clone().sub(this.ctl.target), dist = d.length(); return { az: Math.atan2(d.x, -d.y) / rad, tilt: Math.asin(d.z / dist) / rad, dist, at: this.ctl.target.toArray() }; }
   /** Where the camera has to be so that the piece fits between the title and the buttons. */
   room(v) {
-    const h = this.canvas.clientHeight || 1, w = this.canvas.clientWidth || 1, S = this.studio; if (h > w) v = { tilt: 58, ...v }; if (v.dist) return S.camera(v, w / h); const t = narrow.matches ? 64 : 24, b = narrow.matches ? 148 : 92, use = Math.max(h * 0.4, h - t - b), C = S.camera({ fill: 0.94, ...v }, w / use), far = C.dist * h / use, low = C.up.clone().multiplyScalar((t - b) / h * C.f * far);
+    const h = this.canvas.clientHeight || 1, w = this.canvas.clientWidth || 1, S = this.studio; if (h > w) v = { tilt: 58, ...v }; if (v.dist) return S.camera(v, w / h); const t = narrow.matches ? 64 : 74, b = narrow.matches ? 148 : 92, use = Math.max(h * 0.4, h - t - b), C = S.camera({ fill: 0.94, ...v }, w / use), far = C.dist * h / use, low = C.up.clone().multiplyScalar((t - b) / h * C.f * far);
     C.goal.add(low); C.eye.copy(C.goal).addScaledVector(C.dir, far); return C;
   }
   put(eye, goal) { this.ctl.target.copy(goal); this.cam.position.copy(eye); this.ctl.update(); this.dirty = true; }

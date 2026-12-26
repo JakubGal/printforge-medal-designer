@@ -1,5 +1,5 @@
 // Where the running apps keep the list of runs, or the button that saves them, on their websites. Each of them asks for its login first.
-// Used by the window "Find my run" and by go.html, so this file must stay free of everything else.
+// Used by the window "Bring your run" and by go.html, so this file must stay free of everything else.
 export const LISTS = {
   strava: 'https://www.strava.com/athlete/training',
   garmin: 'https://connect.garmin.com/app/activities',

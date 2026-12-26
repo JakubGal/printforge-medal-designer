@@ -1,10 +1,11 @@
-// The running apps and watches that a run can come from, and where each of them saves it as a file. The window "Find my run" (findrun.js) shows these steps.
+// The running apps and watches that a run can come from, and where each of them saves it as a file. The window "Bring your run" (findrun.js) shows these steps.
 //   watch  the name in the list of watches; without it, the name stands in the list of apps
 //   web    steps on the website; the button above them opens the right page there (addresses.js). list: the runs are on that page
 //   app    steps in the app on the phone. Where there are both, a computer shows `web` and a phone shows `app`
 //   ways   for an app that saves no file at all: what works instead, [title, text, what the button does]
 //   intro  a sentence before the steps      first   a hint for the first step      end   a hint where the file is chosen
 //   place  where the phone keeps the file   send    how it gets to a computer, where an email will not do
+//   file   what the file is called          late    it comes days later, so nobody waits for it here
 //   tip    one more line for the part "Not working?", [title, text]
 //   synced the app can send its runs to Strava, which saves files too
 // A step is [text, drawing, hint]. The words in quotes are the ones that the apps themselves use in English. Checked in December 2026, mostly with the help pages of the apps;
@@ -18,7 +19,7 @@ const store = (id, name) => el('a', { href: `https://apps.apple.com/app/id${id}`
 
 export const SOURCES = [
   {
-    id: 'strava', name: 'Strava', list: true,
+    id: 'strava', name: 'Strava', list: true, file: 'Morning_Run.gpx',
     web: [open, [tx('{Tap} the three dots on the left, then \u201cExport GPX\u201d', { Tap }), () => menu('left', 'dots', ['Export Original', 'Export GPX'])]],
   }, {
     id: 'nike', name: 'Nike Run Club',
@@ -28,7 +29,7 @@ export const SOURCES = [
       [tx('Your next runs: connect Strava'), tx('In the Nike app: your picture, \u201cSettings\u201d, \u201cPartners\u201d, \u201cStrava\u201d. From then on Strava has a file of every new run.')],
     ],
   }, {
-    id: 'adidas', name: 'adidas Running',
+    id: 'adidas', name: 'adidas Running', late: true,
     intro: tx('adidas Running saves only all of your runs together, and sends them by email.'),
     first: tx('This old website is being closed. If it does not open any more, draw your route instead.'),
     web: [[tx('{Tap} \u201cAccount & Data\u201d on the left, then \u201cExport Data\u201d', { Tap })], [tx('Wait for the email and download the ZIP file'), null, tx('It can take five days, sometimes longer.')]],
@@ -59,7 +60,7 @@ export const SOURCES = [
   },
 
   {
-    id: 'garmin', name: 'Garmin Connect', watch: 'Garmin', list: true,
+    id: 'garmin', name: 'Garmin Connect', watch: 'Garmin', list: true, file: 'activity_12345678901.gpx',
     web: [open, [tx('{Tap} the gear at the top right, then \u201cExport to GPX\u201d', { Tap }), () => menu('right', 'gear', [own('Export File', 'ZIP'), own('Export to GPX', 'GPX')])]],
     tip: () => [tx('No file comes'), tx('A very long run may give no GPX. Then take \u201cExport File\u201d, it works here too.')],
   }, {

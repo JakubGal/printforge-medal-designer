@@ -1,10 +1,11 @@
 // The ground: heights sampled on a grid in mm, cut exactly to the map window, and turned into closed solids.
 import { blur, fill } from './raster.js';
 
-/** Samples heights (metres) on a grid over a box in mm. */
-export function sample(dem, place, box, g, smooth) {
-  const [bx0, by0, bx1, by1] = box, nx = Math.ceil((bx1 - bx0) / g) + 3, ny = Math.round((by1 - by0) / g) + 3;
-  const x0 = (bx0 + bx1) / 2 - (nx - 1) / 2 * g + 0.0137, y0 = (by0 + by1) / 2 - (ny - 1) / 2 * g + (ny % 2 ? 0 : 0) + g * 0.5 * ((Math.round((by1 - by0) / g) + 3) % 2 ? 0 : 0) + 0.0091;
+/** Samples heights (metres) on a grid over a box in mm. at: where a tile lies in its picture; all tiles of a picture have their points on one common grid, so they meet in the same heights. */
+export function sample(dem, place, box, g, smooth, at = null) {
+  const [bx0, by0, bx1, by1] = box; let nx = Math.ceil((bx1 - bx0) / g) + 3, ny = Math.round((by1 - by0) / g) + 3;
+  let x0 = (bx0 + bx1) / 2 - (nx - 1) / 2 * g + 0.0137, y0 = (by0 + by1) / 2 - (ny - 1) / 2 * g + (ny % 2 ? 0 : 0) + g * 0.5 * ((Math.round((by1 - by0) / g) + 3) % 2 ? 0 : 0) + 0.0091;
+  if (at) { const i = Math.floor((bx0 + at[0]) / g) - 1, j = Math.floor((by0 + at[1]) / g) - 1; nx = Math.ceil((bx1 + at[0]) / g) + 2 - i; ny = Math.ceil((by1 + at[1]) / g) + 2 - j; x0 = i * g - at[0] + 0.0137; y0 = j * g - at[1] + 0.0091; }
   const { data, W, H } = dem, h = new Float32Array(nx * ny);
   // affine: mm -> dem pixel
   const p0 = dem.px(...place.mmToWorld(0, 0)), px = dem.px(...place.mmToWorld(1, 0)), py = dem.px(...place.mmToWorld(0, 1)), ax = px[0] - p0[0], bx = px[1] - p0[1], ay = py[0] - p0[0], by = py[1] - p0[1];
@@ -30,16 +31,17 @@ export function heightAt(G, z, x, y) {
  * triangles, so every solid built from it is closed.
  */
 export function cut(G, z, poly) {
-  const { x0, y0, nx, ny, g } = G, room = nx * ny + 60000, X = new Float64Array(room), Y = new Float64Array(room), Z = new Float32Array(room), T = new Uint32Array(nx * ny * 6 + 400000), ids = new Int32Array(nx * ny).fill(-1), rim = new Map(), q = 1e4; let N = 0, M = 0;
+  const { x0, y0, nx, ny, g } = G, room = nx * ny + 60000, X = new Float64Array(room), Y = new Float64Array(room), Z = new Float32Array(room), T = new Uint32Array(nx * ny * 6 + 400000), ids = new Int32Array(nx * ny).fill(-1), rim = new Map(), cells = new Map(), q = 1e4; let N = 0, M = 0;
   const n = poly.length, E = poly.map((p, i) => { const r = poly[(i + 1) % n], l = Math.hypot(r[0] - p[0], r[1] - p[1]), a = (r[1] - p[1]) / l, b = -(r[0] - p[0]) / l; return [a, b, a * p[0] + b * p[1]]; });
   const add = (x, y, v) => { X[N] = x; Y[N] = y; Z[N] = v; return N++; };
   const node = (i, j) => { const o = j * nx + i; return ids[o] >= 0 ? ids[o] : (ids[o] = add(x0 + i * g, y0 + j * g, z[o])); };
+  // Places that lie next to each other become one point. Which one is settled only once for every place: all triangles around it have to agree, or the ground has a hole.
   const rimPoint = p => {
     const fi = (p[0] - x0) / g, fj = (p[1] - y0) / g, i = Math.round(fi), j = Math.round(fj);
     if (Math.abs(fi - i) < 1e-6 && Math.abs(fj - j) < 1e-6) return node(i, j);
-    const kx = Math.round(p[0] * q), ky = Math.round(p[1] * q);
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const id = rim.get((kx + a) * 1e8 + ky + b); if (id !== undefined && Math.abs(X[id] - p[0]) < 3e-5 && Math.abs(Y[id] - p[1]) < 3e-5) return id; }
-    const id = add(p[0], p[1], heightAt(G, z, p[0], p[1])); rim.set(kx * 1e8 + ky, id); return id;
+    const own = p[0].toFixed(8) + ' ' + p[1].toFixed(8); let id = rim.get(own); if (id !== undefined) return id; const kx = Math.round(p[0] * q), ky = Math.round(p[1] * q), here = kx * 1e8 + ky;
+    for (let a = -1; a <= 1 && id === undefined; a++) for (let b = -1; b <= 1 && id === undefined; b++) id = cells.get(here + a * 1e8 + b)?.find(k => Math.abs(X[k] - p[0]) < 3e-5 && Math.abs(Y[k] - p[1]) < 3e-5);
+    if (id === undefined) { id = add(p[0], p[1], heightAt(G, z, p[0], p[1])); if (cells.has(here)) cells.get(here).push(id); else cells.set(here, [id]); } rim.set(own, id); return id;
   };
   // which grid cells lie completely inside
   const L = new Float64Array(ny), R = new Float64Array(ny), full = new Uint8Array(nx * ny), part = new Uint8Array(nx * ny);
@@ -102,17 +104,21 @@ export function between(tin, lo, hi) {
 export function contours(G, z, level) {
   const { x0, y0, nx, ny, g } = G, W = nx + 2, H = ny + 2, val = (i, j) => i < 1 || j < 1 || i > nx || j > ny ? -1e6 : z[(j - 1) * nx + i - 1] - level, seg = new Map();
   const cross = (i, j, k) => k === 0 ? [i + clampT(val(i, j), val(i + 1, j)), j] : [i, j + clampT(val(i, j), val(i, j + 1))];
-  const id = (i, j, k) => (j * W + i) * 2 + k, pts = new Map(), pt = (i, j, k) => { const q = id(i, j, k); if (!pts.has(q)) { const [u, v] = cross(i, j, k); pts.set(q, [x0 + (u - 1) * g, y0 + (v - 1) * g]); } return q; };
-  for (let j = 0; j < H - 1; j++) for (let i = 0; i < W - 1; i++) {
-    const a = val(i, j) >= 0, b = val(i + 1, j) >= 0, c = val(i + 1, j + 1) >= 0, d = val(i, j + 1) >= 0, s = a | b << 1 | c << 2 | d << 3; if (!s || s === 15) continue;
-    const B = () => pt(i, j, 0), Rr = () => pt(i + 1, j, 1), Tt = () => pt(i, j + 1, 0), Ll = () => pt(i, j, 1), put = (p, q) => seg.set(p, q);
-    if (s === 1) put(B(), Ll()); else if (s === 2) put(Rr(), B()); else if (s === 3) put(Rr(), Ll()); else if (s === 4) put(Tt(), Rr());
-    else if (s === 5) { put(B(), Ll()); put(Tt(), Rr()); } else if (s === 6) put(Tt(), B()); else if (s === 7) put(Tt(), Ll()); else if (s === 8) put(Ll(), Tt());
-    else if (s === 9) put(B(), Tt()); else if (s === 10) { put(Rr(), B()); put(Ll(), Tt()); } else if (s === 11) put(Rr(), Tt()); else if (s === 12) put(Ll(), Rr()); else if (s === 13) put(B(), Rr()); else put(Ll(), B());
+  const pts = new Map(), pt = (i, j, k) => { const q = (j * W + i) * 2 + k; if (!pts.has(q)) { const [u, v] = cross(i, j, k); pts.set(q, [x0 + (u - 1) * g, y0 + (v - 1) * g]); } return q; };
+  // which points lie above, two rows at a time: most cells are all above or all below and pass quickly
+  let low = new Uint8Array(W), up = new Uint8Array(W); const put = (p, q) => seg.set(p, q);
+  for (let j = 0; j < H - 1; j++) {
+    up.fill(0); if (j < ny) for (let i = 0, o = j * nx; i < nx; i++) if (z[o + i] - level >= 0) up[i + 1] = 1;
+    for (let i = 0; i < W - 1; i++) {
+      const s = low[i] | low[i + 1] << 1 | up[i + 1] << 2 | up[i] << 3; if (!s || s === 15) continue;
+      const B = () => pt(i, j, 0), Rr = () => pt(i + 1, j, 1), Tt = () => pt(i, j + 1, 0), Ll = () => pt(i, j, 1);
+      if (s === 1) put(B(), Ll()); else if (s === 2) put(Rr(), B()); else if (s === 3) put(Rr(), Ll()); else if (s === 4) put(Tt(), Rr());
+      else if (s === 5) { put(B(), Ll()); put(Tt(), Rr()); } else if (s === 6) put(Tt(), B()); else if (s === 7) put(Tt(), Ll()); else if (s === 8) put(Ll(), Tt());
+      else if (s === 9) put(B(), Tt()); else if (s === 10) { put(Rr(), B()); put(Ll(), Tt()); } else if (s === 11) put(Rr(), Tt()); else if (s === 12) put(Ll(), Rr()); else if (s === 13) put(B(), Rr()); else put(Ll(), B());
+    }
+    [low, up] = [up, low];
   }
-  const rings = [];
-  while (seg.size) { const s = seg.keys().next().value, r = []; let v = s; while (seg.has(v)) { r.push(pts.get(v)); const w = seg.get(v); seg.delete(v); v = w; } if (r.length > 3) rings.push(r); }
-  return rings;
+  const rings = []; for (const s of seg.keys()) { const r = []; let v = s; for (let w; (w = seg.get(v)) !== undefined; v = w) { r.push(pts.get(v)); seg.delete(v); } if (r.length > 3) rings.push(r); } return rings;
 }
 const clampT = (a, b) => Math.max(0.001, Math.min(0.999, a / (a - b)));
 
@@ -153,19 +159,24 @@ export function terraced(tin, base, step) {
 }
 
 /** Folded-paper mountains: a few hundred points that matter most, joined by flat triangles. */
-export function facets(G, H, inner, spacing) {
+export const facets = (G, H, inner, spacing) => folds(G, H, inner.length > 12 ? [] : inner.map((a, i) => [a, inner[(i + 1) % inner.length]]), spacing).z;
+/** The heights of such mountains on a grid. H: the ground itself, for spots beside all triangles. */
+export function folded(G, H, pts, T) {
+  const { x0, y0, nx, ny, g } = G, z = new Float32Array(nx * ny).fill(NaN); for (const [a, b, c] of T) { const [ax, ay, az] = pts[a], [bx, by, bz] = pts[b], [cx, cy, cz] = pts[c], d = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax); if (Math.abs(d) < 1e-9) continue; const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - x0) / g - 1e-6)), i1 = Math.min(nx - 1, Math.floor((Math.max(ax, bx, cx) - x0) / g + 1e-6)), j0 = Math.max(0, Math.ceil((Math.min(ay, by, cy) - y0) / g - 1e-6)), j1 = Math.min(ny - 1, Math.floor((Math.max(ay, by, cy) - y0) / g + 1e-6)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = x0 + i * g - ax, y = y0 + j * g - ay, u = (x * (cy - ay) - y * (cx - ax)) / d, v = ((bx - ax) * y - (by - ay) * x) / d; if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) z[j * nx + i] = az + (bz - az) * u + (cz - az) * v; } } for (let o = 0; o < z.length; o++) if (z[o] !== z[o]) z[o] = H[o]; return z;
+}
+/** Looks for these points: {pts: [[x, y, height]], tris, z: the heights on the grid}. edges: lines along which the rim is straight; most: how many points a round may add, thin: only every so many points of the grid are looked at. */
+export function folds(G, H, edges, spacing, most = 160, thin = 1) {
   const { x0, y0, nx, ny, g } = G, X = x0 + (nx - 1) * g, Y = y0 + (ny - 1) * g, pts = [], at = (x, y) => heightAt(G, H, x, y), add = (x, y) => pts.push([x, y, at(x, y)]);
   for (const [x, y] of [[x0, y0], [X, y0], [X, Y], [x0, Y]]) add(x, y);
-  const n = inner.length > 12 ? 0 : inner.length; for (let i = 0; i < n; i++) { const a = inner[i], b = inner[(i + 1) % n], m = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / spacing / 1.3)); for (let k = 0; k < m; k++) add(a[0] + (b[0] - a[0]) * k / m, a[1] + (b[1] - a[1]) * k / m); }
-  const st = Math.max(1, Math.round(spacing / 6 / g)), surface = () => { const T = delaunay(pts), z = new Float32Array(nx * ny).fill(NaN); for (const [a, b, c] of T) { const [ax, ay, az] = pts[a], [bx, by, bz] = pts[b], [cx, cy, cz] = pts[c], d = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax); if (Math.abs(d) < 1e-9) continue; const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - x0) / g - 1e-6)), i1 = Math.min(nx - 1, Math.floor((Math.max(ax, bx, cx) - x0) / g + 1e-6)), j0 = Math.max(0, Math.ceil((Math.min(ay, by, cy) - y0) / g - 1e-6)), j1 = Math.min(ny - 1, Math.floor((Math.max(ay, by, cy) - y0) / g + 1e-6)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = x0 + i * g - ax, y = y0 + j * g - ay, u = (x * (cy - ay) - y * (cx - ax)) / d, v = ((bx - ax) * y - (by - ay) * x) / d; if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) z[j * nx + i] = az + (bz - az) * u + (cz - az) * v; } } for (let o = 0; o < z.length; o++) if (z[o] !== z[o]) z[o] = H[o]; return z; };
-  let z = surface();
+  for (const [a, b] of edges) { const m = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / spacing / 1.3)); for (let k = 0; k < m; k++) add(a[0] + (b[0] - a[0]) * k / m, a[1] + (b[1] - a[1]) * k / m); }
+  const st = Math.max(thin, Math.round(spacing / 6 / g)); let tris = delaunay(pts), z = folded(G, H, pts, tris);
   for (let round = 0; round < 7; round++) {
     const min = spacing * (round < 2 ? 1.9 : round < 4 ? 1.3 : 0.9), cand = []; for (let j = st; j < ny - st; j += st) for (let i = st; i < nx - st; i += st) { const o = j * nx + i; cand.push([Math.abs(H[o] - z[o]), x0 + i * g, y0 + j * g]); }
     cand.sort((a, b) => b[0] - a[0]); const floor = cand[0]?.[0] * 0.12, cell = min, grid = new Map(), key = (x, y) => Math.floor((x - x0) / cell) * 4096 + Math.floor((y - y0) / cell); for (const p of pts) { const k = key(p[0], p[1]); grid.has(k) ? grid.get(k).push(p) : grid.set(k, [p]); }
-    let put = 0; for (const [e, x, y] of cand) { if (e < floor || put > 160) break; let ok = true; const a = Math.floor((x - x0) / cell), b = Math.floor((y - y0) / cell); for (let i = a - 1; ok && i <= a + 1; i++) for (let j = b - 1; ok && j <= b + 1; j++) for (const p of grid.get(i * 4096 + j) || []) if ((p[0] - x) ** 2 + (p[1] - y) ** 2 < min * min) { ok = false; break; } if (!ok) continue; const p = [x, y, at(x, y)]; pts.push(p); const k = a * 4096 + b; grid.has(k) ? grid.get(k).push(p) : grid.set(k, [p]); put++; }
-    if (!put) break; z = surface();
+    let put = 0; for (const [e, x, y] of cand) { if (e < floor || put > most) break; let ok = true; const a = Math.floor((x - x0) / cell), b = Math.floor((y - y0) / cell); for (let i = a - 1; ok && i <= a + 1; i++) for (let j = b - 1; ok && j <= b + 1; j++) for (const p of grid.get(i * 4096 + j) || []) if ((p[0] - x) ** 2 + (p[1] - y) ** 2 < min * min) { ok = false; break; } if (!ok) continue; const p = [x, y, at(x, y)]; pts.push(p); const k = a * 4096 + b; grid.has(k) ? grid.get(k).push(p) : grid.set(k, [p]); put++; }
+    if (!put) break; tris = delaunay(pts); z = folded(G, H, pts, tris);
   }
-  return z;
+  return { pts, tris, z };
 }
 /** Delaunay triangles of a few hundred points (Bowyer and Watson). */
 function delaunay(P) {
