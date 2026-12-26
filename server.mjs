@@ -107,11 +107,30 @@ export const TRAILTILE_SERVICES = Object.freeze([
   'https://routing.openstreetmap.de',
   'https://hiking.waymarkedtrails.org',
   'https://tile.waymarkedtrails.org',
+  // single buildings
+  'https://overpass.private.coffee',
+  'https://ovp.dresel.systems',
+  'https://stac.overturemaps.org',
+  'https://tiles.overturemaps.org',
+  // measured heights and scans of the survey offices
+  'https://tiles.arcgis.com',
+  'https://terrain.tiles.freemap.sk',
+  'https://ags.cuzk.gov.cz',
+  // free 3D models of landmarks; Hugging Face sends the files from *.hf.co
+  'https://3dmr.eu',
+  'https://api.openstreetmap.org',
+  'https://huggingface.co',
+  'https://*.hf.co',
+  'https://api.sketchfab.com',
+  'https://commons.wikimedia.org',
+  'https://upload.wikimedia.org',
 ]);
+/** Pictures that Trailtile shows from outside: the signs of marked trails, and small pictures of the 3D models it found. */
+export const TRAILTILE_PICTURES = Object.freeze(['https://hiking.waymarkedtrails.org', 'https://media.sketchfab.com', 'https://upload.wikimedia.org']);
 const trailtileContentSecurityPolicy = contentSecurityPolicy.replace(
   "connect-src 'self'",
   `connect-src 'self' ${TRAILTILE_SERVICES.join(' ')}`,
-);
+).replace("img-src 'self' data: blob:", `img-src 'self' data: blob: ${TRAILTILE_PICTURES.join(' ')}`);
 
 const STYLE_PROMPTS = {
   emblem: 'a centered professional vector emblem with smooth Bézier-like contours, bold readable masses, and intentional negative space',

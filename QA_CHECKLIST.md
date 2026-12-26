@@ -177,6 +177,16 @@ ephemeral `?qa=` fixtures for repeatable interaction tests.
   without a route works.
 - [ ] Style, colors, frame, names, size, and detail change the 3D view, the
   price, and the print time; Undo and Redo restore them.
+- [ ] **Choose a building** opens a map of one house. A click on a building marks,
+  names, enlarges, or hides it, and the tourist map does so for landmarks.
+- [ ] The Eiffel Tower appears as a real 3D model with its author and license
+  beside the map; Bratislava Castle comes from the laser scan.
+- [ ] A resin map downloads as a ZIP with the map, the frame, the colored parts,
+  the fit test, the plan, and the instructions.
+- [ ] **As printed** shows the layers, its slider works, and a picture can be
+  saved.
+- [ ] **Find my run** opens the right page of Strava and Garmin Connect, and the
+  file from there opens as a map.
 - [ ] The 3MF opens in a slicer with its colors, and a shared link opens the same
   map in a fresh browser profile.
 - [ ] The video guide plays in both languages, and every chapter opens at its

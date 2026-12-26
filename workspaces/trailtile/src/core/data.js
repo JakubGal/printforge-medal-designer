@@ -115,8 +115,14 @@ export function mapZoom(box, { min = 5, max = 14, across = 6.5 } = {}) {
 const LATIN = /\p{Script=Latin}/u, landIn = (code, lang) => { try { return new Intl.DisplayNames([lang], { type: 'region' }).of(code); } catch { return ''; } };
 const placeOf = (f, lang) => {
   const p = f.properties, [lon, lat] = f.geometry.coordinates, e = p.extent, land = lang !== 'en' && landIn(p.countrycode, lang) || p.country;
-  return { name: p.name || p.street || '', detail: [p.city !== p.name && p.city, p.state, land].filter(Boolean).join(', '), kind: p.osm_value, country: p.countrycode, lon, lat, box: e ? [e[0], e[3], e[2], e[1]] : null };
+  return { name: p.name || (p.housenumber ? `${p.street || p.district || p.city || ''} ${p.housenumber}`.trim() : p.street) || '', detail: [p.city !== p.name && p.city, p.state, land].filter(Boolean).join(', '), kind: p.osm_value, sort: p.osm_key, id: idOf(p.osm_type, p.osm_id), country: p.countrycode, lon, lat, box: e ? [e[0], e[3], e[2], e[1]] : null };
 };
+/** The number of a way or an area as osm.js writes it, or ''. */
+const idOf = (type, id) => { const t = String(type || '')[0]?.toLowerCase(); return id && (t === 'w' || t === 'r') ? t + id : ''; };
+/** Whether a place is a single building, and not a town, a street or a mountain. */
+export const isBuilding = p => (p.kind === 'house' || p.kind === 'viewpoint' && !!p.id || /^(building|historic|amenity|tourism|man_made|office|shop|craft|railway|aeroway)$/.test(p.sort || '') && !/^(archaeological_site|battlefield|district|information|viewpoint|zoo|theme_park|camp_site|parking|bench|rail|tram|university|school)$/.test(p.kind || '')) && spanOf(p) < 420;      // a house is an address, a viewpoint with an outline is a tower
+/** How big it is, in metres; 0 for a point. */
+export const spanOf = p => p.box ? Math.max(distM([p.box[0], p.lat], [p.box[2], p.lat]), distM([p.lon, p.box[1]], [p.lon, p.box[3]])) : 0;
 let lastAsk = 0, photonRests = 0;
 const first = q => plain(q.split(',')[0]), lists = {};
 /** Whether one of these places is called like that, or begins like that. */
@@ -160,12 +166,14 @@ export async function lookUp(q, { near, limit = 8, signal, lang = 'en', all = fa
   let err, quick = []; const asked = searchPlace(q, { near, limit, signal, lang, timeout: 3500 }).then(r => { quick = r; }, e => { err = e; });
   if (!all) { await asked; if (err && signal?.aborted) throw err; if (quick.length && (named(q, quick) || lang === 'en' && /^[ -~]*$/.test(q))) return quick; }
   const wait = lastAsk + 1100 - Date.now(); lastAsk = Math.max(Date.now(), lastAsk + 1100); if (wait > 0) await sleep(wait);      // one question a second is their limit
-  const u = new URL('https://nominatim.openstreetmap.org/search'); u.searchParams.set('q', q); u.searchParams.set('format', 'jsonv2'); u.searchParams.set('limit', limit); u.searchParams.set('accept-language', lang); if (lang !== 'en') u.searchParams.set('namedetails', 1); if (near) u.searchParams.set('viewbox', [near[0] - 0.7, near[1] + 0.5, near[0] + 0.7, near[1] - 0.5].map(v => v.toFixed(3)).join(','));
-  try { const j = await get(u.href, { as: 'json', tries: 1, timeout: 9000, signal, headers: typeof document === 'undefined' ? { 'User-Agent': 'Trailtile/1.0 (map maker)' } : undefined }); await Promise.race([asked, sleep(700)]); const read = s => lang === 'en' || LATIN.test(s), words = s => !/^[\d\s-]+$/.test(s);      // house numbers and post codes say little in a list of places
+  const u = new URL('https://nominatim.openstreetmap.org/search'); u.searchParams.set('q', q); u.searchParams.set('format', 'jsonv2'); u.searchParams.set('limit', limit); u.searchParams.set('accept-language', lang); u.searchParams.set('addressdetails', 1); if (lang !== 'en') u.searchParams.set('namedetails', 1); if (near) u.searchParams.set('viewbox', [near[0] - 0.7, near[1] + 0.5, near[0] + 0.7, near[1] - 0.5].map(v => v.toFixed(3)).join(','));
+  try { const j = await get(u.href, { as: 'json', tries: 1, timeout: 9000, signal, headers: typeof document === 'undefined' ? { 'User-Agent': 'map-maker/1.0' } : undefined }); await Promise.race([asked, sleep(700)]); const read = s => lang === 'en' || LATIN.test(s), words = s => !/^[\d\s/-]+[a-z]?$/i.test(s);      // house numbers and post codes say little in a list of places
     const title = r => { const [a, b] = r.display_name.split(', '); return r.name && read(r.name) ? r.name : [words(a) || !b ? a : `${b} ${a}`, r.namedetails?.['name:en'], r.namedetails?.int_name].find(s => s && read(s)) || r.name || a; };
-    const found = once(sorted(q, (j || []).map(r => ({ name: title(r), detail: r.display_name.split(', ').slice(1).filter(s => words(s) && read(s)).filter((s, i, a) => i === 0 || i >= a.length - 2).join(', '), kind: r.type, lon: +r.lon, lat: +r.lat, box: r.boundingbox ? [+r.boundingbox[2], +r.boundingbox[0], +r.boundingbox[3], +r.boundingbox[1]] : null }))));
+    // 'Hlavná, Košice, Slovensko' for something in a town, 'Tatranská Javorina, Prešovský kraj, Slovensko' elsewhere
+    const where = r => { const n = title(r), l = r.display_name.split(', ').slice(1).filter(s => words(s) && read(s) && !n.startsWith(s + ' ')), t = [r.address?.city, r.address?.town, r.address?.village].find(s => l.includes(s)); return l.filter((s, i) => i === 0 || (t ? s === t || i === l.length - 1 : i >= l.length - 2)).join(', '); };
+    const found = once(sorted(q, (j || []).map(r => ({ name: title(r), detail: where(r), kind: r.type, sort: r.category, id: idOf(r.osm_type, r.osm_id), lon: +r.lon, lat: +r.lat, box: r.boundingbox ? [+r.boundingbox[2], +r.boundingbox[0], +r.boundingbox[3], +r.boundingbox[1]] : null }))));
     return [...found, ...quick.filter(p => !found.some(o => plain(o.name) === plain(p.name) && distM([o.lon, o.lat], [p.lon, p.lat]) < 30000))].slice(0, limit);
-  } catch (e) { if (signal?.aborted) throw e; await asked; if (quick.length) return quick; if (err) throw new Error('The place search does not answer right now. Try again in a minute, or give positions as "lat,lon".'); return []; }
+  } catch (e) { if (signal?.aborted) throw e; await asked; if (quick.length) return quick; if (err) throw Object.assign(new Error('The place search does not answer right now. Try again in a minute, or give positions as "lat,lon".'), { silent: true }); return []; }
 }
 const lands = new Map();
 /** The country around a spot as its two-letter code, or ''. The spot is rounded to about 2 km and asked once. */
@@ -173,12 +181,13 @@ export async function countryAt([lon, lat], { signal } = {}) {
   const [x, y] = [lon, lat].map(v => (Math.round(v * 50) / 50).toFixed(2)), k = x + ' ' + y; if (lands.has(k)) return lands.get(k);
   const wait = lastAsk + 1100 - Date.now(); lastAsk = Math.max(Date.now(), lastAsk + 1100); if (wait > 0) await sleep(wait);
   const u = new URL('https://nominatim.openstreetmap.org/reverse'); for (const [n, v] of [['lat', y], ['lon', x], ['zoom', 3], ['format', 'jsonv2']]) u.searchParams.set(n, v);
-  const j = await get(u.href, { as: 'json', tries: 1, timeout: 9000, signal, headers: typeof document === 'undefined' ? { 'User-Agent': 'Trailtile/1.0 (map maker)' } : undefined }), c = String(j?.address?.country_code || '').toUpperCase(); lands.set(k, c); return c;
+  const j = await get(u.href, { as: 'json', tries: 1, timeout: 9000, signal, headers: typeof document === 'undefined' ? { 'User-Agent': 'map-maker/1.0' } : undefined }), c = String(j?.address?.country_code || '').toUpperCase(); lands.set(k, c); return c;
 }
 /** How many metres a map around a place should show, so that what makes the place is visible. */
 export function widthFor(p, { size = 200, detail = 'standard', style = 'relief' } = {}) {
-  const b = p.box, across = b ? Math.max(distM([b[0], p.lat], [b[2], p.lat]), distM([p.lon, b[1]], [p.lon, b[3]])) : 0, streets = size * (detail === 'fine' ? 30 : 24);
-  if (/^(city|town|village|suburb|quarter|neighbourhood|borough|district|hamlet|municipality|administrative|locality)$/.test(p.kind) || style === 'city') return Math.max(1500, Math.min(style === 'line' ? 60000 : streets, across * 0.8 || 4000));
+  const across = spanOf(p); if (style !== 'line' && isBuilding(p)) return Math.round(Math.max(30, (across || 40) * 1.7) / 5) * 5;      // one building fills the piece, with a little of what is around it
+  const near = detail === 'resin', streets = size * (near ? 8 : detail === 'fine' ? 30 : 24);      // a resin map shows windows, so it stays close
+  if (/^(city|town|village|suburb|quarter|neighbourhood|borough|district|hamlet|municipality|administrative|locality)$/.test(p.kind) || style === 'city') return Math.max(near ? 1000 : 1500, Math.min(style === 'line' ? 60000 : streets, across * 0.8 || 4000));
   if (/^(peak|volcano|saddle|glacier|ridge)$/.test(p.kind)) return 9000; return across > 500 ? Math.max(1500, Math.min(600000, across * 1.3)) : 4000;
 }
 

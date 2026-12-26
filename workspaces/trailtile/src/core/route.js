@@ -38,7 +38,7 @@ function parseTcx(t) {
     }
     lines.push(l);
   }
-  return { name: unxml(/<(?:Name|Notes)>([\s\S]*?)<\//.exec(t)?.[1] || ''), lines };
+  return { name: unxml(/<Notes>([\s\S]*?)<\//.exec(t)?.[1] || /<Course\b[^>]*>\s*<Name>([\s\S]*?)<\//.exec(t)?.[1] || ''), lines };      // any other <Name> is the one of a watch or of a program
 }
 
 function parseKml(t) {
@@ -107,11 +107,13 @@ function parseFit(buf) {
 }
 
 const RUN = /\.(gpx|fit|tcx|kml|geojson|json)(\.gz)?$/i, plain = n => n.replace(/^.*[\\/]/, '').replace(/\.gz$/i, '');
+/** Whether a file inside a zip can be a run. */
+export const isRun = name => RUN.test(name) && !/(^|\/)(__MACOSX|\.)/.test(name);
 /** Every run in a file: one for a GPX, FIT, TCX, KML or GeoJSON file, several for a zip. [{name, lines, file}] */
 export function runsIn(fileName, buf) {
   const u8 = new Uint8Array(buf), one = (n, b) => ({ ...parseRun(plain(n), b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), file: plain(n) }), open = b => b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b;
   if (u8[0] !== 0x50 || u8[1] !== 0x4b) return [one(fileName, open(u8))];
-  let n = 0, big = false; const inside = f => { if (!RUN.test(f.name) || /(^|\/)(__MACOSX|\.)/.test(f.name)) return false; if (f.originalSize > 2e8) { big = true; return false; } return ++n <= 20; };
+  let n = 0, big = false; const inside = f => { if (!isRun(f.name)) return false; if (f.originalSize > 2e8) { big = true; return false; } return ++n <= 20; };
   let files; try { files = unzipSync(u8, { filter: inside }); } catch { throw new Error('This zip file is damaged.'); }
   if (n > 20) throw new Error(`There are ${n} runs in this zip file. Unpack it and choose the ones you want on the map.`);
   if (!n) throw new Error(big ? 'The file inside this zip is too big.' : 'There is no GPX, FIT, TCX or KML file inside this zip.');
@@ -189,8 +191,13 @@ export function statsOf(lines) {
   for (const l of lines) { const w = 7; for (let i = 0; i < l.length; i++) { let s = 0, n = 0; for (let k = Math.max(0, i - w >> 0); k <= Math.min(l.length - 1, i + w); k++) if (l[k][2] != null) { s += l[k][2]; n++; } if (n) el.push(s / n); } }
   const t = all.map(p => p[3]).filter(Boolean);
   return { km: Math.round(dist / 10) / 100, climb: el.length > all.length / 2 ? climbOf(el) : null,
-    seconds: t.length > 1 ? Math.round((t.at(-1) - t[0]) / 1000) : null, date: t.length ? new Date(t[0]).toISOString().slice(0, 10) : null };
+    seconds: t.length > 1 ? Math.round((t.at(-1) - t[0]) / 1000) : null, date: t.length ? clockAt(t[0], all.find(p => p[3])[0]).slice(0, 10) : null };
 }
+/**
+ * What a clock at the place showed, like 2026-07-04T19:30. Run files only know world time, so it is the time of this computer, except for a run on another side
+ * of the world: there it is the time that belongs to the longitude, which may be an hour off.
+ */
+export function clockAt(ms, lon) { const own = -new Date(ms).getTimezoneOffset() / 60, sun = Math.round(lon / 15), off = Math.abs(((own - sun) % 24 + 36) % 24 - 12); return new Date(ms + (off > 3.5 ? sun : own) * 36e5).toISOString().slice(0, 16); }
 
 export const fmtTime = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = Math.round(s % 60); const p = v => String(v).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(r)}` : `${m}:${p(r)}`; };
 export const MONTHS = 'JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split(' ');
@@ -210,13 +217,27 @@ export function packRoute(lines, extra = {}) {
 const range = (a, k) => { let lo = Infinity, hi = -Infinity; for (const p of a) { if (p[k] < lo) lo = p[k]; if (p[k] > hi) hi = p[k]; } return hi - lo; };
 export const unpackRoute = r => (r?.lines || []).map(s => decodeLine(s)).filter(l => l.length > 1);
 
-/** Cuts metres off both ends, so a shared map does not show a front door. */
+/**
+ * Leaves out everything within m metres of the first start and of the last finish, however often the run comes past there, so a shared map does not show a front door.
+ * The hidden circles lie a little beside the doors: else every end of the line would be exactly m metres away from one, and three of them tell where it is.
+ */
 export function trimEnds(lines, m) {
-  if (!m) return lines;
-  const cut = l => { let d = 0; for (let i = 1; i < l.length; i++) { const s = distM(l[i - 1], l[i]); if (d + s >= m) { const u = (m - d) / s, a = l[i - 1], b = l[i]; return [[a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], ...l.slice(i)]; } d += s; } return []; };
-  const out = lines.map(l => l.slice());
-  out[0] = cut(out[0]); const k = out.length - 1; out[k] = cut(out[k].slice().reverse()).reverse();
-  return out.filter(l => l.length > 1);
+  if (!m || !lines.length) return lines;
+  const first = lines[0][0], turn = ((Math.round(first[0] * 1e5) * 73856093 ^ Math.round(first[1] * 1e5) * 19349663) >>> 0) / 2 ** 32 * 2 * Math.PI, r2 = (m * 1.26) ** 2, cx = m / 4 * Math.cos(turn), cy = m / 4 * Math.sin(turn);
+  const hide = (lines, door) => {
+    const ky = 111195, kx = ky * Math.cos(door[1] * Math.PI / 180), out = [];
+    for (const l of lines) {
+      let piece = [], a = null, u = 0, v = 0; const end = () => { if (piece.length > 1) out.push(piece); piece = []; };
+      for (const p of l) {
+        const x = (p[0] - door[0]) * kx - cx, y = (p[1] - door[1]) * ky - cy, dx = x - u, dy = y - v, A = dx * dx + dy * dy, B = u * dx + v * dy, D = B * B - A * (u * u + v * v - r2);
+        if (a && A > 0 && D > 0) { const s = Math.sqrt(D), into = (-B - s) / A, from = (-B + s) / A, on = t => [a[0] + (p[0] - a[0]) * t, a[1] + (p[1] - a[1]) * t]; if (into > 0 && into < 1) { piece.push(on(into)); end(); } if (from > 0 && from < 1) { end(); piece = [on(from)]; } }
+        if (x * x + y * y > r2) piece.push(p); else end(); a = p; u = x; v = y;
+      }
+      end();
+    }
+    return out;
+  };
+  return hide(hide(lines, first), lines.at(-1).at(-1));
 }
 
 const point = (t, comma) => comma ? t.replace('.', ',') : t;

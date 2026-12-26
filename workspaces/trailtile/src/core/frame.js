@@ -70,10 +70,10 @@ function* shorter(q) { const less = t => least(t) !== tight(t); for (let n = q.l
  * Returns {prisms: [{role, rings, from, to}], texts: [{slot, text, x, y, w, h, deg, small}], warnings: [], flag: {code, x, y, h, deg}}; the flag is cut out later, see flags.js
  */
 export function buildFrame(design, lay, font, lv) {
-  const D = lay.D, f = design.frame, out = { prisms: [], texts: [], warnings: [] }, z0 = lv.rim, z1 = lv.rim + lv.text, up = s => (s || '').toLocaleUpperCase();
+  const D = lay.F, f = design.frame, out = { prisms: [], texts: [], warnings: [] }, z0 = lv.rim, z1 = lv.rim + lv.text, up = s => (s || '').toLocaleUpperCase();
   if (lay.style === 'none') return out;
   out.prisms.push({ role: 'frame', rings: [lay.outer], from: 0, to: z0, plate: true });
-  if (f.line) { const w = Math.max(D.id === 'fine' ? 0.5 : 0.85, lay.size * 0.0042), a = grow(lay.inner, 0.02 - 0.02), b = grow(lay.inner, w); out.prisms.push({ role: 'accent', rings: [b, a.slice().reverse()], from: z0 - 0.2, to: z1 }); lay.lineW = w; }
+  if (f.line) { const w = Math.max(D.id === 'fine' ? 0.5 : 0.85, lay.size * 0.0042), a = lay.hole || lay.inner, b = grow(a, w); out.prisms.push({ role: 'accent', rings: [b, a.slice().reverse()], from: z0 - 0.2, to: z1 }); lay.lineW = w; }
   if (lay.style !== 'text') return out;
   const label = [], line = f.line ? lay.lineW : 0, edge = 1.1;
   const put = (slot, l, rs, x, y, deg, extra) => { label.push(...rs); out.texts.push({ slot, text: l.text, x, y, w: l.width, h: l.cap, deg, small: !!l.small, ...extra }); if (l.small) out.warnings.push({ slot, text: l.full || l.text }); };

@@ -1,6 +1,6 @@
 // Outlines of the print, where the map sits in it, and how the route is fitted into the map window.
-import { DETAIL, SHAPES } from './design.js';
-import { Placement, metresPerWorld, lonToX, latToY, yToLat, xToLon } from './geo.js';
+import { SHAPES, detailOf } from './design.js';
+import { Placement, metresPerWorld, lonToX, latToY, yToLat, xToLon, encodeLine } from './geo.js';
 import { unpackRoute, trimEnds, factText } from './route.js';
 import { LETTERS } from './letters.js';
 import { flagWidth } from './flags.js';
@@ -46,7 +46,7 @@ function textBand(design, D, border) {
   const most = border * 1.55, side = b => (S * 0.433 - b + line + 1.1) * 1.1547 - 3.6, t = measure(design, D, name), runs = runsOf(design, D); let best = border, least = Infinity;
   if (t.w * t.cap > side(border) - 1.4) for (const l of splits(name)) {
     const [p, q] = l.map(s => measure(design, D, s)), c = Math.max(p.cap, q.cap), b = 2 * c + Math.max(D.text * 1.6, (q.up + p.down) * c + 0.5, 0.3 * c) + (p.up + q.down) * c * 0.75 + 2.5 + line;
-    if (b < least && b <= border * 1.85 && p.w * c * 1.035 < side(b) && q.w * c * 1.035 < side(b) + c * 1.5) least = b;
+    if (b < least && b <= border * 1.85 && p.w * c * 1.01 < side(b) && q.w * c * 1.01 < side(b) + c * 1.5) least = b;
   }
   if (least < Infinity) best = Math.max(best, least);
   if (runs.n > 1) for (let rows = 2; ; rows++) { const b = Math.max(best, runs.high(rows) + 2.3 + line); if (b > Math.max(most, best)) break; best = b; if (rows * runs.across(side(b) - 0.4) >= runs.n) break; } return best;
@@ -64,7 +64,7 @@ function captionOf(design, D, W, line, edge) {
 
 /** The print seen from above, in mm around its middle. */
 export function outline(design) {
-  const S = design.size, D = DETAIL[design.detail], style = design.frame.style, R = S / 2;
+  const S = design.size, D = detailOf(design).parts || detailOf(design), style = design.frame.style, R = S / 2;      // the frame always comes from a nozzle
   const textBorder = textBand(design, D, Math.max(6.4 * D.text / 0.8 + 4.4, Math.min(24, S * 0.067))), slim = Math.max(2.4, Math.min(7, S * 0.022));
   const b = style === 'none' ? 0 : style === 'slim' ? slim : textBorder, o = { shape: design.shape, size: S, border: b, style };
   if (design.shape === 'hexagon') { o.outer = hexagon(R); o.inner = hexagon(R - b / (Math.sqrt(3) / 2)); }
@@ -101,17 +101,28 @@ export function fit(points, inner, mid, margin) {
   return { scale: 1 / best.u, center: [best.x, best.y] };
 }
 
-/** Outline + map placement + the route in mm. */
+/** From this scale on (mm per metre) a city is built close up: every house on its own, in true proportions. Below it a nozzle can only print whole blocks. */
+export const CLOSE = { standard: 0.24, fine: 0.16, resin: 0.16 };
+export const isClose = (design, lay) => design.style === 'city' && lay.scale >= CLOSE[lay.D.id];
+/** The air between a resin map and the frame around it, in mm. */
+export const TRAY = 0.2;
+/** Outline + map placement + the route in mm. F: what the printer of the frame can do. */
 export function layout(design) {
-  const o = outline(design), D = DETAIL[design.detail], lines = trimEnds(unpackRoute(design.route), design.trim), pts = lines.flat();
+  const o = outline(design), D = detailOf(design), full = unpackRoute(design.route), lines = trimEnds(full, design.trim), pts = (lines.length ? lines : full).flat();      // a run that is hidden as a whole still says where the map lies
   let center, scale; const turn = design.turn;
   if (design.area) { center = design.area.center; scale = o.innerW / design.area.width; }
   else if (pts.length) {
     const xs = pts.map(p => lonToX(p[0])), ys = pts.map(p => latToY(p[1])), mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2, lat = yToLat(my), m = metresPerWorld(lat), c = Math.cos(-turn * Math.PI / 180), s = Math.sin(-turn * Math.PI / 180);
     const q = pts.map((_, i) => { const x = (xs[i] - mx) * m, y = -(ys[i] - my) * m; return [x * c - y * s, x * s + y * c]; });
-    const f = fit(q, o.inner, o.mid, Math.max(3.2, o.innerW * 0.045)), k = Math.min(f.scale * design.zoom, o.innerW / 500);
+    const f = fit(q, o.inner, o.mid, Math.max(3.2, o.innerW * 0.045)), k = Math.min(f.scale * design.zoom, o.innerW / 100);
     const [x, y] = f.center, u = x * c + y * s, v = -x * s + y * c; center = [xToLon(mx + u / m), yToLat(my - v / m)]; scale = k;
   } else { center = [7.7, 46.0]; scale = o.innerW / 20000; }
+  if (D.parts && o.style !== 'none') { o.hole = o.inner; o.inner = inset(o.inner, TRAY); o.box = bounds(o.inner); }      // a resin map is a piece of its own that lies in the frame, so it needs a little air
   const placement = new Placement(center, scale, turn, o.mid);
-  return { ...o, D, back: design.back, center, scale, placement, width: o.innerW / scale, route: lines.map(l => l.map(p => placement.toMm(p[0], p[1]))), lines };
+  return { ...o, D, F: D.parts || D, back: design.back, center, scale, placement, width: o.innerW / scale, route: lines.map(l => l.map(p => placement.toMm(p[0], p[1]))), lines };
+}
+/** The design as it goes into a link for others: the same map, but what is hidden around the start and the finish is not in it any more, nor an address that the route was drawn from. */
+export function forOthers(d) {
+  if (!d.trim || !d.route) return d; const L = layout(d), e = { ...d, trim: 0, names: { ...d.names, like: d.names.like.filter(n => !/\d/.test(n)) } };
+  return L.lines.length ? { ...e, route: { ...d.route, lines: L.lines.map(encodeLine) } } : { ...e, route: null, area: d.area || { center: L.center, width: L.width } };
 }

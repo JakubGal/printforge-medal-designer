@@ -13,5 +13,7 @@ export const CONFIG = {
   price: {
     standard: { base: 12, perGram: 0.03, perHour: 1.1, perColour: 0.8, atLeast: 19 },
     fine: { base: 16, perGram: 0.04, perHour: 1.3, perColour: 0.8, atLeast: 29 },
+    // a resin map: its frame and coloured parts are added at the prices of their nozzle, and base includes washing and gluing
+    resin: { base: 28, perMl: 0.09, perHour: 1.5, atLeast: 45 },
   },
 };

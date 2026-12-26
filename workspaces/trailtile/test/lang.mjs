@@ -2,7 +2,7 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { check, end } from './check.mjs';
 import { speaker } from '../src/lang/words.js';
-import { SIZES, STYLES, SHAPES, FRAMES, FONTS, PALETTES, ROLES, DETAIL, FILAMENTS, filamentNames } from '../src/core/design.js';
+import { SIZES, STYLES, SHAPES, FRAMES, FONTS, PALETTES, ROLES, DETAIL, FILAMENTS, GLUED, RESIN_PRINTERS, filamentNames } from '../src/core/design.js';
 import { FLAGS } from '../src/core/flags.js';
 import { plates } from '../src/core/estimate.js';
 import { fmtDate, kmText } from '../src/core/route.js';
@@ -32,10 +32,10 @@ function given(s, calls) {
 }
 const holes = t => [...new Set(t.match(/\{\w+\}/g) || [])].sort().join(), few = l => `${l.length}: ${l.slice(0, 6).map(t => JSON.stringify(t)).join(', ')}`;
 
-const page = new Set(); for (const f of [...await files('ui/'), 'core/files.js']) for (const l of given(await source(f), /(?<![\w.$])(?:tx|rich)\(/g)) page.add(l.text);
+const page = new Set(); for (const f of [...await files('ui/'), 'core/files.js', 'core/kit.js']) for (const l of given(await source(f), /(?<![\w.$])(?:tx|rich)\(/g)) page.add(l.text);
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8'); for (const re of [/<title>(.*?)</g, /name="description" content="(.*?)"/g, /class="skip"[^>]*>(.*?)</g, /aria-label="(.*?)"/g]) for (const m of html.matchAll(re)) page.add(m[1]);
-for (const l of [SIZES, STYLES, SHAPES, FRAMES, DETAIL, PALETTES].flatMap(Object.values)) { page.add(l.label); if (l.hint) page.add(l.hint); }
-for (const t of [...Object.values(FONTS), ...Object.values(ROLES), ...FILAMENTS.map(f => f[0]), ...Object.values(FLAGS).map(f => f[0]), ...EXAMPLES.flatMap(e => [e.title, e.note]), 'Light {colour}', 'Dark {colour}']) page.add(t);
+for (const l of [SIZES, STYLES, SHAPES, FRAMES, DETAIL, RESIN_PRINTERS, PALETTES].flatMap(Object.values)) { page.add(l.label); if (l.hint) page.add(l.hint); }
+for (const t of [...Object.values(GLUED), ...Object.values(FONTS), ...Object.values(ROLES), ...FILAMENTS.map(f => f[0]), ...Object.values(FLAGS).map(f => f[0]), ...EXAMPLES.flatMap(e => [e.title, e.note]), 'Light {colour}', 'Dark {colour}']) page.add(t);
 for (const t of ['aria-label', 'Heights: {a}']) page.delete(t);      // code and a comment in lang.js
 
 // a sentence that somebody wrote without tx() would stay English on every page
@@ -43,10 +43,10 @@ const bare = []; for (const f of await files('ui/')) { const s = (await source(f
 const FINE = /No map is open|^ui\/guide-data/; check('every sentence of the page goes through tx()', !bare.some(t => !FINE.test(t)), few(bare.filter(t => !FINE.test(t))));
 
 // what the engine says: errors, progress and notes. Some have parts that come and go, so they are written out here.
-const INSIDE = /^(stopped|no tile|helper|7 answered 7|unknown picture format|unsupported (PNG|WebP)|bad tile|)$/;
+const INSIDE = /^(stopped|no tile|helper|7 answered 7|unknown picture format|unsupported (PNG|WebP)|bad tile|no 7 roof|overtaken|short|a part of the model is missing|other files|no LERC|no LEPCC|too many|)$/;
 const spoken = new Set(['No marked trail called "7" was found near 7. Describe the route with "via" instead.', 'No marked trail called "7" was found. Describe the route with "via" instead.', 'The line of "7" could not be loaded.', 'Trail: 7, 7 km', 'Trail: 7, 7 km, the longest of 7 with this name', '7, 7 km', '7, 7 km, the longest of 7 with this name', 'no room at this size',
   '"7" (7) and "7" (7) are 7 km apart. Add places in between, or say more exactly which ones you mean.', 'No path was found between 7 and 7, so that part is a straight line.', 'Route: 7', 'Map around 7, 7 km wide', 'Not understood: 7.', 'A file of this site is missing: 7']);
-for (const f of [...await files('core/'), 'worker.js']) { const s = await source(f); for (const l of [...given(s, /new Error\(/g), ...given(s, /(?<![\w.$])(?:progress|on)\(/g), ...given(s, /notes\.push\(/g)]) if (!l.odd && !INSIDE.test(l.text)) spoken.add(l.text); }
+for (const f of [...await files('core/'), 'worker.js']) { const s = await source(f); for (const l of [...given(s, /new Error\(/g), ...given(s, /(?<![\w.$])(?:o\.)?(?:progress|on)(?:\?\.)?\(/g), ...given(s, /notes\.push\(/g)]) if (!l.odd && !INSIDE.test(l.text)) spoken.add(l.text); }
 for (const m of (await source('worker.js')).matchAll(/'([A-Z][^']+\.)'/g)) spoken.add(m[1]); spoken.delete('A file of this site is missing: ');
 for (let w = 60; w <= 420; w += 10) for (const h of [w, w * 0.87, w * 1.4]) for (const n of [1, 6]) for (const c of [true, false]) spoken.add(plates(w, h, n, c));
 

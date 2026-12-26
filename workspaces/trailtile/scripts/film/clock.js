@@ -4,6 +4,7 @@
   if (window.__clock) return;
   let boss = window; try { if (window.top.__clock) boss = window.top; } catch { /* another site */ }
   const real = { now: performance.now.bind(performance), frame: requestAnimationFrame.bind(window), later: setTimeout.bind(window) };
+  window.__later = real.later;      // for work that has to go on while the time stands still, see S.photo in stage.html
   if (boss !== window) window.__clock = boss.__clock;
   else {
     const C = window.__clock = { now: 0, id: 1, frames: new Map(), timers: new Map(), seen: new WeakMap(), pages: [], errors: [], real };
@@ -29,4 +30,7 @@
   window.setTimeout = timer(false); window.setInterval = timer(true);
   window.clearTimeout = window.clearInterval = id => { C.timers.delete(id); };
   const limit = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = ms => limit(ms * 10);      // a slow service must not spoil a take
+  // nobody leaves the stage: links to other websites and new windows do nothing, and what was "copied" is the address of a run that does not exist
+  window.open = () => ({ closed: false, focus() {}, close() { this.closed = true; } }); addEventListener('click', e => { if (e.target.closest?.('a[target=_blank]')) e.preventDefault(); }, true);
+  Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => 'https://www.strava.com/activities/99999999999', writeText: async () => {} } });
 })();

@@ -44,7 +44,7 @@ async function assertModuleGraph(moduleFile, { releaseKey = true } = {}) {
     assertInsideOutput(target, `${reference} from ${normalized} must not escape public/`);
     assert.equal(await exists(target), true, `${reference} from ${normalized} must exist`);
     if (target.endsWith('.js')) {
-      if (releaseKey) assert.match(reference, /\?v=20261225-release48$/u, `${reference} from ${normalized} must carry the current release cache key`);
+      if (releaseKey) assert.match(reference, /\?v=20261226-release49$/u, `${reference} from ${normalized} must carry the current release cache key`);
       await assertModuleGraph(target, { releaseKey });
     }
   }

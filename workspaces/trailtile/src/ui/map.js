@@ -1,11 +1,14 @@
 // The map: draw a route along real paths, take a marked trail, or choose the area to print.
 import * as ML from '../../vendor/maplibre/maplibre-gl.js';
-import { el, svg, icon, debounce, toast, Tap, narrow } from './dom.js';
-import { searchPlace, lookUp, named, widthFor, leg, trailsIn, trailInfo, SOURCES } from '../core/data.js';
+import { el, svg, icon, toast, Tap, narrow } from './dom.js';
+import { searchField } from './search.js';
+import { howMuch } from './places.js';
+import { widthFor, isBuilding, spanOf, leg, trailsIn, trailInfo, SOURCES } from '../core/data.js';
 import { distM, metresPerWorld } from '../core/geo.js';
 import { outline, layout } from '../core/layout.js';
 import { packRoute, unpackRoute, lineLength } from '../core/route.js';
-import { tx, num, kind, lang } from './lang.js';
+import { LEAST_WIDTH } from '../core/design.js';
+import { tx, num, lang, far } from './lang.js';
 
 await new Promise(ok => { const l = el('link', { rel: 'stylesheet', href: new URL('../../vendor/maplibre/maplibre-gl.css', import.meta.url).href, onload: ok, onerror: ok }); document.head.append(l); });
 ML.setWorkerUrl(new URL('../../vendor/maplibre/maplibre-gl-worker.js', import.meta.url).href);
@@ -18,19 +21,21 @@ export class MapBox {
   constructor(app) {
     this.app = app; this.pts = []; this.legs = []; this.base = []; this.markers = []; this.mode = 'draw'; this.follow = true;
     this.view = el('div.map-view'); this.mask = svg('svg', { class: 'map-mask', 'aria-hidden': 'true' });
-    this.q = el('input', { type: 'search', placeholder: tx('Search a town, mountain or address'), 'aria-label': tx('Search the map'), autocomplete: 'off', spellcheck: false, oninput: () => this.look(), onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); const first = this.hits.querySelector('button'); if (first && this.listed === this.q.value.trim()) first.click(); else this.search(true); } } }); this.hits = el('div.hits');
+    this.find = searchField({ placeholder: tx('Town, peak, address, building'), label: tx('Search the map'), near: () => { const c = this.map.getCenter(); return this.map.getZoom() > 7 ? [c.lng, c.lat] : null; }, pick: p => this.goTo(p), sorry: tx('The search does not answer right now. You can still move the map by hand.') }); this.q = this.find.q; this.hits = this.find.hits;
+    const about = () => { if (this.mode !== 'area') return null; const p = this.place, f = p ? isBuilding(p) && { at: [p.lon, p.lat], size: spanOf(p) || 40 } : this.app.focus(); return f && distM(this.map.getCenter().toArray(), f.at) < this.width / 2 ? f : null; };      // the building that somebody looked for, or the one that the map was about already
+    this.much = howMuch(about, () => this.width, w => this.look(about().at, w, 500));
     this.seg = el('div.choice.chips.seg', { role: 'radiogroup', 'aria-label': tx('What to do on the map') }, [['draw', tx('Route')], ['area', tx('Area')]].map(([id, t]) => { const i = el('input', { type: 'radio', name: 'mapmode', value: id, onchange: () => this.setMode(id) }); return el('label.opt', i, el('span.t', el('b', t))); }));
     this.info = el('div.map-info', { 'aria-live': 'polite' }); this.tools = el('div.map-tools'); this.ok = el('button.sign', { type: 'button', onclick: () => this.done() }, el('span', tx('Use this route')));
-    this.box = el('dialog', { id: 'mapbox', 'aria-label': tx('Map'), oncancel: () => this.close() }, this.view, this.mask, el('div.map-top', el('div.search', icon('search', 20), this.q, this.hits), el('button.icon.solid', { type: 'button', 'aria-label': tx('Close the map'), title: tx('Close'), onclick: () => this.close() }, icon('close'))), el('div.map-side', this.seg, this.info, this.tools, this.ok));
-    document.body.append(this.box); this.look = debounce(() => this.search(), 260); new ResizeObserver(() => this.frame()).observe(this.box); new ResizeObserver(() => { if (this.mode !== 'area') this.frame(); }).observe(this.box.querySelector('.map-side'));
+    this.box = el('dialog', { id: 'mapbox', 'aria-label': tx('Map'), oncancel: () => this.close() }, this.view, this.mask, el('div.map-top', this.find.box, el('button.icon.solid', { type: 'button', 'aria-label': tx('Close the map'), title: tx('Close'), onclick: () => this.close() }, icon('close'))), el('div.map-side', this.seg, this.info, this.much.box, this.tools, this.ok));
+    document.body.append(this.box); new ResizeObserver(() => this.frame()).observe(this.box); new ResizeObserver(() => { if (this.mode !== 'area') this.frame(); }).observe(this.box.querySelector('.map-side'));
   }
   open(mode = 'draw', { fresh = false } = {}) {
-    const d = this.app.store.d; this.fresh = fresh; this.trail = null; this.peek = null; this.place = null; this.touched = false; this.pts = []; this.legs = []; this.base = fresh ? [] : unpackRoute(d.route); if (this.base.length) this.pts = [this.base.at(-1).at(-1).slice(0, 2)];
+    const d = this.app.store.d; this.fresh = fresh; this.trail = null; this.peek = null; this.place = null; this.touched = this.moved = false; this.pts = []; this.legs = []; this.base = fresh ? [] : unpackRoute(d.route); if (this.base.length) this.pts = [this.base.at(-1).at(-1).slice(0, 2)];
     this.box.showModal(); this.q.value = ''; this.hits.replaceChildren(); let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY)); } catch { /* none */ }
     if (!this.map) {
-      this.map = new ML.Map({ container: this.view, style: 'https://tiles.openfreemap.org/styles/liberty', center: saved?.c || home()[0], zoom: saved?.z ?? home()[1], maxPitch: 0, attributionControl: false, dragRotate: false, pitchWithRotate: false, maxZoom: 18, locale: { 'AttributionControl.ToggleAttribution': tx('Toggle attribution'), 'GeolocateControl.FindMyLocation': tx('Find my location'), 'GeolocateControl.LocationNotAvailable': tx('Location not available'), 'Map.Title': tx('Map'), 'Marker.Title': tx('Map marker'), 'NavigationControl.ZoomIn': tx('Zoom in'), 'NavigationControl.ZoomOut': tx('Zoom out') } });
+      this.map = new ML.Map({ container: this.view, style: 'https://tiles.openfreemap.org/styles/liberty', center: saved?.c || home()[0], zoom: saved?.z ?? home()[1], maxPitch: 0, attributionControl: false, dragRotate: false, pitchWithRotate: false, maxZoom: 20, locale: { 'AttributionControl.ToggleAttribution': tx('Toggle attribution'), 'GeolocateControl.FindMyLocation': tx('Find my location'), 'GeolocateControl.LocationNotAvailable': tx('Location not available'), 'Map.Title': tx('Map'), 'Marker.Title': tx('Map marker'), 'NavigationControl.ZoomIn': tx('Zoom in'), 'NavigationControl.ZoomOut': tx('Zoom out') } });
       this.map.addControl(new ML.AttributionControl({ compact: true, customAttribution: tx('Trails: Waymarked Trails · Heights: Mapterhorn · Search: Photon, Nominatim') }), 'bottom-left'); this.map.addControl(new ML.NavigationControl({ showCompass: false }), 'bottom-right'); this.map.addControl(new ML.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false }), 'bottom-right');
-      this.map.on('load', () => { this.layers(); if (narrow.matches || innerHeight <= 500) this.view.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'); }); this.map.on('click', e => this.click(e)); this.map.on('move', () => { if (this.mode === 'area') this.say(); }); this.map.on('moveend', () => { try { localStorage.setItem(KEY, JSON.stringify({ c: this.map.getCenter().toArray().map(v => +v.toFixed(3)), z: +this.map.getZoom().toFixed(1) })); } catch { /* fine */ } }); this.map.on('error', e => console.warn(e.error?.message || e));
+      this.map.on('movestart', e => { if (e.originalEvent) this.moved = true; }); this.map.on('moveend', () => { if (this.mode === 'area') this.least(); }); this.map.on('load', () => { this.layers(); if (narrow.matches || innerHeight <= 500) this.view.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'); }); this.map.on('click', e => this.click(e)); this.map.on('move', () => { if (this.mode === 'area') this.say(); }); this.map.on('moveend', () => { try { localStorage.setItem(KEY, JSON.stringify({ c: this.map.getCenter().toArray().map(v => +v.toFixed(5)), z: +this.map.getZoom().toFixed(1) })); } catch { /* fine */ } }); this.map.on('error', e => console.warn(e.error?.message || e));
     } else this.map.resize();
     this.setMode(mode, true); this.draw(); this.start(mode, d);
   }
@@ -41,7 +46,7 @@ export class MapBox {
   }
   /** Shows all of these lines. */
   fit(lines, duration = 0) { const b = [180, 90, -180, -90], a = Math.min(48, innerWidth * 0.07); for (const l of lines) for (const p of l) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); } this.map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { duration, padding: { left: a, right: a, bottom: a, top: innerWidth > 860 ? 84 : a } }); }
-  close() { this.ask?.abort(); if (this.box.open) this.box.close(); }
+  close() { this.find.stop(); if (this.box.open) this.box.close(); }
 
   /** Towns, mountains and waters on the map below, in the language of the page where the map data has such a name. */
   labels() {
@@ -55,22 +60,19 @@ export class MapBox {
     for (const s of ['print', 'route', 'wait']) m.addSource(s, { type: 'geojson', data: fc([]) });
     m.addLayer({ id: 'print', type: 'line', source: 'print', paint: { 'line-color': '#16181a', 'line-width': 2, 'line-dasharray': [3, 2] } });
     m.addLayer({ id: 'route-edge', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 8 } }); m.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#d8232a', 'line-width': 4.5 } });
-    m.addLayer({ id: 'wait', type: 'line', source: 'wait', paint: { 'line-color': '#d8232a', 'line-width': 3, 'line-dasharray': [1.5, 1.5] } }); this.ready = true; this.draw(); if (this.mode === 'area') this.start('area', this.app.store.d);
+    m.addLayer({ id: 'wait', type: 'line', source: 'wait', paint: { 'line-color': '#d8232a', 'line-width': 3, 'line-dasharray': [1.5, 1.5] } }); this.ready = true; this.draw(); if (this.mode === 'area' && !this.moved && !this.touched && !this.place) this.start('area', this.app.store.d);      // when the map comes late, somebody may have gone elsewhere by now
   }
 
   // ---------------------------------------------------------------- search
-  /** While typing, only the quick search is asked. Enter, or the button that comes when it does not know the name, asks the second one too. */
-  async search(all = false) {
-    const t = this.q.value.trim(); this.ask?.abort(); if (t.length < 2) { this.hits.replaceChildren(); return; } this.ask = new AbortController();
-    const more = () => el('button', { type: 'button', onclick: () => this.search(true) }, el('b', tx('Search for \u201c{t}\u201d', { t })), el('small', tx('in OpenStreetMap')));
-    const show = (r, ...last) => { if (this.q.value.trim() !== t) return; this.listed = t; this.hits.replaceChildren(...r.map(p => el('button', { type: 'button', onclick: () => this.goTo(p) }, el('b', p.name), el('small', p.detail || kind(p.kind) || ''))), ...last); };
-    try { const c = this.map.getCenter(), o = { near: this.map.getZoom() > 7 ? [c.lng, c.lat] : null, limit: 6, signal: this.ask.signal, lang }; if (all) this.hits.replaceChildren(el('p', tx('Searching'))); const r = await (all ? lookUp(t, { ...o, all }) : searchPlace(t, { ...o, slow: own => show(own, more()) })); show(r, ...(all ? r.length ? [] : [el('p', tx('Nothing found. Try another spelling.'))] : named(t, r, true) && !r.every(p => p.local) ? [] : [more()])); } catch (e) { if (e.name !== 'AbortError' && this.q.value.trim() === t) this.listed = t, this.hits.replaceChildren(all ? el('p', tx('The search does not answer right now. You can still move the map by hand.')) : more()); }
+  /** Shows a place that the search found; w: how many metres of land, unless the place itself says it. */
+  goTo(p, w = widthFor(p, this.app.store.d)) {
+    this.find.stop(); this.q.value = p.name; this.place = p; this.q.blur(); const town = p.box && distM([p.box[0], p.box[1]], [p.box[2], p.box[3]]) < 60000, one = isBuilding(p);
+    if (this.mode === 'area') this.look([p.lon, p.lat], w);
+    else if (town) this.map.fitBounds([[p.box[0], p.box[1]], [p.box[2], p.box[3]]], { maxZoom: one ? 17 : 14.5, duration: 900 }); else this.map.easeTo({ center: [p.lon, p.lat], zoom: one ? 17 : 14, duration: 900 });
   }
-  goTo(p) {
-    this.hits.replaceChildren(); this.q.value = p.name; this.place = p; this.q.blur(); const town = p.box && distM([p.box[0], p.box[1]], [p.box[2], p.box[3]]) < 60000;
-    if (this.mode === 'area') { const w = widthFor(p, this.app.store.d); this.map.easeTo({ center: [p.lon, p.lat], zoom: Math.log2(metresPerWorld(p.lat) / 512 / (w / this.fw)), duration: 900 }); }
-    else if (town) this.map.fitBounds([[p.box[0], p.box[1]], [p.box[2], p.box[3]]], { maxZoom: 14.5, duration: 900 }); else this.map.easeTo({ center: [p.lon, p.lat], zoom: 14, duration: 900 });
-  }
+
+  /** Moves the frame to a point and shows w metres in it. */
+  look(center, w, duration = 900) { this.map.easeTo({ center, zoom: Math.log2(metresPerWorld(center[1]) / 512 / (w / this.fw)), duration }); }
 
   // ---------------------------------------------------------------- modes
   setMode(mode, first) {
@@ -78,12 +80,14 @@ export class MapBox {
     if (!first && area) { const lines = this.lines(), d = { ...this.app.store.d }; if (this.touched || this.fresh) { d.route = lines.length ? packRoute(lines) : null; d.area = null; } this.frame(); if (lines.length || d.area) { const L = layout(d); this.map.jumpTo({ center: L.center, bearing: -d.turn, zoom: Math.log2(metresPerWorld(L.center[1]) / 512 / (L.width / this.fw)) }); } } else if (!first) this.map.easeTo({ bearing: 0, duration: 300 });
     this.frame(); this.toolbar(); this.draw(); this.say(); this.frame();
   }
+  /** The frame never shows less land than a map can have. */
+  least() { const z = this.mode === 'area' && this.fw ? Math.log2(metresPerWorld(this.map.getCenter().lat) / 512 / (LEAST_WIDTH / this.fw)) : 20; if (Math.abs(this.map.getMaxZoom() - z) > 0.02) this.map.setMaxZoom(z); }
   /** The window that gets printed, drawn over the map; the map moves below it. */
   frame() {
-    if (!this.box.open || !this.map) return; const W = this.box.clientWidth, H = this.box.clientHeight, side = this.box.querySelector('.map-side'), wide = !narrow.matches, area = this.mode === 'area', pad = wide ? { left: 0, top: H <= 500 ? 60 : 0, right: side.offsetWidth + 24, bottom: 0 } : { left: 0, top: 60, right: 0, bottom: side.offsetHeight }; this.map.setPadding(pad);
-    if (!area) { this.mask.replaceChildren(); return; }
+    if (!this.box.open || !this.map) return; const W = this.box.clientWidth, H = this.box.clientHeight, side = this.box.querySelector('.map-side'), wide = !narrow.matches, area = this.mode === 'area', pad = { left: 0, top: 60, right: wide ? side.offsetWidth + 24 : 0, bottom: wide ? 0 : side.offsetHeight }; this.map.setPadding(pad);
+    if (!area) { this.mask.replaceChildren(); this.least(); return; }
     const o = outline(this.app.store.d), w = o.box[2] - o.box[0], X = o.outer.map(p => p[0]), Y = o.outer.map(p => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), k = Math.min((W - pad.left - pad.right - 28) / (x1 - x0), (H - pad.top - pad.bottom - 28) / (y1 - y0)), cx = (pad.left + W - pad.right) / 2 - ((x0 + x1) / 2 - o.mid[0]) * k, cy = (pad.top + H - pad.bottom) / 2 + ((y0 + y1) / 2 - o.mid[1]) * k; this.fw = w * k; this.map.setPadding({ left: Math.max(0, 2 * cx - W), right: Math.max(0, W - 2 * cx), top: Math.max(0, 2 * cy - H), bottom: Math.max(0, H - 2 * cy) }); const at = p => `${(cx + (p[0] - o.mid[0]) * k).toFixed(1)} ${(cy - (p[1] - o.mid[1]) * k).toFixed(1)}`, d = 'M' + o.inner.map(at).join('L') + 'Z', out = 'M' + o.outer.map(at).join('L') + 'Z';
-    this.mask.setAttribute('viewBox', `0 0 ${W} ${H}`); this.mask.replaceChildren(svg('path', { d: `M0 0H${W}V${H}H0Z${d}`, 'fill-rule': 'evenodd', fill: 'rgba(228,232,234,.72)' }), svg('path', { d: out, fill: 'none', stroke: 'rgba(22,24,26,.35)', 'stroke-width': 1.5 }), svg('path', { d, fill: 'none', stroke: '#16181a', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
+    this.mask.setAttribute('viewBox', `0 0 ${W} ${H}`); this.mask.replaceChildren(svg('path', { d: `M0 0H${W}V${H}H0Z${d}`, 'fill-rule': 'evenodd', fill: 'rgba(228,232,234,.72)' }), svg('path', { d: out, fill: 'none', stroke: 'rgba(22,24,26,.35)', 'stroke-width': 1.5 }), svg('path', { d, fill: 'none', stroke: '#16181a', 'stroke-width': 3, 'stroke-linejoin': 'round' })); this.least();
   }
   toolbar() {
     const b = (t, i, f, short) => el('button.btn', { type: 'button', onclick: f, title: t }, icon(i, 20), short ? [el('span.long', t), el('span.short', short)] : el('span', t));
@@ -97,11 +101,11 @@ export class MapBox {
   }
   say() {
     const state = (begun, ready) => { const c = this.box.querySelector('.map-side').classList; c.toggle('begun', begun); c.toggle('ready', ready); };      // phones leave out what cannot be used yet
-    if (this.mode === 'area') { state(true, true); const c = this.map.getCenter(), w = this.fw * metresPerWorld(c.lat) / 512 / 2 ** this.map.getZoom(); this.width = w; const mi = this.app.store.d.units === 'mi', v = w / (mi ? 1609.344 : 1000); this.info.replaceChildren(el('b', tx('{far} across#area', { far: `${num(v, v < 10 ? 1 : 0)} ${mi ? tx('miles') : 'km'}` })), el('p', w > 150000 ? tx('That is a very large area. Small details will not be visible.') : tx('Move and zoom the map until the frame shows what you want to print.'))); this.ok.disabled = false; return; }
+    if (this.mode === 'area') { state(true, true); const c = this.map.getCenter(), w = this.fw * metresPerWorld(c.lat) / 512 / 2 ** this.map.getZoom(); this.width = w; this.info.replaceChildren(el('b', tx('{far} across#area', { far: far(w, this.app.store.d.units === 'mi') })), el('p', w > 150000 ? tx('That is a very large area. Small details will not be visible.') : tx('Move and zoom the map until the frame shows what you want to print.'))); this.much.show(); this.ok.disabled = false; return; }
     const lines = this.lines(), km = total(lines) / 1000, mi = this.app.store.d.units === 'mi', wait = this.legs.some(l => l.wait), rough = this.legs.some(l => !l.wait && !l.snapped && l.asked); this.ok.disabled = km < 0.05 || wait; state(!!km || !!this.pts.length, !!km); this.steps.forEach((q, i) => { q.disabled = i % 3 ? !km : !km && !this.pts.length; });
-    const far = m => `${num(m / (mi ? 1609.344 : 1000), 1)} ${mi ? tx('miles') : 'km'}`;
-    if (this.trail && this.whole) { this.info.replaceChildren(el('b', far(km * 1000)), el('p', tx('This is the part of the trail that you see on the map.')), el('button.link', { type: 'button', onclick: () => { this.trail = this.whole; this.whole = null; this.draw(); this.fit(this.trail, 600); } }, tx('Take the whole trail, {far}', { far: far(total(this.whole)) }))); return; }
-    this.info.replaceChildren(...(km ? [el('b', far(km * 1000)), el('p', wait ? tx('Looking for the path') : rough ? tx('No path was found for some parts, so they are straight.') : tx('{Tap} to go on. Drag a dot to move it.', { Tap }))] : [el('b', this.pts.length ? tx('{Tap} the next point', { Tap }) : tx('{Tap} where the route starts', { Tap })), el('p', tx('Set a point at every turn that matters. The line follows real paths in between.'))]));
+    const long = m => `${num(m / (mi ? 1609.344 : 1000), 1)} ${mi ? tx('miles') : 'km'}`; this.much.show();
+    if (this.trail && this.whole) { this.info.replaceChildren(el('b', long(km * 1000)), el('p', tx('This is the part of the trail that you see on the map.')), el('button.link', { type: 'button', onclick: () => { this.trail = this.whole; this.whole = null; this.draw(); this.fit(this.trail, 600); } }, tx('Take the whole trail, {far}', { far: long(total(this.whole)) }))); return; }
+    this.info.replaceChildren(...(km ? [el('b', long(km * 1000)), el('p', wait ? tx('Looking for the path') : rough ? tx('No path was found for some parts, so they are straight.') : tx('{Tap} to go on. Drag a dot to move it.', { Tap }))] : [el('b', this.pts.length ? tx('{Tap} the next point', { Tap }) : tx('{Tap} where the route starts', { Tap })), el('p', tx('Set a point at every turn that matters. The line follows real paths in between.'))]));
   }
 
   // ---------------------------------------------------------------- the route
@@ -153,7 +157,7 @@ export class MapBox {
     });
   }
   done() {
-    const lines = this.lines(), c = this.map.getCenter(); let area = null, turn = null; if (this.mode === 'area') { area = { center: [+c.lng.toFixed(6), +c.lat.toFixed(6)], width: Math.round(this.width) }; turn = Math.round(-this.map.getBearing()); }
+    const lines = this.lines(), c = this.map.getCenter(); let area = null, turn = null; if (this.mode === 'area') { area = { center: [+c.lng.toFixed(6), +c.lat.toFixed(6)], width: Math.max(LEAST_WIDTH, Math.round(this.width)) }; turn = Math.round(-this.map.getBearing()); }
     this.close(); this.app.fromMap({ lines, changed: this.touched || this.fresh, anew: this.fresh, area, turn, place: this.place, name: this.trail ? this.trailName : '' });
   }
 }

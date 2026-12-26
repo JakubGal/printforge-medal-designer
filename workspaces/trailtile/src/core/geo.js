@@ -41,6 +41,8 @@ export class Placement {
   }
   toMm(lon, lat) { return this.worldToMm(lonToX(lon), latToY(lat)); }
   toLonLat(x, y) { const w = this.mmToWorld(x, y); return [xToLon(w[0]), yToLat(w[1])]; }
+  /** The same box as {south, west, north, east}, all four corners because the map may be turned. */
+  world([x0, y0, x1, y1]) { const p = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => this.toLonLat(...q)), lon = p.map(q => q[0]), lat = p.map(q => q[1]); return { south: Math.min(...lat), west: Math.min(...lon), north: Math.max(...lat), east: Math.max(...lon) }; }
   /** World bounding box of a box in mm (all four corners, because the map may be turned). */
   worldBox(x0, y0, x1, y1) {
     const p = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => this.mmToWorld(...q));
@@ -75,6 +77,11 @@ export const ringArea = r => {
   return a / 2;
 };
 
+/** The highest points of some meshes, one for every square of the map: what a camera has to leave room for. */
+export function peaks(meshes, [x0, y0, x1, y1], low, n = 14) {
+  const top = new Map(), kx = n / (x1 - x0), ky = n / (y1 - y0); for (const { pos } of meshes) for (let i = 2; i < pos.length; i += 3) if (pos[i] > low) { const k = Math.floor((pos[i - 2] - x0) * kx) + 99 * Math.floor((pos[i - 1] - y0) * ky), t = top.get(k); if (!t || t[2] < pos[i]) top.set(k, [pos[i - 2], pos[i - 1], pos[i]]); }
+  return [...top.values()];
+}
 /** Google encoded polyline, 5 decimals (about 1 m). */
 export function encodeLine(pts) {
   let out = '', la = 0, lo = 0;

@@ -1,6 +1,6 @@
-import { LatticeViewer, measurementScaleFactor } from './lattice-viewer.js?v=20261225-release48';
-import { encodeBinarySTL, normalizeOptions } from './lattice-engine.js?v=20261225-release48';
-import { presetLatticeOptions, scaleLatticeOptions, resizeSourceMesh, formatLatticeInput, latticeSliderPosition, latticeSliderValue } from './lattice-settings.js?v=20261225-release48';
+import { LatticeViewer, measurementScaleFactor } from './lattice-viewer.js?v=20261226-release49';
+import { encodeBinarySTL, normalizeOptions } from './lattice-engine.js?v=20261226-release49';
+import { presetLatticeOptions, scaleLatticeOptions, resizeSourceMesh, formatLatticeInput, latticeSliderPosition, latticeSliderValue } from './lattice-settings.js?v=20261226-release49';
 
 const $ = id => document.getElementById(id);
 const MAX_FILE_BYTES = 30 * 1024 * 1024;
@@ -112,7 +112,7 @@ function runJob(payload) {
   return new Promise((resolve, reject) => {
     try {
       if (!worker) {
-        worker = new Worker(new URL('./lattice-worker.js?v=20261225-release48', import.meta.url), { type: 'module' });
+        worker = new Worker(new URL('./lattice-worker.js?v=20261226-release49', import.meta.url), { type: 'module' });
         worker.onmessage = event => {
           const message = event.data;
           if (message.id !== job?.id) return;

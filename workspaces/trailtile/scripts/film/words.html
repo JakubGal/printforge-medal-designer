@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Film words</title>
+<!-- Draws the big words of the films on nothing, as signs like the ones on a hiking trail. film.mjs lays these pictures over the shots, so other words need no new filming. -->
+<link rel="stylesheet" href="/vendor/fonts/fonts.css">
+</head>
+<body>
+<script>
+const c = document.createElement('canvas'), g = c.getContext('2d'), INK = '#16181a', SIGN = '#ffcb05', clamp = v => Math.max(0, Math.min(1, v)), spring = t => t >= 1 ? 1 : 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
+const font = size => { g.font = `700 ${size}px "Fira Sans Condensed"`; }, wide = (t, size) => { font(size); return g.measureText(t).width; };
+/** Where the words stand, in parts of the picture. Upright: below the top 14 %, where the names of Instagram are, and above its buttons. */
+const PLACE = { tall: { x: 0.065, y: 0.165, w: 0.87, size: 0.104, gap: 0.012 }, wide: { x: 0.05, y: 0.1, w: 0.6, size: 0.062, gap: 0.014 } };
+window.ready = Promise.all(['AČž', '0/.'].map(t => document.fonts.load('700 60px "Fira Sans Condensed"', t))).then(() => 1);
+
+/** A shape with a soft shadow of one colour, a filling and an edge. */
+function board(path, fill, edge, b, dx, dy) { g.save(); g.translate(dx, dy); g.globalAlpha *= 0.28; g.fillStyle = '#000'; g.fill(path); g.restore(); g.fillStyle = fill; g.fill(path); g.lineWidth = b; g.lineJoin = 'round'; g.strokeStyle = edge; g.stroke(path); }
+/** One sign: a board with a tip at its right end. f: how far it has come in, 0 to 1. Returns its height. */
+function sign(t, x, y, size, f, { fill = SIGN, ink = INK, edge = INK } = {}) {
+  const h = size * 1.24, w = wide(t, size) + size * 1.02, p = h * 0.34, e = spring(f), path = new Path2D(`M0 0H${w - p}L${w} ${h / 2}L${w - p} ${h}H0Z`);
+  g.save(); g.translate(x - (1 - e) * size * 1.6, y); g.rotate((1 - e) * -5 * Math.PI / 180); g.globalAlpha = clamp(f * 4); board(path, fill, edge, Math.max(2, size * 0.045), size * 0.05, size * 0.09); g.fillStyle = ink; font(size); g.fillText(t, size * 0.34, size * 0.945); g.restore(); return h;
+}
+/**
+ * Draws one picture and returns it as a PNG. o: { form, W, H, text ('/' is a new line), n: how many pictures since it came, site: the address below it, dark: dark boards for a yellow picture,
+ *      at, x: another height, another place from the left, scale: smaller words, label: a small note for the sheet of a draft, safe: shows what Instagram covers }
+ */
+window.draw = async o => {
+  await window.ready; const { W, H } = o, P = { ...PLACE[o.form], ...o.at !== undefined && { y: o.at }, ...o.x !== undefined && { x: o.x, w: 0.96 - o.x } }, unit = o.form === 'tall' ? W : H * 1.4, look = o.dark ? { fill: INK, ink: SIGN, edge: INK } : {}; let y = P.y * H; c.width = W; c.height = H;
+  if (o.text) { const lines = o.text.split('/'); let size = P.size * unit * (o.scale || 1); size *= Math.min(1, P.w * W / Math.max(...lines.map(l => wide(l, size) + size * 1.02))); lines.forEach((l, i) => { y += sign(l, P.x * W, y, size, clamp((o.n + 2 - i * 2) / 6), look) + P.gap * H; }); }
+  if (o.site) {
+    // the address looks like the bar of a browser, because that is where it belongs
+    y += H * 0.012; const parts = o.site.split('/').map((p, i) => i ? '/' + p : p), lines = o.form === 'tall' ? parts : [parts.join('')], most = s => Math.max(...lines.map(l => wide(l, s))); let size = unit * (o.form === 'tall' ? 0.074 : 0.05); size *= Math.min(1, (P.w * W - size * 0.9) / most(size));
+    const f = clamp((o.n - 2) / 6), k = 0.8 + 0.2 * spring(f), h = lines.length * size * 1.2 + size * 0.55, w = most(size) + size * 0.9, path = new Path2D(); path.roundRect(0, 0, w, h, size * 0.3);
+    g.save(); g.translate(P.x * W + w / 2, y + h / 2); g.scale(k, k); g.translate(-w / 2, -h / 2); g.globalAlpha = clamp(f * 4); board(path, '#fff', INK, Math.max(2, size * 0.06), size * 0.05, size * 0.1); g.fillStyle = INK; font(size); lines.forEach((l, i) => g.fillText(l, size * 0.45, size * (1.2 + i * 1.2))); g.restore();
+  }
+  if (o.safe && o.form === 'tall') { g.fillStyle = 'rgba(229, 0, 125, .16)'; for (const r of [[0, 0, 1, 0.14], [0, 0.75, 1, 0.25], [0.88, 0.5, 0.12, 0.25]]) g.fillRect(r[0] * W, r[1] * H, r[2] * W, r[3] * H); }
+  if (o.label) { const z = W * (o.form === 'tall' ? 0.075 : 0.04); g.fillStyle = INK; g.fillRect(0, H - z * 1.3, wide(o.label, z) + z * 0.6, z * 1.3); g.fillStyle = '#fff'; g.fillText(o.label, z * 0.3, H - z * 0.35); }
+  return c.toDataURL('image/png');
+};
+</script>
+</body>
+</html>

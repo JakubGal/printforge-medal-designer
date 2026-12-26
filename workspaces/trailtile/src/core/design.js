@@ -4,9 +4,19 @@ import { FLAGS, FLAG_ROLES, flagColors } from './flags.js';
 
 // ------------------------------------------------------------------ what a nozzle can print
 // text: every letter stroke and gap; wall / gap: raised things and the space between them; patch: flat colour areas.
+// resin is another way of printing: the map comes in one colour from a resin (SLA) printer, down to single windows, and everything coloured is printed with a nozzle and glued into pockets of the map, see resin.js.
 export const DETAIL = {
   standard: { id: 'standard', label: 'Standard', nozzle: 0.4, layer: 0.2, text: 0.8, wall: 0.6, gap: 0.42, patch: 0.7, line: 1.3, stream: 0.9, grid: 0.55 },
   fine: { id: 'fine', label: 'Fine', nozzle: 0.2, layer: 0.12, text: 0.42, wall: 0.3, gap: 0.22, patch: 0.36, line: 0.9, stream: 0.5, grid: 0.36 },
+  resin: { id: 'resin', label: 'Resin', resin: true, nozzle: 0, layer: 0.05, text: 0.3, wall: 0.12, gap: 0.1, patch: 0.3, line: 1.3, stream: 0.34, grid: 0.2 },
+};
+/** What the printers of a design can do. A resin map has two: the resin printer for the map, and a nozzle for its coloured `parts` and the frame. */
+export const detailOf = d => { const D = DETAIL[d.detail]; if (!D.resin) return D; const parts = DETAIL[d.resin.nozzle]; return { ...D, parts, line: parts.line }; };
+/** What can be glued into a resin map in its own colour. Everything else has the colour of the resin. */
+export const GLUED = { route: 'Route', water: 'Rivers and lakes', green: 'Parks and woods', names: 'Name signs' };
+/** Build plates of common resin printers in mm. A bigger map is cut into parts that fit. */
+export const RESIN_PRINTERS = {
+  mars: { label: 'Small, like the Elegoo Mars', plate: [143, 77] }, saturn: { label: 'Medium, like the Elegoo Saturn', plate: [218, 122] }, jupiter: { label: 'Big, like the Elegoo Jupiter', plate: [277, 156] }, whole: { label: 'Any size, in one piece', plate: null },
 };
 
 export const SHAPES = {
@@ -37,7 +47,7 @@ export const ROLES = {
   low: 'Low ground', mid: 'Middle ground', high: 'High ground', peak: 'Mountain tops',
   forest: 'Forest', forest2: 'High forest', water: 'Rivers and lakes', stream: 'Streams',
   ground: 'Ground', road: 'Main roads', wall: 'Buildings', roof: 'House roofs', flat: 'Flat roofs', green: 'Parks and woods',
-  route: 'Route', names: 'Names', frame: 'Frame', label: 'Frame text', accent: 'Frame line', ...FLAG_ROLES,
+  route: 'Route', names: 'Names', frame: 'Frame', label: 'Frame text', accent: 'Frame line', ...FLAG_ROLES, resin: 'Resin', mark: 'Marked buildings',
 };
 export const ROLE_IDS = Object.keys(ROLES);
 const P = (id, label, about, b, o) => {
@@ -95,9 +105,14 @@ export function filamentNames(list) {
   return out;
 }
 
+/** The coloured parts that are glued into a resin map: what the person chose, else what suits the map. In the mountains the woods would fall apart into many pieces and signs would stand there like boxes, so both stay in the resin. So do the names of a few houses: a resin printer writes them so small that they hide none. */
+export const glued = d => Object.keys(GLUED).filter(k => d.resin.glue[k] ?? (k === 'route' || k === 'water' || (d.style === 'city' && !(k === 'names' && d.area && d.area.width < d.size * 3)) || (k === 'names' && d.names.plates)));
+/** The roles that are printed in the resin itself: all of the map except what is glued in. */
+export const inResin = d => { const g = glued(d); return ['low', 'mid', 'high', 'peak', 'stream', 'ground', 'road', 'wall', 'roof', 'flat', 'resin', ...(g.includes('green') ? [] : ['forest', 'forest2', 'green']), ...['route', 'water'].filter(r => !g.includes(r))]; };
 /** The colour of every role in a design, before any limit on the number of filaments. */
 export const colorsOf = d => {
-  const own = palette(d.palette).colors, c = { ...own, ...d.colors };
+  const own = { resin: '#b7bcc1', ...palette(d.palette).colors }, c = { ...own, ...d.colors }; c.mark = d.colors.mark || c.route;      // marked buildings look like the run, so they need no filament of their own
+  if (DETAIL[d.detail]?.resin) for (const r of inResin(d)) c[r] = c.resin;
   // a frame in another colour keeps text that can be read on it, unless the text got a colour of its own
   if (d.colors.frame && !d.colors.label && contrast(c.frame, c.label) < 2.6) c.label = [c.names, own.frame, '#ffffff', '#17181a'].find(v => contrast(c.frame, v) >= 3.2);
   return { ...flagColors(c, lab), ...c };
@@ -109,11 +124,11 @@ export const contrast = (a, b) => { const p = light(a), q = light(b); return (Ma
 export const readable = colors => ROLE_IDS.map(r => (contrast(colors.names, colors[r]) >= 2.15 ? 1 : 0) + (contrast(colors.frame, colors[r]) >= 3.2 ? 2 : 0) + (contrast(colors.names, colors[r]) >= 2.6 ? 4 : 0));
 
 // What belongs together when filaments run short: land with land, forest with land, water only with water.
-const FAMILY = { low: 'land', mid: 'land', high: 'land', peak: 'land', ground: 'land', road: 'built', wall: 'built', roof: 'built', flat: 'built', forest: 'green', forest2: 'green', green: 'green', water: 'water', stream: 'water', route: 'route', accent: 'accent', names: 'text', label: 'text', frame: 'frame' };
+const FAMILY = { mark: 'route', resin: 'land', low: 'land', mid: 'land', high: 'land', peak: 'land', ground: 'land', road: 'built', wall: 'built', roof: 'built', flat: 'built', forest: 'green', forest2: 'green', green: 'green', water: 'water', stream: 'water', route: 'route', accent: 'accent', names: 'text', label: 'text', frame: 'frame' };
 const APART = { 'land green': 0.1, 'built land': 0.05, 'built green': 0.4, 'frame land': 0, 'built frame': 0.05, 'frame green': 0.12, 'land text': 0.22, 'built text': 0.22, 'accent route': 0, 'accent text': 0.02, 'route text': 0.3, 'accent land': 0.15 };
 for (const r in FLAG_ROLES) FAMILY[r] = 'flag';
 const apart = (a, b) => { let m = 0; for (const p of a) for (const q of b) { const f = FAMILY[p], g = FAMILY[q]; if (f !== g && f !== 'flag' && g !== 'flag') m = Math.max(m, APART[[f, g].sort().join(' ')] ?? (f === 'water' || g === 'water' ? 0.8 : 0.3)); } return m; };
-const WEIGHT = { route: 3.2, names: 2.6, label: 2.4, water: 1.6, frame: 1.4, green: 1.15, forest: 1.15, accent: 1, low: 1.2, peak: 1.2, ground: 1.3, wall: 1.2 };
+const WEIGHT = { route: 3.2, mark: 2.6, names: 2.6, label: 2.4, water: 1.6, frame: 1.4, green: 1.15, forest: 1.15, accent: 1, low: 1.2, peak: 1.2, ground: 1.3, wall: 1.2 };
 /**
  * Final colours for the roles in use ({role: share of the picture}), at most `max` different filaments.
  * The two colours that look most alike are merged first.
@@ -145,19 +160,27 @@ export function filaments(colors, used, max = 99) {
 
 // ------------------------------------------------------------------ the design itself
 export const hasScale = d => d.frame.scale ?? d.style === 'city';
+/** The narrowest map in metres: one house fills it. */
+export const LEAST_WIDTH = 10;
+/** Whether some buildings stand out from the others, and all that decides how: a map is built again only when this changes. */
+export const anyChosen = d => d.marks.length > 0 || d.tour.on;
+export const choiceKey = d => [d.marks.map(m => [m.id, m.at, m.color, m.big, m.model, m.hide, m.label, m.name]), d.tour.on ? d.tour : 0];
 export const blank = () => ({
   v: 1, title: '', subtitle: '',
   route: null,                                  // {lines: [encoded...], km, climb, seconds, date, ele: [...]}
-  trim: 0,                                      // metres hidden at both ends
+  trim: 0,                                      // the line is hidden so many metres around the start and the finish
   area: null,                                   // {center: [lon, lat], width: metres across the map}; null = fit the route
   zoom: 1, turn: 0,                             // used when area is null
   shape: 'hexagon', size: 200, style: 'relief', detail: 'standard',
   height: 1,                                    // mountain (or building) height, 1 = automatic
-  show: { forest: true, water: true, streams: true, roads: null, buildings: true, roofs: true, markers: true },   // null = as the style suits
+  show: { forest: true, water: true, streams: true, roads: null, buildings: true, roofs: true, markers: true, models: true },   // null = as the style suits; models: real 3D models of landmarks where there are some
   routeWidth: 1,
   palette: 'wall', colors: {}, maxColors: 0,
   names: { count: null, on: {}, move: {}, text: {}, own: [], size: 1, heights: true, plates: false, lang: '', maker: '', hide: [], like: [] },      // maker: the language of whoever makes the map; it chooses between two local names of one place
   frame: { style: 'text', font: 'clear', facts: ['km', 'climb', 'time', 'date'], text: {}, runs: [], flag: '', scale: null, line: true, profile: true },   // flag = a country code; scale null = on flat city maps, where nothing hides it
+  resin: { glue: {}, gap: 0.15, nozzle: 'standard', printer: 'saturn' },      // only for detail 'resin': which coloured parts are glued in (empty = as it suits the map), the clearance around them in mm, the nozzle they are printed with, the resin printer
+  marks: [],                                    // buildings that somebody picked: [{id: 'w123', at: [lon, lat], name, label: its name stands on the map, color: in the colour of marked buildings, big: times bigger than real, model: '' = the best that is found | 'none' = from map data | a key of models.js, hide: left out}]
+  tour: { on: false, big: 1.6, names: true, color: true, off: [] },      // the tourist map: landmarks stand bigger than they are, off: ids that stay ordinary
   back: 'nail', message: '', units: 'km', comma: false,          // comma: 26,3 KM and 5. 4. 2026 instead of 26.3 KM and 5 APR 2026
 });
 
@@ -171,14 +194,14 @@ const map = (o, n, f) => Object.fromEntries(Object.entries(o && typeof o === 'ob
 /** Any object in, a safe and complete design out. Links and files from other people go through this. */
 export function clean(x) {
   const b = blank(); if (!x || typeof x !== 'object') return b;
-  const n = x.names || {}, f = x.frame || {}, r = x.route, s = x.show || {};
+  const n = x.names || {}, f = x.frame || {}, r = x.route, s = x.show || {}, q = x.resin || {}, t = x.tour || {}, lonLat = v => [clamp(v[0], -180, 180, 0), clamp(v[1], -84, 84, 0)], ids = new Set();
   const d = {
     v: 1, title: str(x.title, 60), subtitle: str(x.subtitle, 80),
     route: r && Array.isArray(r.lines) && r.lines.length ? {
-      lines: r.lines.slice(0, 60).filter(l => typeof l === 'string' && l.length < 60000), km: clamp(r.km, 0, 50000, null), climb: r.climb == null ? null : clamp(r.climb, 0, 200000, null),
+      lines: r.lines.slice(0, 200).filter(l => typeof l === 'string' && l.length < 60000), km: clamp(r.km, 0, 50000, null), climb: r.climb == null ? null : clamp(r.climb, 0, 200000, null),
       seconds: r.seconds == null ? null : clamp(r.seconds, 0, 1e8, null), date: /^\d{4}-\d\d-\d\d$/.test(r.date) ? r.date : null, ele: Array.isArray(r.ele) ? r.ele.slice(0, 400).map(v => clamp(v, -500, 9000, 0)) : null } : null,
     trim: clamp(x.trim, 0, 5000, 0),
-    area: Array.isArray(x.area?.center) ? { center: [clamp(x.area.center[0], -180, 180, 0), clamp(x.area.center[1], -84, 84, 0)], width: clamp(x.area.width, 300, 2e6, 10000) } : null,
+    area: Array.isArray(x.area?.center) ? { center: [clamp(x.area.center[0], -180, 180, 0), clamp(x.area.center[1], -84, 84, 0)], width: clamp(x.area.width, LEAST_WIDTH, 2e6, 10000) } : null,
     zoom: clamp(x.zoom, 0.2, 1.6, 1), turn: clamp(x.turn, -180, 180, 0),
     shape: pick(x.shape, SHAPES, b.shape), size: Math.round(clamp(x.size, 50, 340, b.size)), style: pick(x.style, STYLES, b.style), detail: pick(x.detail, DETAIL, b.detail),
     height: clamp(x.height, 0.2, 3, 1), show: Object.fromEntries(Object.keys(b.show).map(k => [k, k in s ? (s[k] === null ? null : !!s[k]) : b.show[k]])), routeWidth: clamp(x.routeWidth, 0.5, 2.5, 1),
@@ -188,6 +211,9 @@ export function clean(x) {
       own: (Array.isArray(n.own) ? n.own : []).slice(0, 40).map((o, i) => ({ id: str(o.id, 20) || 'own' + i, text: str(o.text, 60), lon: clamp(o.lon, -180, 180, 0), lat: clamp(o.lat, -84, 84, 0), kind: pick(o.kind, ['dot', 'peak', 'none'], 'dot') })).filter(o => o.text) },
     frame: { style: pick(f.style, FRAMES, b.frame.style), font: pick(f.font, FONTS, b.frame.font), flag: pick(f.flag, FLAGS, ''), facts: Array.isArray(f.facts) ? f.facts.filter(v => ['km', 'climb', 'time', 'date', 'pace', 'coords'].includes(v)).slice(0, 6) : b.frame.facts,
       text: map(f.text, 12, v => str(v, 60)), runs: (Array.isArray(f.runs) ? f.runs : []).slice(0, 12).map(q => [str(String(q[0] ?? ''), 24), str(String(q[1] ?? ''), 24)]), scale: 'scale' in f && f.scale !== null ? !!f.scale : null, line: 'line' in f ? !!f.line : true, profile: 'profile' in f ? !!f.profile : true },
+    resin: { glue: map(q.glue, 9, (v, k) => k in GLUED ? !!v : undefined), gap: Math.round(clamp(q.gap, 0.03, 0.5, b.resin.gap) * 100) / 100, nozzle: pick(q.nozzle, ['standard', 'fine'], b.resin.nozzle), printer: pick(q.printer, RESIN_PRINTERS, b.resin.printer) },
+    marks: (Array.isArray(x.marks) ? x.marks : []).filter(m => Array.isArray(m?.at) && !ids.has(str(m.id, 40)) && ids.add(str(m.id, 40))).slice(0, 40).map(m => ({ id: str(m.id, 40), at: lonLat(m.at), name: str(m.name, 60), label: 'label' in m ? !!m.label : true, color: 'color' in m ? !!m.color : true, big: Math.round(clamp(m.big, 1, 6, 1) * 100) / 100, model: str(m.model, 200), hide: !!m.hide })),
+    tour: { on: !!t.on, big: Math.round(clamp(t.big, 1, 6, b.tour.big) * 100) / 100, names: 'names' in t ? !!t.names : true, color: 'color' in t ? !!t.color : true, off: (Array.isArray(t.off) ? t.off : []).slice(0, 60).map(v => str(v, 40)).filter(Boolean) },
     back: pick(x.back, ['nail', 'magnets', 'stand', 'plain'], b.back), message: note(x.message, 160, 7), units: pick(x.units, ['km', 'mi'], 'km'), comma: !!x.comma,
   };
   return d;
@@ -199,5 +225,5 @@ const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += S
 export const pack = d => b64(deflateSync(strToU8(JSON.stringify(slim(d, blank()))), { level: 9 }));
 export const unpack = s => {
   const u = Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), o = JSON.parse(strFromU8(inflateSync(u, { out: new Uint8Array(1 << 21) }))), b = blank();
-  return clean({ ...b, ...o, show: { ...b.show, ...o.show }, names: { ...b.names, ...o.names }, frame: { ...b.frame, ...o.frame } });
+  return clean({ ...b, ...o, show: { ...b.show, ...o.show }, names: { ...b.names, ...o.names }, frame: { ...b.frame, ...o.frame }, resin: { ...b.resin, ...o.resin }, tour: { ...b.tour, ...o.tour } });
 };

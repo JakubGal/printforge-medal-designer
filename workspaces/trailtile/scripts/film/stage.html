@@ -3,91 +3,170 @@
 <head>
 <meta charset="utf-8">
 <title>Film stage</title>
-<!-- The app runs in a frame below a line of words. film.mjs moves the pointer, the words and the camera, and takes the pictures. -->
+<!-- The app runs in a frame. The shots (shots.mjs) move the pointer, the 3D view and the camera, and film.mjs takes the pictures. The big words come later, from words.html. -->
 <link rel="stylesheet" href="/vendor/fonts/fonts.css">
 <style>
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; background: #16181a; }
+body { font-family: "Fira Sans Condensed", "Fira Sans", sans-serif; color: #16181a; }
 #mark { position: absolute; left: 0; top: 0; background: #000; z-index: 9; }        /* the number of the picture, cut off later */
-#film { position: absolute; left: 0; overflow: hidden; }
-body { font-family: "Fira Sans Condensed", "Fira Sans", sans-serif; color: #fff; }
-#words { position: absolute; inset: 0 0 auto; height: var(--band); display: flex; align-items: center; background: #16181a; z-index: 3; }
-#words .now { position: absolute; inset: 0; display: flex; align-items: center; gap: 20px; padding: 0 26px 0 0; }
-#words .now:not(:has(.part)) { padding-left: 24px; }
-#words .part { flex: none; align-self: center; height: 23px; display: flex; align-items: center; padding: 0 19px 0 10px; background: #ffcb05; color: #16181a; font-weight: 700; font-size: 14.5px; line-height: 1; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%); }
-#words p { font-weight: 500; font-size: 23px; line-height: 1.16; letter-spacing: .002em; text-wrap: balance; }
-#words small { margin-left: auto; font: 400 13.5px/1.3 "Fira Sans", sans-serif; color: #b9c1c6; }
-#window { position: absolute; left: 0; right: 0; top: var(--band); bottom: 0; overflow: hidden; background: #e4e8ea; z-index: 1; }
-#app { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #e4e8ea; }
-#over { position: absolute; left: 0; right: 0; top: var(--band); bottom: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+#film { position: absolute; left: 0; overflow: hidden; background: #e4e8ea; }
+#cam { position: absolute; inset: 0; }
+#world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#app { position: absolute; left: 0; top: 0; border: 0; background: #e4e8ea; }
+#photo { position: absolute; inset: 0; width: 100%; height: 100%; display: none; z-index: 1; }
+#over { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
 #over > * { position: absolute; left: 0; top: 0; }
-#ring { width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; border: 4px solid #ffcb05; box-shadow: 0 0 0 1.5px rgba(22, 24, 26, .75), inset 0 0 0 1.5px rgba(22, 24, 26, .75); opacity: 0; }
-#mouse { filter: drop-shadow(0 1.5px 2px rgba(0, 0, 0, .38)); transform-origin: 2px 2px; }
-#finger, #finger2 { width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: rgba(22, 24, 26, .34); border: 2.5px solid #fff; box-shadow: 0 0 0 1.5px rgba(22, 24, 26, .55), 0 2px 8px rgba(0, 0, 0, .35); opacity: 0; }
-#file { display: flex; align-items: center; gap: 10px; padding: 9px 16px 9px 11px; border-radius: 9px; background: #fff; color: #16181a; font: 500 17px/1.15 "Fira Sans", sans-serif; box-shadow: 0 8px 26px rgba(22, 24, 26, .38), 0 0 0 1px rgba(22, 24, 26, .12); opacity: 0; white-space: nowrap; }
-#file small { display: block; font-size: 13px; font-weight: 400; color: #586066; }
-#bubble { max-width: 430px; padding: 15px 20px 16px; border-radius: 16px 16px 16px 4px; background: #fff; color: #16181a; font: 400 19px/1.36 "Fira Sans", sans-serif; box-shadow: 0 10px 34px rgba(22, 24, 26, .36); opacity: 0; }
-#bubble b { display: block; margin-bottom: 3px; font: 600 14px/1.3 "Fira Sans", sans-serif; color: #586066; }
-#fade { position: absolute; inset: 0; background: #e4e8ea; opacity: 0; pointer-events: none; z-index: 2; }
-#end { position: absolute; inset: 0; z-index: 4; display: none; place-content: center; justify-items: center; text-align: center; background: radial-gradient(75% 75% at 50% 45%, #f3f5f6, #e4e8ea 85%); color: #16181a; }
-.tall #words .now { flex-direction: column; align-items: flex-start; justify-content: center; gap: 7px; padding: 0 16px; }
-.tall #words .part { align-self: flex-start; margin-left: -16px; padding-left: 16px; }
-.tall #words p { font-size: 18.5px; line-height: 1.13; min-height: 42px; }
-.tall #words small { margin: 0; font-size: 12px; } .tall #file { font-size: 15px; } .tall #bubble { max-width: 300px; font-size: 17px; }
+#ring { width: 84px; height: 84px; margin: -42px 0 0 -42px; border-radius: 50%; border: 6px solid #ffcb05; box-shadow: 0 0 0 1.5px rgba(22, 24, 26, .6), inset 0 0 0 1.5px rgba(22, 24, 26, .6); opacity: 0; }
+#mouse { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); transform-origin: 2px 2px; }
+.finger { width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(22, 24, 26, .3); border: 3px solid #fff; box-shadow: 0 0 0 1.5px rgba(22, 24, 26, .5), 0 3px 12px rgba(0, 0, 0, .4); opacity: 0; }
+#file { width: 96px; height: 120px; margin: -60px 0 0 -48px; opacity: 0; filter: drop-shadow(0 10px 14px rgba(22, 24, 26, .4)); }
+#flash { position: absolute; inset: 0; z-index: 4; background: #fff; opacity: 0; pointer-events: none; }
+.soft { left: 0; right: 0; display: none; }
+#cover { display: none; width: 100%; height: 100%; mask-image: linear-gradient(to left, #000 36.5%, rgba(0, 0, 0, .84) 37.5%, rgba(0, 0, 0, .5) 38.5%, rgba(0, 0, 0, .16) 39.5%, transparent 40.5%); } .tall #cover { mask-image: linear-gradient(#000 33%, rgba(0, 0, 0, .84) 34%, rgba(0, 0, 0, .5) 35%, rgba(0, 0, 0, .16) 36%, transparent 37%); }
+
+/* the drawing of the other website: our own, in the manner of src/ui/where.js. It shows where things are and not how they look there. */
+#site { position: absolute; display: none; left: 424px; top: 16px; width: 840px; height: 688px; border-radius: 14px; overflow: hidden; background: #fff; box-shadow: 0 24px 70px rgba(22, 24, 26, .5), 0 0 0 1.5px #aab3b8; transform-origin: 60% 40%; font: 500 24px/1 "Fira Sans Condensed", sans-serif; }
+#site .head { height: 58px; display: flex; align-items: center; gap: 9px; padding: 0 20px; background: #dfe4e6; }
+#site .head i { width: 14px; height: 14px; border-radius: 50%; background: #aab3b8; }
+#site .head span { flex: 1; margin-left: 16px; height: 36px; display: flex; align-items: center; padding: 0 18px; border-radius: 18px; background: #fff; font: 500 20px/1 "Fira Sans", sans-serif; }
+#site .page { position: absolute; inset: 58px 0 0; padding: 26px 34px; }
+#site .bars { display: flex; gap: 24px; align-items: center; height: 34px; }
+#site u { display: inline-block; height: 13px; border-radius: 7px; background: #d6dcdf; } #site u.d { background: #aab3b8; }
+#site ul { list-style: none; padding: 0; margin: 128px 0 0; }
+#site li { display: grid; grid-template-columns: 90px 1fr 90px 74px 74px; align-items: center; gap: 22px; height: 76px; border-top: 2px solid #eef1f2; }
+#site .hit { justify-self: start; padding: 9px 14px 10px; margin-left: -14px; border-radius: 8px; border: 2px solid transparent; }
+#site .on { background: #ffcb05; border-color: #16181a; }
+#site .run { padding-left: 92px; } #site .run h3 { font: 700 34px/1.1 "Fira Sans Condensed", sans-serif; }
+#site .land { display: block; margin-top: 92px; width: 100%; height: 322px; border-radius: 10px; background: #dfe7d3; }
+#site .dots { position: absolute; left: 22px; bottom: 60px; width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 50%; border: 2px solid #aab3b8; background: #fff; } #site .dots i { width: 7px; height: 7px; border-radius: 50%; background: #16181a; }
+#site .side { position: absolute; left: 24px; top: 34px; display: grid; gap: 26px; }
+#site .menu { position: absolute; left: 84px; bottom: 44px; width: 260px; padding: 12px 10px 10px 24px; border-radius: 12px; background: #fff; box-shadow: 0 10px 34px rgba(22, 24, 26, .4), 0 0 0 1.5px #aab3b8; transform-origin: 0 90%; display: none; justify-items: start; } #site .menu > * { display: flex; align-items: center; min-height: 48px; } #site .menu .hit { width: max-content; margin-left: -14px; }
+.tall #site { left: 0; top: 0; width: 360px; height: 640px; border-radius: 0; font-size: 25px; }
+.tall #site .head { height: 292px; align-items: flex-end; padding: 0 14px 12px; background: linear-gradient(90deg, #e3e7e9, #edf0f1); } .tall #site .head i { display: none; } .tall #site .head span { margin: 0; height: 40px; font-size: 19px; }
+.tall #site .page { inset: 292px 0 0; padding: 2px 20px; } .tall #site .bars { display: none; } .tall #site li { grid-template-columns: 1fr 58px; height: 64px; } .tall #site li:first-child { border-color: transparent; } .tall #site li u:nth-of-type(n+2) { display: none; }
+.tall #site ul { margin-top: 0; } .tall #site .menu { left: 104px; bottom: auto; top: 420px; width: 216px; padding: 10px 10px 6px 24px; transform-origin: 0 0; } .tall #site .menu .gpx { order: -1; }
 </style>
 </head>
 <body>
 <canvas id="mark" width="170" height="1"></canvas>
 <div id="film">
-<div id="words"></div>
-<div id="window"><iframe id="app" title="Trailtile"></iframe></div>
-<div id="fade"></div>
-<div id="over"><div id="ring"></div><div id="file"></div><div id="bubble"></div><div id="finger2"></div><div id="finger"></div>
-<svg id="mouse" width="26" height="34" viewBox="0 0 26 34"><path d="M2 2v23.500l5.700-5 3.700 8.700 4.700-2-3.700-8.500h7.600z" fill="#16181a" stroke="#fff" stroke-width="2.200" stroke-linejoin="round"/></svg></div>
+<div id="cam"><div id="world"><iframe id="app" title="Trailtile"></iframe><div id="site"></div></div>
+<canvas id="photo"></canvas>
+<div id="over"><div id="cover"></div><div class="soft" id="far"></div><div class="soft" id="near"></div><div id="ring"></div><div id="file"></div><div class="finger" id="finger2"></div><div class="finger" id="finger"></div>
+<svg id="mouse" width="39" height="51" viewBox="0 0 26 34"><path d="M2 2v23.500l5.700-5 3.700 8.700 4.700-2-3.700-8.500h7.600z" fill="#16181a" stroke="#fff" stroke-width="2.200" stroke-linejoin="round"/></svg></div></div>
+<div id="flash"></div>
 </div>
 <script>
-const $ = id => document.getElementById(id), S = window.stage = { k: 1, at: [0, 0], mouse: null, down: 0, hits: [], card: null };
-/** Sets the sizes. w, h: the app in its own pixels; band: height of the words; tall: the phone film. */
+const $ = id => document.getElementById(id), S = window.stage = { k: 1, at: [0, 0], low: 0, hits: [] }, RAD = Math.PI / 180;
+/** Sets the sizes. w, h: the app in its own pixels; tall: the upright film. */
 S.setup = o => {
-  Object.assign(S, o); S.fit = o.width / o.w; S.top = 4 / o.dpr; Object.assign($('film').style, { top: S.top + 'px', width: o.width + 'px', height: o.height + 'px' }); $('mark').style.height = S.top + 'px'; document.documentElement.style.setProperty('--band', o.band + 'px'); document.body.classList.toggle('tall', !!o.tall);
-  const f = $('app'); f.style.width = o.w + 'px'; f.style.height = o.h + 'px'; S.look(1, o.w / 2, o.h / 2); $('mouse').style.display = o.tall ? 'none' : ''; return Promise.all(['700 19px "Fira Sans Condensed"', '500 23px "Fira Sans Condensed"', '500 17px "Fira Sans"', '400 19px "Fira Sans"', '600 14px "Fira Sans"'].map(q => document.fonts.load(q, 'AČ'))).then(() => [innerWidth, innerHeight, devicePixelRatio]);
+  Object.assign(S, o); S.fit = o.width / o.w; S.top = 4 / o.dpr; Object.assign($('film').style, { top: S.top + 'px', width: o.width + 'px', height: o.height + 'px' }); $('mark').style.height = S.top + 'px'; document.body.classList.toggle('tall', !!o.tall);
+  const f = $('app'); f.style.width = o.w + 'px'; f.style.height = o.h + 'px'; S.look(1, o.w / 2, o.h / 2); $('mouse').style.display = o.tall ? 'none' : ''; return Promise.all(['700 19px "Fira Sans Condensed"', '500 23px "Fira Sans Condensed"', '500 17px "Fira Sans"'].map(q => document.fonts.load(q, 'A\u010c'))).then(() => [innerWidth, innerHeight, devicePixelRatio]);
 };
 S.win = () => $('app').contentWindow;
-/** The camera: k times closer, with this point of the app in the middle as far as the edges allow. */
-S.look = (k, x, y) => { const s = S.fit * k, vw = S.w / k, vh = S.h / k, l = Math.max(0, Math.min(S.w - vw, x - vw / 2)), t = Math.max(0, Math.min(S.h - vh, y - vh / 2)); S.k = k; S.at = [l, t]; $('app').style.transform = `translate(${-l * s}px, ${-t * s}px) scale(${s})`; };
+/** The camera on the page: k times closer, with this point of the app in the middle as far as the edges allow. The page may be pushed down by S.low pixels, to make room above it. */
+S.look = (k, x, y) => { const s = S.fit * k, vw = S.w / k, vh = S.h / k, l = Math.max(0, Math.min(S.w - vw, x - vw / 2)), t = Math.max(-S.low, Math.min(S.h - vh, y - vh / 2)); S.k = k; S.at = [l, t]; $('world').style.transform = `translate(${-l * s}px, ${-t * s}px) scale(${s})`; };
+/**
+ * A soft cover in the colour of the page between the page and the big words, so that no half words look out beside them: the upper third of an upright picture, the right side of a wide one. '' takes it away.
+ * What the shot is about has to stand below it: from 37 % of the height on (237 of 640 pixels), and above the buttons of Instagram (480 of 640).
+ */
+S.cover = colour => { Object.assign($('cover').style, { display: colour ? 'block' : 'none', background: colour || 'none' }); };
 /** From a point in the app to one on the stage and back. */
-S.out = (x, y) => [(x - S.at[0]) * S.fit * S.k, (y - S.at[1]) * S.fit * S.k + S.band + S.top];
+S.out = (x, y) => [(x - S.at[0]) * S.fit * S.k, (y - S.at[1]) * S.fit * S.k + S.top];
 const ink = $('mark').getContext('2d'); $('mark').style.width = '170px';
 /** The number of the picture goes on one real frame later, when everything else is surely on the screen. */
 S.mark = n => new Promise(ok => window.__clock.real.frame(() => { for (let i = 0; i < 16; i++) { ink.fillStyle = n >> i & 1 ? '#fff' : '#000'; ink.fillRect(i * 10, 0, 10, 1); } ok(); }));
-/** Everything a part of the film needs to begin where the last one ended. */
-S.save = () => { const w = S.win(), a = w.trailtile, v = a.viewer, g = w.document.querySelector('.pages'); return { screen: w.document.body.dataset.screen, d: a.store.d, tab: a.panel?.tab || null, top: g?.scrollTop || 0, cam: [...v.cam.position.toArray(), ...v.ctl.target.toArray()], moved: !!v.byHand, title: a.state.fileTitle || '' }; };
-S.load = s => { const a = S.win().trailtile; if (s.screen !== 'edit') return; a.state.hinted = true; a.open(s.d, s.tab); a.open(s.d, s.tab); a.state.fileTitle = s.title; };
-S.back = s => { const w = S.win(), v = w.trailtile.viewer, T = v.cam.position.constructor; if (s.screen !== 'edit') return; v.anim = null; v.rise = v.fade = 0; v.U.uRise.value = 1; v.sun.shadow.intensity = 1; v.shadow = true; if (s.cam[2] < 0) v.view('back', 0); else { v.cam.position.copy(new T(...s.cam.slice(0, 3))); v.ctl.target.copy(new T(...s.cam.slice(3))); v.ctl.update(); } v.moved = s.moved; v.draw(); w.document.querySelector('.pages')?.scrollTo({ top: s.top, behavior: 'instant' }); };
 /** Chrome leaves a picture out now and then. A new dot beside the number makes it send one more. */
 S.poke = () => { ink.fillStyle = (S.odd = !S.odd) ? '#888' : '#000'; ink.fillRect(162, 0, 6, 1); };
-/** Where to point: at a part of the map with this role, near a point; at a name in the 3D view; at a place on the map screen. */
-S.part = (role, [x, y], far = 260) => { const v = S.win().trailtile.viewer; for (let r = 0; r < far; r += 7) for (let a = 0, n = Math.max(1, Math.round(r * 0.9)); a < n; a++) { const p = [x + r * Math.cos(a / n * 6.283), y + r * Math.sin(a / n * 6.283)]; if (v.roleAt({ clientX: p[0], clientY: p[1], pointerType: 'mouse' }) === role && !v.nameAt({ clientX: p[0], clientY: p[1] }) && !v.textAt({ clientX: p[0], clientY: p[1] })) return p; } return null; };
-/** The nearest spot of the ground without a name, to take hold of the map. */
-S.clear = ([x, y]) => { const v = S.win().trailtile.viewer; for (let r = 0; r < 200; r += 6) for (let a = 0; a < 12; a++) { const e = { clientX: x + r * Math.cos(a / 12 * 6.283), clientY: y + r * Math.sin(a / 12 * 6.283) }; if (v.ground(v.ray(e)) && [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]].every(([i, j]) => !v.nameAt({ clientX: e.clientX + i, clientY: e.clientY + j }, 3)) && !v.textAt(e)) return [e.clientX, e.clientY]; } return [x, y]; };
-S.name = t => { const v = S.win().trailtile.viewer, it = v.items.find(i => i.name.toLowerCase().includes(t.toLowerCase())); if (!it) return null; v.cam.updateMatrixWorld(); const p = new v.cam.position.constructor(it.x + it.w / 2, it.y + it.h / 2, it.z).project(v.cam), b = v.el.getBoundingClientRect(); return [b.left + (p.x + 1) / 2 * b.width, b.top + (1 - p.y) / 2 * b.height]; };
-S.place = p => { const m = S.win().trailtile.map.map, q = m.project(p), b = m.getContainer().getBoundingClientRect(); return [b.left + q.x, b.top + q.y]; };
-let old = null;
-S.say = (part, text, small = '') => {
-  const b = document.createElement('div'); b.className = 'now'; if (part) { const s = document.createElement('span'); s.className = 'part'; s.textContent = part; b.append(s); } const p = document.createElement('p'); p.textContent = text; b.append(p); if (small) { const s = document.createElement('small'); s.textContent = small; b.append(s); }
-  const was = old, same = was?.dataset.part === part; b.dataset.part = part || ''; $('words').append(b); old = b; const T = { duration: 260, easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'both' };
-  const inn = [{ opacity: 0, transform: 'translateY(9px)' }, { opacity: 1, transform: 'none' }], out = [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-9px)' }];
-  if (was) { const parts = same ? [was.querySelector('p')] : [was]; for (const q of parts) q.animate(out, { ...T, duration: 170 }); setTimeout(() => was.remove(), 180); }
-  p.animate(inn, { ...T, delay: was ? 110 : 0 }); if (!same) b.querySelector('.part')?.animate([{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }], { ...T, delay: was ? 110 : 0 }); else if (was) { const s = was.querySelector('.part'); if (s) s.style.visibility = 'hidden'; }
+
+// ------------------------------------------------------------------ the 3D view on its own
+const BARE = `html.bare { overflow: hidden } html.bare body { background: var(--film) !important } html.bare :is(#bar, #panel, #start, #about, #over, .skip, #toasts, .guide-card, #hint, #progress, dialog) { display: none !important }
+html.bare #main { display: block !important; position: fixed !important; inset: 0; width: 100vw; height: 100vh !important; background: var(--film) !important } html.bare #stage { position: absolute !important; inset: 0 !important; width: auto !important; height: auto !important; min-height: 0 !important; background: none !important }
+html.bare:is(.tiles, .foot, .card) #panel { display: block !important; position: fixed !important; z-index: 9; left: var(--left); top: var(--top); width: calc(var(--wide) / var(--size)); scale: var(--size); transform-origin: 0 0; height: auto !important; min-height: 0 !important; max-height: none !important; border-radius: 18px; overflow: hidden !important; background: #fff; box-shadow: 0 14px 44px rgba(0, 0, 0, .38), 0 0 0 1.5px rgba(22, 24, 26, .25) } html.bare #panel::before, html.bare #panel::after { display: none !important }
+html.bare.tiles #panel > :not(.pages), html.bare.tiles .page > :not(:has(.tiles)), html.bare.tiles .group:has(> .tiles) > :not(.tiles), html.bare.tiles .tiles .t, html.bare.tiles .tiles .opt:nth-child(-n+4), html.bare.tiles .tiles .opt:nth-child(n+13) { display: none !important }
+html.bare.tiles :is(.pages, .page, .group) { padding: 0 !important; margin: 0 !important; border: 0 !important; overflow: hidden !important; height: auto !important; max-height: none !important; scrollbar-gutter: auto !important } html.bare.tiles .tiles { grid-template-columns: repeat(4, 1fr) !important; gap: 4px !important; padding: 10px !important }
+html.bare.foot #panel > :not(.foot) { display: none !important } html.bare.foot .foot { border: 0 !important; padding: 16px 18px !important } html.bare.foot .price b { font-size: 1.06rem; line-height: 1.15 } html.bare.foot .foot .sign { min-width: 0 }
+html.bare.card #panel > :not(#card) { display: none !important } html.bare.card #card.sheet { position: static !important; max-height: var(--tall) !important; overflow: hidden !important } html.bare.card #card :is(header small, .link, .switch, .rows, h4, .choice, p.hint, input[type=text]) { display: none !important } html.bare.card #card h3 { font-size: 1.5rem } html.bare.card #card.sheet .card-in { padding-bottom: 16px !important } html.bare.card:not(:has(#panel > #card:not([hidden]))) #panel { display: none !important } html.bare.card #over { display: block !important } html.bare.card #over > :not(#card) { display: none !important } html.bare.card #over > #card { scale: var(--size); transform-origin: 0 50% }`;
+/**
+ * Leaves only the 3D view of the app, on this background; '' brings the page back. part: one piece of the settings that floats over it at [left, top, width, height]
+ * in parts of the picture: 'tiles' (the colours), 'foot' (price and download) or 'card' (the building that was clicked). A fifth number makes it so many times bigger.
+ */
+S.bare = (css, part = '', box = [0, 0, 1, 1]) => {
+  const d = S.win().document, v = S.win().trailtile.viewer, h = d.documentElement; if (!d.getElementById('film-only')) { const s = d.createElement('style'); s.id = 'film-only'; s.textContent = BARE; d.head.append(s); } h.style.setProperty('--film', css || ''); h.classList.toggle('bare', !!css); for (const k of ['tiles', 'foot', 'card']) h.classList.toggle(k, k === part);
+  ['left', 'top', 'wide', 'tall'].forEach((k, i) => h.style.setProperty('--' + k, box[i] * 100 + (i % 2 ? 'vh' : 'vw'))); h.style.setProperty('--size', box[4] || 1); if (!css) { v.cam.fov = 26; v.ctl.minDistance = 25; v.ctl.enabled = true; v.resize(); v.view('start', 0); }
 };
-/** One picture further: where the pointer is (in the app), whether it is pressed, then the time moves on. */
-S.next = o => {
-  if (o.look) S.look(...o.look);
+/** Everything that a shot left on the stage goes away. */
+S.clear = () => { S.low = 0; S.cover(''); S.site(''); S.print?.close(); S.print = null; $('photo').style.display = 'none'; S.bare(''); S.cut(null); S.rise(1); for (const id of ['far', 'near']) $(id).style.display = 'none'; $('file').style.opacity = $('flash').style.opacity = 0; $('cam').style.transform = ''; S.hits.length = 0; S.look(1, S.w / 2, S.h / 2); };
+/** Draws the 3D view with exactly the pixels of the film. */
+S.fit3d = () => { const v = S.win().trailtile.viewer, r = v.r; if (!v.sharp) { const own = r.setPixelRatio; r.setPixelRatio = q => own.call(r, q === 1 ? 1 : S.fit * S.dpr); v.sharp = true; } v.resize(); return [r.domElement.width, r.domElement.height]; };
+/** Where a camera like this stands: the point T that is in the middle of the picture, how far away it is and in which direction, and the angle of the height of the picture. */
+const stand = p => {
+  const W = S.width, H = S.height, a = p.az * RAD, e = p.el * RAD, tan = Math.tan((p.lens ?? 20) * RAD / 2), [sx, sy] = p.shift || [0, 0], sa = Math.sin(a), ca = Math.cos(a), se = Math.sin(e), ce = Math.cos(e), x = -sx * p.see * (W < H ? 1 : W / H), y = sy * p.see * (W < H ? H / W : 1);
+  return { T: [p.at[0] + x * ca - y * se * sa, p.at[1] + x * sa + y * se * ca, p.at[2] + y * ce], d: p.see / 2 / tan, dir: [sa * ce, -ca * ce, se], fov: 2 * Math.atan(W < H ? tan * H / W : tan) / RAD };
+};
+/**
+ * Puts the 3D camera somewhere. at: the point it looks at in mm, az: the side it stands on (0 = south, 90 = east) and el: how high it stands, in degrees;
+ * see: how many mm of the piece fit into the narrow side of the picture there, lens: the angle of the narrow side; shift: moves the piece to the right and down, in parts of the picture.
+ */
+S.pose = p => {
+  const v = S.win().trailtile.viewer, { cam, ctl } = v, { T, d, fov, dir } = stand(p); v.anim = null; v.byHand = true; v.spin = false; ctl.minDistance = 0.5; ctl.maxDistance = 1e5; ctl.maxPolarAngle = Math.PI / 2 - 0.01; ctl.target.set(...T); cam.position.set(...T.map((t, i) => t + d * dir[i]));
+  cam.fov = fov; cam.near = Math.max(0.4, d * 0.03); cam.far = d * 12 + 2000; cam.updateProjectionMatrix(); ctl.update(); v.draw();
+};
+/** Lets the landscape stand this high: 0 = flat, 1 = as it is. */
+S.rise = f => { const v = S.win().trailtile.viewer, light = Math.max(0, Math.min(1, (f - 0.9) * 10)); v.rise = v.fade = 0; v.U.uRise.value = Math.max(0.02, f); if (f >= 0.999 && !(S.risen >= 0.999)) v.shadow = true; S.risen = f; v.sun.shadow.intensity = light; v.draw(); };
+/** Opens the view "As printed" (src/ui/printed.js) for the map on the stage, out of sight. S.layers is the number of its layers when the print file is cut into lines, -1 when this did not work. */
+S.slice = async () => { S.layers = 0; try { const w = S.win(), { openPrinted } = await w.eval("import('/src/ui/printed.js')"), p = S.print = await openPrinted(w.trailtile); await p.ready; p.held = true; S.layers = p.layers; } catch (e) { S.print = null; S.layers = -1; S.why = String(e?.message || e); } };
+/** A photo of the sliced print, seen by a camera like in S.pose, when this part of the print is done (0 to 1). samples: how many pictures are added up for it. It covers the app until S.clear. */
+S.photo = async (p, part, samples) => {
+  const w = S.win(), { T, d, fov } = stand(p), c = $('photo'), W = Math.round(S.width * S.dpr), H = Math.round(S.height * S.dpr), own = w.setTimeout; if (c.width !== W || c.height !== H) Object.assign(c, { width: W, height: H });
+  w.setTimeout = w.__later; try { c.getContext('2d').drawImage(await S.print.studio.picture(W, H, { view: { az: p.az, tilt: p.el, at: T, dist: d, fov, aperture: p.open, focus: p.focus ? d * p.focus : 0 }, samples, layer: Math.round(part * S.layers) }), 0, 0); } finally { w.setTimeout = own; } c.style.display = 'block';
+};
+/**
+ * Stands in for the view "As printed": shows only what lies below this height, in mm, with a flat top in the colours of the map, as if the printer had come so far. null = the whole piece.
+ */
+S.cut = z => {
+  const v = S.win().trailtile?.viewer; if (!v || z === null && !v.U.uCut) return; const U = v.U; U.uCut ||= { value: 1e6 };
+  for (const g of Object.values(v.g)) g.traverse(o => { const m = o.material; if (!m || m.cut) return; const own = m.onBeforeCompile, key = m.customProgramCacheKey(), over = g === v.g.land ? '0.0' : '0.04'; m.cut = true; m.customProgramCacheKey = () => key + 'cut' + over; m.needsUpdate = true; m.onBeforeCompile = (s, r) => {
+    own(s, r); s.uniforms.uCut = U.uCut; s.vertexShader = s.vertexShader.replace('uniform float uRise;', 'uniform float uRise; uniform float uCut;').replace(/(transformed\.z = uFloor \+[^;]*;)/, `$1 transformed.z = min(transformed.z, uCut + ${over});`);
+    s.fragmentShader = s.fragmentShader.replace('uniform float uLayer;', 'uniform float uLayer; uniform float uCut;').replace('{ vec3 nw = ', '{ if (vAt.z > uCut) normal = normalize((viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz); vec3 nw = ');
+  }; });
+  const whole = z === null; U.uCut.value = whole ? 1e6 : z; if (whole !== S.whole) v.shadow = true; S.whole = whole; v.sun.shadow.intensity = whole ? 1 : 0; v.table.visible = true; v.draw();
+};
+/** Lifts the parts of a resin map, in mm: {map, route, water, green, names}. */
+S.lift = o => { const v = S.win().trailtile.viewer; v.lift = null; const R = v.g.resin.children, own = R.at(-1); R.forEach(q => { if (q !== own) q.position.z = o.map || 0; }); if (own) { own.position.z = 0; for (const q of own.children) q.position.z = (o.map || 0) + (o[q.material.userData.role === 'forest' ? 'green' : q.material.userData.role] ?? o.other ?? 0); } for (const g of v.nameGroups.values()) g.position.z = (o.map || 0) + (g.userData.up ? o.names || 0 : 0); v.shadow = true; v.draw(); };
+/** Where a point of the piece stands in the picture, in pixels of the app. */
+S.seen = p => { const v = S.win().trailtile.viewer; v.cam.updateMatrixWorld(); const q = new v.cam.position.constructor(...p).project(v.cam), b = v.el.getBoundingClientRect(); return [b.left + (q.x + 1) / 2 * b.width, b.top + (1 - q.y) / 2 * b.height]; };
+/** The same for a place on the map screen. */
+S.place = p => { const m = S.win().trailtile.map.map, q = m.project(p), b = m.getContainer().getBoundingClientRect(); return [b.left + q.x, b.top + q.y]; };
+
+// ------------------------------------------------------------------ the drawn website
+const bars = (...w) => w.map(n => `<u style="width:${n}px"></u>`).join(''), LAND = '<svg class="land" viewBox="0 0 120 58" preserveAspectRatio="xMidYMid slice"><path d="M0 44C22 36 30 54 54 48s30-24 66-20" fill="none" stroke="#a9cbe0" stroke-width="4"/><path d="M14 36c5-11 17-5 27-13s19-7 27 1 3 15 15 14 14-9 23-13" fill="none" stroke="#d8232a" stroke-width="1.8" stroke-linecap="round"/></svg>';
+/** view: '' = away, 'list' = the runs, 'run' = one run, 'menu' = its menu. t: the words on it. */
+S.site = (view, t = {}) => {
+  const b = $('site'), W = S.win(); b.style.display = view ? 'block' : 'none'; if (!view) return; const tall = S.tall, page = view === 'list' || view === 'hold' ? `<div class="page"><div class="bars">${bars(130, 70)}</div><ul>${t.runs.map((n, i) => `<li>${tall ? '' : '<u style="width:72px"></u>'}<span class="hit${i === 1 ? ' mine' : ''}">${n}</span><u style="width:60px"></u><u style="width:46px"></u><u style="width:46px"></u></li>`).join('')}</ul></div>`
+    : `<div class="page run"><div class="side">${bars(44, 44, 44)}</div><h3>${t.runs[1]}</h3><div class="bars">${bars(110, 60)}</div>${LAND}<span class="dots hit" style="margin:0;padding:0"><i></i><i></i><i></i></span></div>`;
+  b.innerHTML = `<div class="head"><i></i><i></i><i></i><span>${t.url}</span></div>${page}<div class="menu"><span><u class="d" style="width:130px"></u></span><span class="hit gpx">${t.menu}</span></div>`;
+};
+/** The place of something on it, in pixels of the app. */
+S.onSite = q => { const e = $('site').querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(), k = S.fit * S.k; return [r.left / k + S.at[0], (r.top - S.top) / k + S.at[1], r.width / k, r.height / k]; };
+/** Lights something up on it, or takes the light away. */
+S.light = (q, on = true) => { for (const e of $('site').querySelectorAll(q)) e.classList.toggle('on', on); };
+S.menu = f => { const m = $('site').querySelector('.menu'); m.style.display = f ? 'grid' : 'none'; m.style.transform = `scale(${0.6 + 0.4 * f})`; m.style.opacity = Math.min(1, f * 2); };
+/** The picture of a file with this name. */
+const paper = name => '<svg viewBox="0 0 96 120" width="96" height="120"><path d="M8 4h54l26 26v82a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5V9a5 5 0 0 1 5-5Z" fill="#fff" stroke="#16181a" stroke-width="4" stroke-linejoin="round"/><path d="M62 4v26h26" fill="#d6dcdf" stroke="#16181a" stroke-width="4" stroke-linejoin="round"/><path d="M20 66c8-20 18-4 28-18s16-6 28 2" fill="none" stroke="#d8232a" stroke-width="6" stroke-linecap="round"/><path d="M4 78h70l10 13-10 13H4z" fill="#ffcb05" stroke="#16181a" stroke-width="3.500" stroke-linejoin="round"/><text x="40" y="98.500" text-anchor="middle" font-family="Fira Sans Condensed" font-weight="700" font-size="22" fill="#16181a">' + name + '</text></svg>';
+
+/** One picture further: first everything takes its new place, then the time moves on and the app draws. */
+S.next = async o => {
+  if (o.look) S.look(...o.look); if (o.photo) await S.photo(o.pose, ...o.photo); else if (o.pose && !o.blind) S.pose(o.pose); if (o.rise !== undefined) S.rise(o.rise); if (o.lift) S.lift(o.lift); if (o.cut !== undefined) S.cut(o.cut); if (o.paper) S.win().document.documentElement.style.setProperty('--film', o.paper);
   const clock = window.__clock; let busy = 0; for (let i = 0; i < o.steps; i++) busy = clock.step(o.ms);
-  if (o.at) { const [x, y] = S.out(...o.at), top = S.band + S.top; if (S.tall) for (const [id, p] of [['finger', o.at], ['finger2', o.two]]) { const f = $(id).style; f.opacity = p ? o.show : 0; if (p) { const [u, v] = S.out(...p); f.transform = `translate(${u}px, ${v - top}px) scale(${1 - 0.22 * o.press})`; } } else $('mouse').style.transform = `translate(${x - 2}px, ${y - top - 2}px) scale(${1 - 0.14 * o.press})`; $('mouse').style.opacity = S.tall ? 0 : o.show; if (o.hit) S.hits.push([clock.now, o.at]); }
-  const h = S.hits.at(-1), a = h ? (clock.now - h[0]) / 520 : 1, r = $('ring').style; if (a < 1) { const [x, y] = S.out(...h[1]); r.opacity = (1 - a) ** 1.3; r.transform = `translate(${x}px, ${y - S.band - S.top}px) scale(${0.25 + 0.75 * (1 - (1 - a) ** 3)})`; } else r.opacity = 0;
-  for (const k of ['file', 'bubble', 'fade']) if (o[k] !== undefined) { const e = $(k), v = o[k]; if (k === 'fade') { e.style.opacity = v; continue; } if (!v) { e.style.opacity = 0; continue; } if (v.html !== undefined && e.dataset.html !== v.html) { e.innerHTML = v.html; e.dataset.html = v.html; } e.style.opacity = v.show ?? 1; e.style.transform = `translate(${v.x}px, ${v.y - S.band - S.top}px) scale(${v.k ?? 1})`; }
-  const told = { busy, errors: clock.errors.splice(0) }; return o.n ? S.mark(o.n).then(() => told) : told;
+  const [x, y] = S.out(...o.at), top = S.top; if (S.tall) for (const [id, p] of [['finger', o.at], ['finger2', o.two]]) { const f = $(id).style; f.opacity = p ? o.show : 0; if (p) { const [u, v] = S.out(...p); f.transform = `translate(${u}px, ${v - top}px) scale(${1.15 - 0.3 * o.press})`; } } else $('mouse').style.transform = `translate(${x - 3}px, ${y - top - 3}px) scale(${1 - 0.16 * o.press})`; $('mouse').style.opacity = S.tall ? 0 : o.show; if (o.hit) S.hits.push([clock.now, o.at]);
+  const h = S.hits.at(-1), a = h ? (clock.now - h[0]) / 460 : 1, r = $('ring').style; if (a < 1) { const [u, v] = S.out(...h[1]); r.opacity = (1 - a) ** 1.2; r.transform = `translate(${u}px, ${v - top}px) scale(${0.3 + 0.8 * (1 - (1 - a) ** 3)})`; } else r.opacity = 0;
+  if (o.file !== undefined) { const e = $('file').style, v = o.file, t = v?.name || 'GPX'; if (v && S.fileName !== t) { S.fileName = t; $('file').innerHTML = paper(t); } e.opacity = v ? v.show ?? 1 : 0; if (v) e.transform = `translate(${v.x * S.width}px, ${v.y * S.height}px) scale(${v.k ?? 1}) rotate(${v.r || 0}deg)`; }
+  if (o.site !== undefined) { const e = $('site').style; e.opacity = Math.min(1, o.site * 2); e.transform = S.tall ? `translateY(${(1 - o.site) * 100}%)` : `translateX(${(1 - o.site) * 60}px) scale(${0.9 + 0.1 * o.site})`; }
+  if (o.flash !== undefined) $('flash').style.opacity = o.flash; $('cam').style.transform = o.punch ? `scale(${o.punch})` : '';
+  for (const [id, s] of [['far', o.far], ['near', o.near]]) { const e = $(id).style; if (!s) { e.display = 'none'; continue; } const g = `linear-gradient(${id === 'far' ? 'to bottom' : 'to top'}, #000 ${s[0] * 45}%, transparent)`; Object.assign(e, { display: 'block', height: s[0] * 100 + '%', [id === 'far' ? 'top' : 'bottom']: 0, backdropFilter: `blur(${s[1]}px)`, maskImage: g }); if (id === 'near') e.top = 'auto'; }
+  const told = { busy, errors: clock.errors.splice(0) }; if (o.n) await S.mark(o.n); return told;
 };
 </script>
 </body>

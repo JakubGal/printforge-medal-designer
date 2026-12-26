@@ -1,6 +1,6 @@
 // Builds everything that is seen: the ground, water, forests, streets, the route. The result is used by the 3D view,
 // by the picture maker and, together with print.js, for the print file.
-import { layout } from './layout.js';
+import { layout, isClose } from './layout.js';
 import { loadHeights, loadMap, mapZoom } from './data.js';
 import { joined, collect, pen, tidy, sieve } from './features.js';
 import { sample, heightAt, cut, contours, within, plateOf, stacked, terraced, facets } from './terrain.js';
@@ -15,7 +15,12 @@ export const layerAt = (z, L) => Math.round(z / L) * L;
 
 /** Heights of the print, in mm above the table. */
 export function levels(lay) {
-  const S = lay.size, rim = lay.style === 'none' ? 0 : S >= 150 ? 4 : S >= 100 ? 3.2 : 2.6, L = lay.D.layer, bare = lay.back === 'nail' ? 4.8 : lay.back === 'magnets' ? 3.4 : S >= 150 ? 2.4 : 1.8;
+  const S = lay.size, rim = lay.style === 'none' ? 0 : S >= 150 ? 4 : S >= 100 ? 3.2 : 2.6, L = lay.F.layer, bare = lay.back === 'nail' ? 4.8 : lay.back === 'magnets' ? 3.4 : S >= 150 ? 2.4 : 1.8;
+  // A resin map lies `sink` deep in its frame, which stays thick enough for a nail or magnets below it (`thick`). No pocket of a coloured part goes deeper than `dig`.
+  if (lay.D.parts) {
+    const own = { text: layerAt(S >= 150 ? 0.8 : 0.6, L), skin: 0.8, route: 0.6, names: 0.5, water: 0.4 }; if (rim) return { ...own, rim: 4, sink: 0.8, thick: 3.2, low: 5.6, dig: 4 };
+    const dig = { nail: 4.4, magnets: 3 }[lay.back] || 0.9; return { ...own, rim: 0, sink: 0, low: dig + (dig < 1 ? 1.7 : 1.3), dig };
+  }
   return { rim: layerAt(rim, L), low: layerAt(lay.style === 'none' ? bare : rim + 0.8, L), text: layerAt(S >= 150 ? 0.8 : 0.6, L), skin: 0.8, route: layerAt(0.7, L), names: layerAt(0.8, L), water: layerAt(0.45, L) };
 }
 
@@ -38,29 +43,36 @@ function slope(G, lay) {
   return Math.max(1e-6, s / Math.max(1, n) / (st * G.g) * lay.scale);
 }
 
-export function ground(design, lay, area) {
-  const lv = levels(lay), L = lay.D.layer, city = design.style === 'city', g = city ? Math.max(0.9, lay.innerW / 260) : lay.D.grid, [x0, y0, x1, y1] = lay.box, flat = !area.dem;
+/** The ground as the land survey measured it, in place of the coarser one of the map tiles, for a map of a few houses. The two count from slightly different seas. */
+function surveyed(G, lay, seen) {
+  const h = new Float32Array(G.h.length), off = []; for (let j = 0, q = 0; j < G.ny; j++) for (let i = 0; i < G.nx; i++, q++) { const v = h[q] = seen.ground(...lay.placement.toLonLat(G.x0 + i * G.g, G.y0 + j * G.g)); if (v === v) off.push(G.h[q] - v); }
+  if (off.length < h.length * 0.5) return null; off.sort((a, b) => a - b); const d = off[off.length >> 1]; for (let q = 0; q < h.length; q++) if (h[q] !== h[q]) h[q] = G.h[q] - d; return blur(h, G.nx, G.ny, 0.5 / G.g);
+}
+/** seen: from surface.js, if there is anything better than the map tiles */
+export function ground(design, lay, area, seen = null) {
+  const lv = levels(lay), L = lay.D.layer, city = design.style === 'city', g = city ? Math.max(0.9, lay.innerW / 260) : Math.max(lay.D.grid, lay.D.parts ? lay.innerW / 700 : 0), [x0, y0, x1, y1] = lay.box, flat = !area.dem;
   let G;
   if (flat) { const nx = 8, ny = 8, s = Math.max(x1 - x0, y1 - y0) / 5; G = { x0: (x0 + x1) / 2 - 3.5 * s + 0.0137, y0: (y0 + y1) / 2 - 3.5 * s + 0.0091, nx, ny, g: s, h: new Float32Array(nx * ny) }; }
-  else G = sample(area.dem, lay.placement, lay.box, g, city ? 1.5 / g : design.style === 'steps' ? 1.7 / g : design.style === 'facets' ? 0.8 / g : lay.D.id === 'fine' ? 0.45 : 0.6);
+  else G = sample(area.dem, lay.placement, lay.box, g, city ? 1.5 / g : design.style === 'steps' ? 1.7 / g : design.style === 'facets' ? 0.8 / g : lay.D.parts ? 0.35 : lay.D.id === 'fine' ? 0.45 : 0.6);
+  const own = !flat && seen?.base ? surveyed(G, lay, seen) : null; if (own) G.h = own;
   // ridges and valleys a little crisper than in nature: small shapes get lost at this scale otherwise
   if (!flat && !city && design.style === 'relief') { const s = blur(G.h, G.nx, G.ny, 1.3 / G.g); for (let i = 0; i < s.length; i++) G.h[i] += 0.55 * (G.h[i] - s[i]); }
   // the range of heights inside the window
   const inside = []; const st = Math.max(1, Math.round(1.2 / G.g));
   for (let j = 0; j < G.ny; j += st) for (let i = 0; i < G.nx; i += st) if (within(lay.inner, G.x0 + i * G.g, G.y0 + j * G.g)) inside.push(G.h[j * G.nx + i]);
   inside.sort((p, q) => p - q); const q = f => inside[Math.min(inside.length - 1, Math.floor(f * inside.length))] ?? 0, lo = q(0.002), hi = q(0.9995), range = Math.max(hi - lo, 0.01);
-  const nat = range * lay.scale, aim = lay.innerW * (city ? 0.022 : 0.066), auto = city ? clamp(aim / nat, 0.5, 2.2) : clamp(aim / nat, 1, Math.min(8, Math.max(1, 0.55 / slope(G, lay)))); // hills never get steeper than real high mountains: a wide region of small ones would turn into spikes
+  const nat = range * lay.scale, aim = lay.innerW * (city ? 0.022 : 0.066), auto = isClose(design, lay) ? 1 : city ? clamp(aim / nat, 0.5, 2.2) : clamp(aim / nat, 1, Math.min(8, Math.max(1, 0.55 / slope(G, lay)))); // hills never get steeper than real high mountains: a wide region of small ones would turn into spikes
   let ex = auto * design.height; if (city) ex = clamp(auto * Math.sqrt(design.height), 0.3, 4); ex = Math.min(ex, lay.innerW * 0.24 / nat);
   if (design.style === 'facets') G.h = facets(G, G.h, lay.inner, Math.max(3.4, lay.innerW / 34));
   let Z = new Float32Array(G.h.length), cap = lv.low + range * lay.scale * ex + 0.4;
   for (let i = 0; i < Z.length; i++) Z[i] = flat ? lv.low : clamp(lv.low + (G.h[i] - lo) * lay.scale * ex, lv.low, cap);
   // land colours change at whole layers, so a whole layer never needs two land colours
   const zs = flat ? [lv.low] : inside.map(h => lv.low + Math.max(0, h - lo) * lay.scale * ex), at = f => zs[Math.min(zs.length - 1, Math.floor(f * zs.length))], top = zs.at(-1) - lv.low;
-  let bands = []; const gr = {};
+  let bands = []; const gr = { surveyed: !!own };
   if (!flat && !city) { bands = top < 2.2 ? [at(0.5)] : top < 4.5 ? [at(0.36), at(0.74)] : [at(0.3), at(0.62), at(0.88)]; bands = bands.map(b => layerAt(b, L)); for (let i = 1; i < bands.length; i++) if (bands[i] < bands[i - 1] + 4 * L) bands[i] = layerAt(bands[i - 1] + 4 * L, L); }
   if (design.style === 'steps' && !flat) {
     // every plate has one colour, so a colour starts at the foot of a riser
-    const step = layerAt(clamp(top / 9, lay.D.id === 'fine' ? 0.72 : 1.0, 2.4), L); gr.H = Z; gr.step = step; Z = stacked(G, gr.H, lv.low, step, true); bands = bands.map(b => layerAt(lv.low + Math.round((b - lv.low) / step) * step - step, L) + 2 * L).filter((b, i, a) => b > lv.low + L && (!i || b > a[i - 1] + L));
+    const step = layerAt(clamp(top / 9, lay.D.id === 'standard' ? 1.0 : 0.72, 2.4), L); gr.H = Z; gr.step = step; Z = stacked(G, gr.H, lv.low, step, true); bands = bands.map(b => layerAt(lv.low + Math.round((b - lv.low) / step) * step - step, L) + 2 * L).filter((b, i, a) => b > lv.low + L && (!i || b > a[i - 1] + L));
   }
   return Object.assign(gr, { G, Z, lo, hi, ex, bands, flat, top: lv.low + top, lv });
 }
@@ -72,8 +84,18 @@ export const landRoles = (design, bands) => design.style === 'city' || design.st
 const WOOD = p => p.class === 'wood' || p.subclass === 'forest' || p.subclass === 'wood';
 const natural = { water: p => p.class !== 'swimming_pool' && p.brunnel !== 'tunnel', waterway: p => p.brunnel !== 'tunnel' && ['river', 'canal', 'stream'].includes(p.class), landcover: p => WOOD(p) || p.class === 'ice', transportation: () => false };
 
-/** Cleaned regions as rings in mm: water, stream, forest, ice, road ... and the route. */
-export function regions(design, lay, area, K) {
+/**
+ * What lies on the ground of a close map, precisely: streets, lawns and water from readGround() in osm.js instead of the map tiles. None of them overlap.
+ * Paths and squares keep the colour of the ground, so they cut the lawns; walk is only for the resin map, where they lie a little lower.
+ */
+function closeUp(out, g, { K, D, clip, show }) {
+  const fine = D.parts ? 0.18 : D.patch, S = rs => clip(K.section(rs || [])), clean = (c, wide = fine, area = D.parts ? 0.12 : fine * fine * 3) => tidy(K, c, D.parts ? 0.08 : D.gap, wide, { area, hole: area, simple: 0.01 }), less = (a, b) => a.isEmpty() || b.isEmpty() ? a : a.subtract(b), sum = l => l.reduce((a, b) => a.isEmpty() ? b : b.isEmpty() ? a : a.add(b));
+  const steps = S(g.steps.map(s => s.ring)), rail = less(show.roads ? S(g.rail) : S([]), steps), road = less(show.roads ? S(g.road) : S([]), sum([steps, rail])), over = sum([steps, rail, road]), walk = less(S(g.walk), over), dry = sum([over, walk, S(g.bridge)]);
+  const wet = show.water ? clean(less(sum([S(g.pool), S(g.water), S(out.water)]), dry)) : S([]), green = show.forest !== false ? clean(less(S(g.green), sum([dry, wet]))) : S([]);
+  Object.assign(out, { steps: rings(steps), rail: rings(clean(rail, fine * 0.8)), road: rings(clean(road)), mainRoad: [], walk: rings(clean(walk, 0.1)), water: rings(wet), lakes: rings(wet), green: rings(green), deck: [], bridge: [], span: [] });
+}
+/** Cleaned regions as rings in mm: water, stream, forest, ice, road ... and the route. close: from readGround(), for maps of a few houses */
+export function regions(design, lay, area, K, close = null) {
   const D = lay.D, city = design.style === 'city', show = { ...design.show, roads: design.show.roads ?? city }, S = lay.innerW;
   const want = { ...natural, ...(city ? cityFeatures(show) : {}), ...(show.roads && !city ? { transportation: p => ['motorway', 'trunk', 'primary', 'secondary'].includes(p.class) && p.brunnel !== 'tunnel' } : {}) };
   const F = collect(area.tiles, lay.placement, lay.box, want, 0.03, { building: D.wall * 0.18, transportation: 0.05, landcover: D.patch * 0.1 }), mmPerKm = lay.scale * 1000;
@@ -97,7 +119,7 @@ export function regions(design, lay, area, K) {
       if (ice.length) out.ice = rings(tidy(K, clip(K.section(ice.flatMap(f => f.rings))), D.gap * 1.5, D.patch * 1.2, { area: area2 * 7, hole: area2 * 5 }));
       if (show.roads) out.road = rings(tidy(K, clip(K.section(pen(joined(F.lines.filter(f => f.layer === 'transportation').map(f => f.line)), D.stream))), D.gap, D.stream * 0.7, { area: area2 * 4 }));
     }
-    if (city) cityRegions(out, F, { K, lay, D, clip, wet, show, design });
+    if (city) cityRegions(out, F, { K, lay, D, clip, wet, show, design }); if (city && close) closeUp(out, close, { K, D, clip, show });
     const w = D.line * design.routeWidth, lines = lay.route.map(l => smooth(simplify(l, 0.12), w * 0.22));
     out.routeLines = lines; out.routeWidth = w;
     if (lines.length) {
@@ -113,7 +135,7 @@ const nearEdge = (l, poly) => l.some(p => !within(poly, p[0], p[1], 1));
 
 /** Long streams first, until the map would get busy. */
 function pickStreams(lines, S, mmPerKm, D) {
-  const min = S * (D.id === 'fine' ? 0.045 : 0.07), all = lines.map(l => [len(l), l]).filter(e => e[0] > min).sort((a, b) => b[0] - a[0]), out = []; let sum = 0; const most = S * (D.id === 'fine' ? 15 : 9);
+  const min = S * (D.id === 'standard' ? 0.07 : 0.045), all = lines.map(l => [len(l), l]).filter(e => e[0] > min).sort((a, b) => b[0] - a[0]), out = []; let sum = 0; const most = S * (D.id === 'standard' ? 9 : 15);
   for (const [d, l] of all) { if (sum > most) break; sum += d; out.push(smooth(l, 0.25)); } return out;
 }
 /** Rounds the corners of a line a little, so a pen can follow it. */
@@ -127,10 +149,11 @@ export function smooth(l, r) {
   out.push(l.at(-1)); return out;
 }
 
-/** Lakes are flat; the ground around the shapes is adjusted before the surface is built. */
-export function settle(design, lay, gr, reg) {
+/** Lakes are flat; the ground around the shapes is adjusted before the surface is built. level: outlines ([rings, ...]) of buildings that stand on level ground. */
+export function settle(design, lay, gr, reg, level = []) {
   const { G, Z } = gr; if (gr.flat) return;
   const id = new Uint16Array(G.nx * G.ny), list = (reg.lakes || []).filter(r => Math.abs(ringArea(r)) > 1.5); let n = 0;
+  for (const rs of level) { const at = rs.map(r => r.map(p => [(p[0] - G.x0) / G.g + 0.5, (p[1] - G.y0) / G.g + 0.5])), k = new Uint8Array(id.length), on = []; fill(k, G.nx, G.ny, at); for (const r of at) for (const [x, y] of r) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const i = Math.floor(x - 0.5) + a, j = Math.floor(y - 0.5) + b; if (i >= 0 && j >= 0 && i < G.nx && j < G.ny) k[j * G.nx + i] = 1; } const H = gr.H || Z; for (let i = 0; i < k.length; i++) if (k[i]) on.push(i); if (!on.length) continue; const hs = on.map(i => H[i]).sort((p, q) => p - q), h = gr.H ? plateOf(hs[hs.length >> 1], gr.lv.low, gr.step) + gr.step / 2 : hs[hs.length >> 1]; for (const i of on) H[i] = h; }
   for (const r of list) { if (++n > 60000) break; fill(id, G.nx, G.ny, [r.map(p => [(p[0] - G.x0) / G.g + 0.5, (p[1] - G.y0) / G.g + 0.5])], n); }
   if (gr.H) {      // stacked plates: a lake lies in the middle of its plate, so no edge runs through it
     const { H, lv: { low }, step } = gr, hs = Array.from({ length: n + 1 }, () => []); for (let i = 0; i < id.length; i++) if (id[i]) hs[id[i]].push(H[i]);

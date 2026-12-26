@@ -21,8 +21,9 @@ automatically move between localhost, a preview hostname, and the final domain.
 
 Trailtile reads the file of a run in the visitor's browser and does not send it
 anywhere. The current map and the chosen language are kept in localStorage. A
-link that a visitor shares contains the route and the texts of the map. They
-stand after the `#`, so browsers do not send them to the web server.
+link that a visitor shares contains the route and the texts of the map. What the
+visitor hid around the start and the finish is not in it. The data stands after
+the `#`, so browsers do not send it to the web server.
 
 To draw a real place, the browser asks public services directly. Each of them
 sees the visitor's IP address, the address of the PrintForge site, and this:
@@ -33,8 +34,15 @@ sees the visitor's IP address, the address of the PrintForge site, and this:
 | Photon, Nominatim | the words typed into the search, with the rough position of the map; Nominatim also tells the country of a rounded position, to suggest a flag |
 | Valhalla, BRouter, OSRM | the points of a route that is drawn on the map, so that it can follow real paths |
 | Waymarked Trails | the area or the name for which marked trails are looked up |
+| Overpass by Private.coffee, ovp.dresel.systems, Overture Maps | the buildings, trees, and ground of a small area when single houses are drawn. Private.coffee keeps a shortened IP address for up to two days; ovp.dresel.systems keeps the IP address and the question for 14 days |
+| ArcGIS Online, Freemap Slovakia, ČÚZK | measured heights and scans of a small area in Slovakia and Czechia |
+| 3D Model Repository, OpenStreetMap, Hugging Face, Sketchfab, Wikimedia Commons | free 3D models of a landmark, looked up by its position, its number in OpenStreetMap, or its public name, and small pictures of them |
 
 These services are run by other people and have privacy terms of their own.
+
+The guide **Find my run** only opens pages of Strava, Garmin Connect, and other
+running apps in a new tab. Visitors sign in there, and Trailtile sees neither
+their password nor anything else from those accounts.
 
 ## Local/desktop AI companion
 
