@@ -73,7 +73,7 @@ export const basket = {
 // ------------------------------------------------------------------ pictures
 const album = new Map();
 /** The look of the 3D view. Whoever changes it so much that kept pictures look old counts it up: then all of them are taken again, one after another. */
-export const LOOK = 1;
+export const LOOK = 2;
 /** What was photographed of a design, or null: { at, look, big: the picture for its card, front: the piece from the front, cut out along its edge, size: its width and height in mm, baked: what a room needs to show it (bake.js), null when that failed, facts: its price and colours, for other pieces with the same design }. */
 export async function pictures(key) { if (album.has(key)) return album.get(key); const v = await ask('pics', 'readonly', s => s.get(key)).catch(() => null); if (v && !album.has(key)) album.set(key, v); return album.get(key) || null; }
 /** The same, but only when it was taken in the look of today. */

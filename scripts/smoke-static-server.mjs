@@ -57,7 +57,7 @@ try {
   for (const [asset, type] of [
     ['src/ui/app.js', /^text\/javascript/u], ['src/worker.js', /^text\/javascript/u], ['style.css', /^text\/css/u], ['llms.txt', /^text\/plain/u],
     ['vendor/manifold/manifold.wasm', /^application\/wasm/u], ['vendor/fonts/fira-sans-latin-400-normal.woff2', /^font\/woff2/u], ['assets/examples/tatry.webp', /^image\/webp/u],
-    ['assets/app.webmanifest', /^application\/manifest\+json/u], ['assets/runs/washington-town.gpx', /^application\/gpx\+xml/u], ['mcp/trailtile.tgz', /^application\/gzip/u], ['mcp/trailtile.mcpb', /^application\/octet-stream/u],
+    ['assets/app.webmanifest', /^application\/manifest\+json/u], ['assets/ready/sk.json', /^application\/json/u], ['assets/runs/washington-town.gpx', /^application\/gpx\+xml/u], ['mcp/trailtile.tgz', /^application\/gzip/u], ['mcp/trailtile.mcpb', /^application\/octet-stream/u],
   ]) {
     const response = await request(`/workspaces/trailtile/${asset}`, { method: 'HEAD' });
     assert.equal(response.status, 200, `${asset} must be served`);

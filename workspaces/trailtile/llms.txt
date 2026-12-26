@@ -19,6 +19,10 @@ If a person asks you for a 3D map, write a link like the ones below and give it 
 - A mountain range as one large picture of seven hexagons that are printed one by one: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#place=Gerlachovsk%C3%BD%20%C5%A1t%C3%ADt&width=20&title=Vysok%C3%A9%20Tatry&tiles=flower7&size=150
 - A city run with one building in its own colour: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#via=Brandenburger%20Tor|Reichstag|Siegess%C3%A4ule&near=Berlin&title=Berlin&style=city&detail=fine&mark=Brandenburger%20Tor%20x2
 
+## Ready maps
+
+About 500 famous races, hikes, walks, long trails and buildings are finished already, most of them in Slovakia, Czechia, Poland, Hungary, Austria and Germany. `https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#ready=ID` opens one of them; the person only writes the name, the time and the date. All IDs with their names are in https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/assets/ready/names.json. `https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#popular=sk` shows the maps of a country: sk, cz, pl, hu, at, de or world. Look there first when somebody asks for a well-known race or summit, because its course is already the right one.
+
 ## What makes a good map
 
 - Use local spellings and add the region or `near` when a name is common. If you know the coordinates, "lat,lon" is safest.

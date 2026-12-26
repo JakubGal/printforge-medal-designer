@@ -44,7 +44,7 @@ async function assertModuleGraph(moduleFile, { releaseKey = true } = {}) {
     assertInsideOutput(target, `${reference} from ${normalized} must not escape public/`);
     assert.equal(await exists(target), true, `${reference} from ${normalized} must exist`);
     if (target.endsWith('.js')) {
-      if (releaseKey) assert.match(reference, /\?v=20261226-release50$/u, `${reference} from ${normalized} must carry the current release cache key`);
+      if (releaseKey) assert.match(reference, /\?v=20261226-release51$/u, `${reference} from ${normalized} must carry the current release cache key`);
       await assertModuleGraph(target, { releaseKey });
     }
   }
@@ -84,8 +84,8 @@ assert.ok((await stat(join(output,'assets','voronoi','manifold','manifold.wasm')
 assert.equal(await exists(join(output,'assets','voronoi','manifold','LICENSE')), true, 'rod kernel license must be included');
 // Trailtile's modules load each other by plain relative addresses, without a release key.
 for (const entry of ['ui/app.js', 'worker.js', 'helper.js']) await assertModuleGraph(join(trailtileFolder, 'src', ...entry.split('/')), { releaseKey: false });
-// The guided walks open these recorded runs, the rooms are photographs, and the installed app needs its description and its helper.
-for (const file of ['assets/runs/washington-town.gpx', 'assets/runs/lysefjord-mountains.gpx', 'assets/rooms/living-day.webp', 'assets/home/hero.webp', 'assets/app.webmanifest', 'src/share/sw.js']) {
+// The guided walks open these recorded runs, the rooms are photographs, the ready maps come from lists with one picture each, and the installed app needs its description and its helper.
+for (const file of ['assets/runs/washington-town.gpx', 'assets/runs/lysefjord-mountains.gpx', 'assets/rooms/living-day.webp', 'assets/home/hero.webp', 'assets/ready/names.json', 'assets/ready/sk.json', 'assets/ready/sk-maps.json', 'assets/ready/sk/sk-rysy.webp', 'assets/app.webmanifest', 'src/share/sw.js']) {
   const { size } = await stat(join(trailtileFolder, ...file.split('/')));
   assert.ok(size > 300 && size < 25 * 1024 * 1024, `${file} must be complete and below Cloudflare Pages' 25 MiB file limit`);
 }

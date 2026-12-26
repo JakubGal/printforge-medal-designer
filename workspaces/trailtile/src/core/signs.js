@@ -301,10 +301,10 @@ export function placeNames(design, lay, gr, list, font, houses = [], paint = nul
   function flow(c, t, want) {
     if (!c.lines || !paint || D.parts || kind === 'slim' || kind === 'number') return null; const ink = inkOn('water'); if (!ink) return null;
     C.deep ||= (d => { const v = new Float32Array(C.n); for (let i = 0; i < C.n; i++) v[i] = Math.sqrt(d[i]) * C.cell; return v; })(distance2(C.W, C.H, i => !C.wet[i])); const deep = (x, y) => { const i = C.at(x, y); return i < 0 ? 0 : C.deep[i]; };
-    let best = null; for (const path of middle(c.lines, deep, t.cap)) for (const big of [1.35, 1.15, 1]) for (const track of [0.9, 0.55, 0.28, 0.1]) {
-      const cap = t.cap * big, L = slant(setLine(font, t.s, cap, least, cap * track), LEAN), least2 = cap / 2 + 0.35, back = turned(path), P = back ? path.slice().reverse() : path, st = 0.6, m = Math.round(L.width / st); if (m > P.length - 2 || best && best.big > big && best.cost < 0.6 && !want) continue;
+    let best = null; for (const P of middle(c.lines, deep, t.cap).flatMap(l => [l, l.slice().reverse()])) for (const big of [1.35, 1.15, 1]) for (const track of [0.9, 0.55, 0.28, 0.1]) {
+      const cap = t.cap * big, L = slant(setLine(font, t.s, cap, least, cap * track), LEAN), least2 = cap / 2 + 0.35, st = 0.6, m = Math.round(L.width / st); if (m > P.length - 2 || best && best.big > big && best.cost < 0.6 && !want) continue;
       for (let i = 0; i + m < P.length; i += 2) {
-        const mid = P[i + (m >> 1)], off = want ? Math.hypot(mid[0] - want[0], mid[1] - want[1]) / S : 0; if (want && off > 0.09) continue; let cost = (1.35 - big) * 0.5 + (0.9 - track) * 0.3 + (want ? off * 40 : Math.hypot(mid[0] - lay.mid[0], mid[1] - lay.mid[1]) / S * 0.5); if (best && cost >= best.cost) continue;
+        if (turned(P[i], P[i + m])) continue; const mid = P[i + (m >> 1)], off = want ? Math.hypot(mid[0] - want[0], mid[1] - want[1]) / S : 0; if (want && off > 0.09) continue; let cost = (1.35 - big) * 0.5 + (0.9 - track) * 0.3 + (want ? off * 40 : Math.hypot(mid[0] - lay.mid[0], mid[1] - lay.mid[1]) / S * 0.5); if (best && cost >= best.cost) continue;
         const spots = []; let last = null; for (const q of L.letters) {
           const k = i + (q.x + q.w / 2) / st, h = Math.max(1, Math.round(q.w / 2 / st) + 1), at = v => { const u = Math.max(0, Math.min(P.length - 1.001, v)), e = u | 0, f = u - e; return [P[e][0] + (P[e + 1][0] - P[e][0]) * f, P[e][1] + (P[e + 1][1] - P[e][1]) * f]; }, p = at(k), a = at(k - h), z = at(k + h), deg = Math.atan2(z[1] - a[1], z[0] - a[0]) * 180 / Math.PI, j = C.at(...p);
           if (j < 0 || deep(...p) < least2 || deep(...a) < least2 * 0.8 || deep(...z) < least2 * 0.8 || C.run[j] || !within(lay.inner, p[0], p[1], cap)) { cost = Infinity; break; }
@@ -335,7 +335,7 @@ export function placeNames(design, lay, gr, list, font, houses = [], paint = nul
     const { form } = s, l = form.l, box = s.box, w = box ? box[2] - box[0] : l.width, h = box ? box[3] - box[1] : l.height, item = { id: c.id, kind: c.kind, text: t.s + (s.ele ? ' ' + highText(c) : ''), name: c.name, x: box ? box[0] : s.x, y: box ? box[1] : s.y, w, h, cap: s.cap || t.cap, at: c.at, on: true, parts: [], moved: !!s.moved, squeezed: !!s.squeezed, cost: s.cost, tall: s.tall, score: c.score, cut: form.cut };
     const lines = s.flow ? [{ rings: s.flow.flatMap(q => q.rings) }] : s.set?.map(q => ({ row: q.row, z: s.shelf ? q.z : null, rings: q.at.flatMap(([x, y, f, l]) => place(l.rings, x, y, f * 180 / Math.PI)) })) || [];
     item.shelf = [...(s.shelf ? shelfOf(s) : []), ...spotOf(c)];
-    if (s.flow) { item.along = true; const [l0, h0] = span(...s.box); item.parts.push({ role: s.ink, ink: true, rings: lines[0].rings, from: l0 - 0.6, to: layer(h0 + up) }); return item; }
+    if (s.flow) { item.along = true; const [l0, h0] = groundOf(lines[0].rings); item.parts.push({ role: s.ink, ink: true, rings: lines[0].rings, from: l0 - 0.6, to: layer(h0 + up) }); return item; }
     const put = q => q.map(p => [p[0] + s.x, p[1] + s.y]), F = footOf(c), mark = marked(c), f = t.plate || D.parts ? [0, 0] : faint.map(q => q(item.x, item.y, item.x + w, item.y + h)), swap = f[0] > 0.3 && f[1] < f[0] * 0.5, ring = f[swap ? 1 : 0] > 0.1 || alike; let ink = swap && !ring ? 'frame' : 'names';
     const [l0, h0] = span(...b), calm = t.plate && bare(...b), far = way(b, F.box), line = tie(c, t, b, set.get(c.id)?.own), tip = line ? null : far;
     if (t.plate && !calm) {
@@ -386,8 +386,8 @@ function pointed(b, r, tip, cap, clear) {
 
 /** Letters that lean to the right. */
 const slant = (l, k) => k ? { ...l, letters: l.letters.map(q => ({ ...q, rings: q.rings.map(r => r.map(p => [p[0] + (p[1] - l.cap / 2) * k, p[1]])) })) } : l;
-/** Whether a line along this path would stand on its head: names read from left to right, and upwards where they stand upright. */
-const turned = p => { const a = Math.atan2(p.at(-1)[1] - p[0][1], p.at(-1)[0] - p[0][0]) * 180 / Math.PI; return a > 105 || a <= -75; };
+/** Whether a name from here to there would stand on its head: names read from left to right, and upwards where they stand upright. */
+const turned = (p, q) => { const a = Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI; return a > 105 || a <= -75; };
 /** The middle of a river: its lines joined, moved to where the water is widest and smoothed. One point every 0.6 mm. */
 function middle(lines, deep, cap) {
   const st = 0.6, out = [], even = l => { const r = [l[0]]; let need = st; for (let i = 1; i < l.length; i++) { let [ax, ay] = l[i - 1]; const [bx, by] = l[i]; let d = Math.hypot(bx - ax, by - ay); while (d >= need) { const f = need / d; ax += (bx - ax) * f; ay += (by - ay) * f; r.push([ax, ay]); d -= need; need = st; } need -= d; } return r; };

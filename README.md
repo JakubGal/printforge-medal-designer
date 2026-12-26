@@ -139,6 +139,9 @@ into a 3D map for a 3D printer. Open **Trailtile** in the gallery, or visit
 It is in English and Slovak, and guided walks lead through the real page, step by
 step. [Its own README](./workspaces/trailtile/README.md) describes it in detail.
 
+- Pick one of about 500 finished maps of well-known races, hikes, long trails, and
+  buildings and add a name, a time, and a date. The page opens with those of the
+  visitor's own country.
 - Upload a GPX, FIT, or TCX file, draw a route that follows real paths and
   streets, or choose a place without a route. A guide shows where to find the
   file in Strava, Garmin Connect, and 19 other apps and watches.

@@ -14,6 +14,7 @@ const NS = 'http://www.w3.org/2000/svg';
 export function svg(tag, props = {}, ...kids) { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(props)) if (v !== undefined && v !== null) e.setAttribute(k, v); e.append(...kids.flat(3).filter(Boolean)); return e; }
 
 const ICONS = {
+  down: 'M6 9.500l6 6 6-6', globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c2.500 2.600 3.800 5.600 3.800 9s-1.300 6.400-3.800 9c-2.500-2.600-3.800-5.600-3.800-9S9.500 5.600 12 3Z', star: 'M12 3.700l2.500 5.200 5.700.8-4.100 4 1 5.700-5.100-2.700-5.100 2.700 1-5.700-4.100-4 5.700-.8L12 3.700Z',
   route: 'M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
   look: 'M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9L12 3ZM4.4 13.2l4-3.4 3.2 2.6 3.6-4.6 4.4 4.6',
   frame: 'M4 4.5h16v15H4zM8 9.5h8M8 14h5',

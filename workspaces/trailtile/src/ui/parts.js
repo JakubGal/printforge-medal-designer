@@ -22,11 +22,13 @@ import { setShape, stepsOf, timesWider, arrangements, arrange, wholeOf, wholeLan
 import { mine, printerLines, ownSwitch, fitsHere, onMine } from './myprinter.js';
 import { putButton } from './basket.js';
 import { looksBox, palettesBox } from './looks.js';
+import { readyRoom } from './ready.js';
 import { clashNote } from './clash.js';
 import { CONFIG } from '../../config.js';
 
 /** id, its word in the index, its sign, and other words somebody may look for. */
 export const PARTS = [
+  ['ready', tx('Your map'), 'star', tx('ready map, name, time, date, own recording')],      // only for a map that began as a ready one
   ['style', tx('Look'), 'look', tx('style, mountains, city, buildings, terrain, layers, height, steep, forest, water, roads')],
   ['colours', tx('Colours'), 'drop', tx('palette, black, white, grey, gold, filament')],
   ['text', tx('Text'), 'text', tx('name, title, second line, flag, distance, time, date, letters, font, years')],
@@ -70,6 +72,7 @@ const LANGS = [['', tx('As on local maps')], ['en', 'English'], ['cs', '\u010ce\
 
 /** What stands beside the heading of every part: its present value. */
 export const NOW = {
+  ready: () => '',
   style: d => tx(STYLES[d.style].label), colours: d => Object.keys(d.colors).length ? tx('your own') : tx(palette(d.palette).label), text: d => d.title || tx('no name yet'), shape: d => sizeText(oneTile(d)), tiles: d => togetherText(d),
   area: (d, s) => s.layout ? tx('{far} across', { far: far((d.area?.width || s.layout.width) * timesWider(d), d.units === 'mi') }) : '', route: d => d.route ? d.route.km ? `${num(d.units === 'mi' ? d.route.km / KM : d.route.km, 1)} ${d.units === 'mi' ? 'mi' : 'km'}` : tx('drawn') : tx('none'),
   names: (d, s) => s.names ? num(s.names.items.filter(i => i.cap).length) : '', places: d => d.tour.on ? tx('tourist map') : d.marks.length ? num(d.marks.length) : tx('as they are'), detail: d => level(d.detail), back: d => d.message.trim() ? tx('with a message') : { nail: tx('for a nail'), magnets: tx('magnets'), stand: tx('stand'), plain: tx('flat') }[d.back], get: () => '',
@@ -93,6 +96,7 @@ export function tickName(app, r, on) {
 
 // Every function gets the panel p: p.c makes the controls, p.app is the page, p.when(fn) is called when the engine has news. It returns the contents of its part.
 export const MAKE = {
+  ready: p => readyRoom(p),
   // ---------------------------------------------------------------- how the map is drawn
   style(p) {
     const { c } = p, S = (label, k, o = {}) => c.switch(label, { get: o.get || (d => d.show[k]), set: (d, v) => { d.show[k] = v; }, when: o.when, find: o.find });
@@ -294,7 +298,7 @@ function sizeGroup(p) {
 }
 
 /** What the numbers of a run say: distance, climb, time and date as fields, and the length of a race that is nearly this long. pre: the beginning of their ids; only(d): which numbers are wanted, else all. */
-function runValues(p, pre = '', only = null) {
+export function runValues(p, pre = '', only = null) {
   const { c, app } = p, { store, state } = app, change = store.change.bind(store);
   const field = (label, i) => { const cap = el('span', label); return { cap, i, e: el('label', cap, i) }; }, put = (i, v) => { if (document.activeElement !== i) i.value = v; }, bad = say => { toast(say, { bad: true }); document.activeElement?.blur?.(); c.sync(); };
   const measured = r => Math.round(unpackRoute(r).reduce((s, l) => s + lineLength(l), 0) / 10) / 100, setKm = v => change(d => { if (d.route) d.route.km = v || measured(d.route); }, 'km');
@@ -304,7 +308,7 @@ function runValues(p, pre = '', only = null) {
   const time = el('input', { type: 'text', id: pre + 'time-field', inputMode: 'text', placeholder: 'h:mm:ss', maxLength: 12, onchange: () => { const v = parseTime(time.value, store.d.route?.km); if (v === undefined) { toast(tx('Write the time like 4:05:30.'), { bad: true }); time.value = store.d.route?.seconds ? fmtTime(store.d.route.seconds) : ''; return; } change(d => { if (d.route) d.route.seconds = v; }, 'time'); } });
   const date = el('input', { type: 'date', id: pre + 'date-field', min: '1900-01-01', max: '2100-01-01', onchange: () => { if (date.validity.valid) change(d => { if (d.route) d.route.date = date.value || null; }, 'date'); } });      // while a year is being typed, it is always one from long ago
   // a value counts as soon as it is complete, not only when the field is left
-  for (const [i, full] of [[time, /^\d{1,3}:[0-5]\d:[0-5]\d$/], [km.i, /^[1-9]\d{0,3}([.,]\d{1,3})?$/], [up.i, /^[1-9]\d{1,4}$/]]) i.addEventListener('input', debounce(() => { if (document.activeElement === i && full.test(i.value.trim())) i.dispatchEvent(new Event('change')); }, 800));
+  for (const [i, full] of [[time, /^\d{1,3}:[0-5]\d:[0-5]\d$/], [km.i, /^[1-9]\d{0,3}([.,]\d{1,3})?$/], [up.i, /^[1-9]\d{1,4}$/]]) i.addEventListener('input', debounce(() => { if (i.isConnected && full.test(i.value.trim())) i.dispatchEvent(new Event('change')); }, 800));
   const when = el('label', el('span', tx('Finish time')), time), day = el('label', el('span', tx('Date')), date), grid = el('div.facts', km.e, up.e, when, day);
   c.follow(d => {
     const r = d.route, mi = d.units === 'mi', l = only?.(d); if (l) { km.e.hidden = !l.includes('km') && !l.includes('pace'); up.e.hidden = !l.includes('climb'); when.hidden = !l.includes('time') && !l.includes('pace'); day.hidden = !l.includes('date'); }

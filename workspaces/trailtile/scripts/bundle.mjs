@@ -1,5 +1,5 @@
 // Writes the Claude server into two files: mcp/trailtile.mcpb, the extension for Claude Desktop, and mcp/trailtile.tgz, a package that npx can start
-// from the address of the site. Both hold this whole site.  node scripts/bundle.mjs [another folder for the two files]
+// from the address of the site. Both hold this whole site; only the ready maps stay out once config.js knows the public address, because the page can get them from there.  node scripts/bundle.mjs [another folder for the two files]
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
@@ -8,7 +8,7 @@ import { encodePng } from '../src/core/platform-node.js';
 import { CONFIG } from '../config.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), to = resolve(process.argv[2] || join(root, 'mcp')), pack = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')), files = {};
-const take = async p => { const full = join(root, p); for (const e of await readdir(full, { withFileTypes: true })) { const q = p ? `${p}/${e.name}` : e.name; if (e.isDirectory()) await take(q); else files[q] = new Uint8Array(await readFile(join(root, q))); } };
+const take = async p => { if (CONFIG.site && p === 'assets/ready') return; const full = join(root, p); for (const e of await readdir(full, { withFileTypes: true })) { const q = p ? `${p}/${e.name}` : e.name; if (e.isDirectory()) await take(q); else files[q] = new Uint8Array(await readFile(join(root, q))); } };
 for (const d of ['src', 'vendor', 'assets']) await take(d);
 for (const f of ['index.html', 'style.css', 'config.js', 'llms.txt', 'package.json', 'mcp/server.mjs', 'mcp/tools.mjs', 'scripts/serve.mjs']) files[f] = new Uint8Array(await readFile(join(root, f)));
 
