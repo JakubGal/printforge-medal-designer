@@ -426,7 +426,7 @@ function read(raw, lay) {
     else if (L) { b.walls = L * storey; b.h = b.walls + spare; b.top = rise; const u = usual(b.kind, b.m2, b.tight); if (/hall|church/.test(b.kind) && L <= 2 && !up && u > b.h) { b.walls += u - b.h; b.h = u; b.known = false; } }      // one floor says little about a church or a hall
     else if (up?.h) { b.walls = up.walls * (b.t['building:part'] === 'buttress' ? 0.75 : 1); b.h = b.walls + rise; b.top = rise; b.known = up.known; }
     else return false;
-    b.min = b.lo || b.low * storey; if (b.min && b.h < b.min + 0.2) { b.h = b.min + (H || rise || storey); b.walls = Math.max(b.min, b.h - rise); }      // some count the height of a part from its own start
+    b.min = b.lo || b.low * storey; if (b.min && b.h < b.min + 0.2) { const swapped = H > b.min * 0.8; if (swapped) { b.h = Math.max(b.min, H + 0.3); b.min = H; } else b.h = b.min + (H || rise || storey); b.walls = Math.max(b.min, b.h - rise); }      // some count the height of a part from its own start, some mix up its start and its end
     if (b.shape === 'flat') { b.walls = b.h; b.top = 0; } b.top = Math.min(b.top, b.h - b.min); return true;
   };
   for (const o of outlines) { if (o.H && o.L && !o.over.length && (o.H < o.L * 1.9 || o.L >= 2 && o.H > o.L * 15 && /house|flats/.test(o.kind))) o.H = 0; measure(o); }      // floors typed in as metres, or a point too many

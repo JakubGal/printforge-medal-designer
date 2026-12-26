@@ -33,6 +33,7 @@ import { inPicture } from '../core/tiles.js';
 import { layout } from '../core/layout.js';
 import { touches } from '../core/border.js';
 import { EXAMPLES } from './examples.js';
+import { readyMap, pictureOf } from './ready.js';
 import { CONFIG } from '../../config.js';
 
 const $ = id => document.getElementById(id), store = new Store(), state = { layout: null, land: null, frame: null, names: null, used: null, busy: false, looking: false, prices: new Prices(CONFIG), auto: false };
@@ -137,7 +138,7 @@ async function begin(what) {
   if (like?.detail === 'resin' && state.kind === 'building' && !(what.place && isBuilding(what.place))) set.detail = 'fine';      // a castle in resin does not make the next town grey
   shut(); edit(); if (!like && !viewer.land) plate(what.place); panel.top(); hold(true); state.looking = true; $('progress').hidden = false; progress(tx('Looking at the land'), 0.08);
   const r = await firstDesign(what, { like, was: state.plain || store.first, set, maker: lang === 'en' ? '' : lang, signal: job.signal }).catch(e => { if (!job.signal.aborted) { hold(state.looking = false); throw e; } }); if (job !== starting) return null; hold(state.looking = false); const own = printer(); if (own.always) { fit(r.design, own); fit(r.plain, own); }
-  demo = false; store.quiet = false; state.auto = !r.design.title; state.kind = r.kind; state.plain = r.plain; state.second = r.second; state.used = null; leave(); store.open(r.design, !was); lookAt({ style: !r.sure });
+  demo = false; store.quiet = false; state.auto = !r.design.title; state.kind = r.kind; state.plain = r.plain; state.second = r.second; state.used = null; leave(); noted(null); store.open(r.design, !was); lookAt({ style: !r.sure });
   r.late?.then(o => { const { area, border } = store.d; if (o && job === starting && !border && area?.width === r.design.area?.width && area.center.join() === r.design.area.center.join()) store.amend(d => { Object.assign(d, framed(d, o)); }); });      // the outline of a country that came late
   return r;
 }
@@ -150,11 +151,13 @@ const picker = el('input', { type: 'file', id: 'run-file', multiple: true, hidde
 const which = async list => (await import('./pickrun.js')).pickRun(list, { miles: store.d.units === 'mi' });      // only for a ZIP file with many runs
 /** Whether a route is meant for the open map, which shows a place and has none yet: then the map keeps its look and its words, and only gets the route. */
 const joins = route => !demo && document.body.dataset.screen === 'edit' && onLand(store.d, route), lay = (d, route, area = null) => { d.route = route; d.area = area; d.zoom = area ? 1 : airy(layout({ ...d, zoom: 1 }).width); d.names.move = {}; };
+/** The middle of a route, to tell whether two of them run on the same land. */
+const middle = r => { const l = unpackRoute(r).flat(), xs = l.map(p => p[0]), ys = l.map(p => p[1]); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]; };
 /** What lies over the editor goes, so that a new map can be seen. */
 async function front() { await app.see('three'); if (document.querySelector('dialog.bk')) await (await import('./basketpage.js')).leaveBasket(); for (const d of [...document.querySelectorAll('dialog[open]')].reverse()) d.close(); }
 async function openFiles(files) {
   const runs = await readRuns(app, files, which); if (!runs.length) return; found(); await front();
-  const r = fromRuns(runs, demo ? comma : store.d.comma); if (joins(r.route)) { store.change(d => { lay(d, r.route); d.frame.runs = r.runs; }); edit(); lookAt(); } else { state.fileTitle = r.title; if (!await begin({ route: r.route, title: r.title, runs: r.runs })) return; }
+  const r = fromRuns(runs, demo ? comma : store.d.comma); const t = !demo && app.readyOf(), old = store.d.route, same = t && old && distM(middle(old), middle(r.route)) < Math.max(3000, (state.layout?.width || 9000) * 0.6); if (same) { store.change(d => { lay(d, { ...r.route, ...Math.abs(r.route.km / old.km - 1) < 0.06 && { km: old.km }, date: r.route.date || old.date }); d.frame.runs = r.runs; }); edit(); lookAt({ style: false }); toast(tx('Your recording is on the map now.')); } else if (joins(r.route)) { store.change(d => { lay(d, r.route); d.frame.runs = r.runs; }); edit(); lookAt(); } else { state.fileTitle = r.title; if (!await begin({ route: r.route, title: r.title, runs: r.runs })) return; }
   if (r.runs.length) toast(tx('The same route {n} times: the frame lists every run.', { n: r.runs.length }), { action: tx('Change'), onaction: () => edit('text', 'runs') });
 }
 app.openFiles = openFiles; arrivals(app); app.measure = () => lookAt({ style: false });
@@ -190,7 +193,11 @@ app.fromMap = async ({ lines, changed, anew = false, area, turn, place, name = '
   // only other land asks for another way of drawing it, and only when nobody has chosen one by hand
   const now = spotOf(store.d), far = distM(old.center, now.center) > old.width / 2 || Math.abs(Math.log(now.width / old.width)) > Math.log(2); lookAt({ style: !one && !joined && far && store.d.style === store.first.style });
 };
-app.open = (d, part) => { halt(); const was = demo; demo = false; state.auto = false; state.kind = kindOf(d); state.plain = null; state.second = ''; state.fileTitle = ''; state.used = null; leave(); store.quiet = false; store.open(d, !was); edit(part); if (!part) panel.top(); };
+app.open = (d, part, ready = null) => { halt(); const was = demo; demo = false; state.auto = false; state.kind = kindOf(d); state.plain = null; state.second = ''; state.fileTitle = ''; state.used = null; leave(); $('poster')?.remove(); if (ready) $('over').before(el('img.poster', { id: 'poster', src: pictureOf(ready), alt: '' })); store.quiet = false; store.open(d, !was); if (ready) readies.set(store.first, ready); noted(ready); edit(part); panel.sync(); if (!part) panel.top(); };
+/** The ready map that the open one began as, with what its card says, or null. It stays one when somebody changes its texts, its colours or puts in the own recording. */
+const readies = new WeakMap(), noted = t => { try { if (t) sessionStorage.setItem('trailtile.ready', t.id); else sessionStorage.removeItem('trailtile.ready'); } catch { /* only until the page is loaded anew */ } }; app.readyOf = () => readies.get(store.first) || null;
+/** Opens a ready map: its picture is there at once, and the 3D map takes its place as soon as it is built. */
+app.openReady = async id => { const t = await readyMap(id).catch(() => null); if (!t) { toast(tx('This ready map did not load. Check your connection and try again.'), { bad: true }); return false; } app.open(mine(unpack(t.code)), narrow.matches ? 'ready' : undefined, t); return true; };
 app.example = id => { const e = EXAMPLES.find(q => q.id === id); if (e) app.open(mine(unpack(e.design))); return !!e; }; app.hung = code => app.open(mine(unpack(code)));
 
 // ------------------------------------------------------------------ working in the 3D view
@@ -311,9 +318,9 @@ const settled = () => new Promise(ok => { const t0 = performance.now(), f = () =
 
 /** #d=... a complete design (with &tab=... after a change of the language: then its numbers and double names follow the language too); #via=Place|Place&title=... a map described in words; #example=... */
 async function fromLink() {
-  const h = location.hash.slice(1); if (!h) return false; if (/^guide\b/.test(h)) { history.replaceState(history.state, '', location.pathname + location.search); if (h.length > 6) startWalk(app, h.slice(6)); else guideBox(app); return false; } if (/^find\b/.test(h)) { findRun(app, h.slice(5)); return false; } if (/^basket\b/.test(h)) { basketPage(app, h.slice(7)); return false; } const q = new URLSearchParams(h), no = () => { if (document.body.dataset.screen !== 'edit') history.replaceState(null, ''); return false; }; history.replaceState({ edit: true }, '', location.pathname + location.search);
+  const h = location.hash.slice(1); if (!h) return false; if (/^guide\b/.test(h)) { history.replaceState(history.state, '', location.pathname + location.search); if (h.length > 6) startWalk(app, h.slice(6)); else guideBox(app); return false; } if (/^find\b/.test(h)) { findRun(app, h.slice(5)); return false; } if (/^basket\b/.test(h)) { basketPage(app, h.slice(7)); return false; } if (/^popular\b/.test(h)) { history.replaceState(history.state, '', location.pathname + location.search); app.home(); app.popular(h.slice(8)); return false; } const q = new URLSearchParams(h), no = () => { if (document.body.dataset.screen !== 'edit') history.replaceState(null, ''); return false; }; history.replaceState({ edit: true }, '', location.pathname + location.search);
   if (q.get('d')) { try { const d = unpack(q.get('d')), tab = q.get('tab') in OLD || app.partName(q.get('tab')) ? q.get('tab') : ''; app.open(tab ? mine(d) : d, tab); return true; } catch { toast(tx('This link is incomplete, so the map could not be opened.'), { bad: true }); return no(); } }
-  if (q.get('example')) return app.example(q.get('example')) || no();
+  if (q.get('example')) return app.example(q.get('example')) || no(); if (q.get('ready')) return await app.openReady(q.get('ready')) || no();
   if (['via', 'place', 'trail', 'line'].some(k => q.has(k))) { try { await app.make(Object.fromEntries(q)); return true; } catch (e) { toast(said(e.message), { bad: true }); app.home(); return no(); } }
   return no();
 }
@@ -321,7 +328,7 @@ bar();
 /** Somebody loads the page anew while a map is open: it is still open afterwards. Not when it never got ready the last time, so that nobody is caught in a map that breaks the page. */
 function goOn() {
   if (location.hash || !history.state?.edit) return false; const d = lastDesign(); let stuck = true; try { stuck = !!sessionStorage.getItem('trailtile.opening'); sessionStorage.setItem('trailtile.opening', '1'); } catch { /* no such store: the start page */ }
-  if (!d || stuck) { history.replaceState(null, ''); try { sessionStorage.removeItem('trailtile.opening'); } catch { /* it stays */ } return false; } app.open(d, narrow.matches ? undefined : history.state.part); return true;
+  if (!d || stuck) { history.replaceState(null, ''); try { sessionStorage.removeItem('trailtile.opening'); } catch { /* it stays */ } return false; } let id = ''; try { id = sessionStorage.getItem('trailtile.ready') || ''; } catch { /* nothing is kept */ } app.open(d, narrow.matches ? undefined : history.state.part); if (id) readyMap(id).then(t => { if (!t || app.readyOf()) return; readies.set(store.first, t); noted(t); panel.sync(); }).catch(() => {}); return true;
 }
 (async () => {
   if (!await fromLink() && !goOn() && demo) store.quiet = true;

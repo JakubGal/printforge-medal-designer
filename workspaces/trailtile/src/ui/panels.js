@@ -22,9 +22,11 @@ export class Panel {
       this.body.append(this.rooms[id]); this.rail.append(this.tabs[id]);
     }
     this.price = el('div.price.tally'); this.by = el('i.by', { hidden: true }); this.go = putButton(app);
-    box.append(this.search(), this.rail, this.body, el('div.foot', this.price, el('div.go-on', this.go, el('button.link', { type: 'button', onclick: () => this.show('get', 'files') }, tx('or print it yourself, free'))))); box.dataset.open = ''; this.fresh(); this.spy();
+    box.append(this.search(), this.rail, this.body, el('div.foot', this.price, el('div.go-on', this.go, el('button.link', { type: 'button', onclick: () => this.show('get', 'files') }, tx('or print it yourself, free'))))); box.dataset.open = ''; this.tidy(); this.fresh(); this.spy();
     narrow.addEventListener('change', () => { if (narrow.matches && this.sheet) { this.sheet = this.part; for (const k in this.rooms) this.rooms[k].classList.toggle('open', k === this.part); } box.dataset.open = narrow.matches ? this.sheet || '' : ''; if (!narrow.matches && this.part) this.rooms[this.part].scrollIntoView({ block: 'start' }); });
   }
+  /** The first part is only there for a map that began as a ready one. */
+  tidy() { const no = !this.app.readyOf(); this.rooms.ready.hidden = this.tabs.ready.hidden = no; if (no && this.part === 'ready') { if (this.sheet === 'ready') this.close(); this.part = ''; } }
   /** Runs when the engine has news, such as other names, prices or places. */
   when(fn) { this.news.push(fn); }
   /** Whether somebody can see this part now. */
@@ -33,7 +35,7 @@ export class Panel {
   // ---------------------------------------------------------------- moving around
   /** Leads to a part, and to one thing in it: an id, an element, or a function that gives one. */
   show(id, field) {
-    const room = this.rooms[id] || this.rooms[id = PARTS[0][0]]; this.quit?.(); this.app.partShown?.(id);
+    this.tidy(); if (!this.rooms[id] || this.rooms[id].hidden) id = this.rooms.ready.hidden ? 'style' : 'ready'; const room = this.rooms[id]; this.quit?.(); this.app.partShown?.(id);
     if (narrow.matches) { this.box.dataset.open = this.sheet = id; this.body.scrollTop = 0; if (history.state?.part !== id) history[history.state?.part ? 'replaceState' : 'pushState']({ edit: true, part: id }, ''); for (const k in this.rooms) this.rooms[k].classList.toggle('open', k === id); }
     this.mark(id); const f = typeof field === 'string' ? document.getElementById(field) : typeof field === 'function' ? field() : field;
     if (!f) { this.going = id; if (!narrow.matches) this.body.scrollTo({ top: room.offsetTop - this.body.offsetTop, behavior: calm.matches ? 'auto' : 'smooth' }); clearTimeout(this.gone); this.gone = setTimeout(() => { this.going = ''; }, 900); return; }
@@ -47,7 +49,7 @@ export class Panel {
   close() { this.box.dataset.open = this.sheet = ''; this.app.partShown?.(''); const t = this.tabs[this.part]; t?.scrollIntoView({ block: 'nearest' }); }
   mark(id) { if (this.part === id) return; this.part = id; for (const k in this.tabs) { const on = k === id; if (on) this.tabs[k].setAttribute('aria-current', 'true'); else this.tabs[k].removeAttribute('aria-current'); } if (!narrow.matches) { const t = this.tabs[id], r = this.rail; if (t.offsetTop < r.scrollTop || t.offsetTop + t.offsetHeight > r.scrollTop + r.clientHeight) r.scrollTo({ top: t.offsetTop - r.clientHeight / 2 }); } }
   /** The index follows the page while somebody scrolls. */
-  spy() { if (this.going || narrow.matches) return; const top = this.body.scrollTop + this.body.offsetTop + Math.min(140, this.body.clientHeight * 0.25); let now = PARTS[0][0]; for (const [id] of PARTS) if (this.rooms[id].offsetTop <= top) now = id; this.mark(now); }
+  spy() { if (this.going || narrow.matches) return; const top = this.body.scrollTop + this.body.offsetTop + Math.min(140, this.body.clientHeight * 0.25); let now = ''; for (const [id] of PARTS) if (!this.rooms[id].hidden && (!now || this.rooms[id].offsetTop <= top)) now = id; this.mark(now); }
 
   // ---------------------------------------------------------------- finding a setting by its name
   search() {
@@ -66,6 +68,7 @@ export class Panel {
   /** All settings that this map has now, with the names people see and other words for them. */
   everything() {
     const out = []; for (const [id, label, ico, words] of PARTS) {
+      if (this.rooms[id].hidden) continue;
       out.push({ id, ico, label, where: words, text: fold(label), more: fold(words) }); const seen = new Set([label]);
       for (const e of this.rooms[id].querySelectorAll(FOUND)) { if (e.closest('[hidden], .name-list, .found, .ideas, .no-find')) continue; const t = nameIn(e), of = e.matches('.opt') ? e.parentElement.getAttribute('aria-label') : ''; if (!t || seen.has(t) || t.length > 60 || /^[\d\s.,]+$/.test(t)) continue; seen.add(t); out.push({ id, ico, label: t, where: of && of !== label ? `${label}, ${of}` : label, text: fold(t), more: fold([e.dataset.find, e.parentElement.dataset.find, of].filter(Boolean).join(' ')), e }); }
     } return out;
@@ -73,7 +76,7 @@ export class Panel {
 
   // ---------------------------------------------------------------- what changes
   /** Called after every change of the design. */
-  sync() { this.steady(() => { this.c.sync(); this.foot(); }); }
+  sync() { const { ready } = this.rooms, was = ready.hidden; this.tidy(); this.steady(() => { this.c.sync(); this.foot(); }); if (was !== ready.hidden) this.spy(); }
   /** Called when the engine has news. */
   fresh() { this.steady(() => { for (const f of this.news) f(); this.c.sync(); this.foot(); }); }
   /** What somebody looks at stays where it is, also when a part above it grows or shrinks: first the thing that is being used (a pressed button has no focus in Safari), else the first one in view. */

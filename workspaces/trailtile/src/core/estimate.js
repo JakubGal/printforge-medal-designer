@@ -78,10 +78,12 @@ const SAME = 0.56;
 const CLOSER = 1.1;
 /** What a town needs more once it is large enough for real houses with their roofs, gardens and paths. */
 const JUMP = { changes: 1.75, waste: 1.95, hollow: 1.1 };
+/** What a map costs of which the hours, the grams and the number of colours are known. */
+export const cost = (e, config, detail = 'fine') => { const c = config.price[detail]; return Math.max(c.atLeast, Math.ceil(c.base + e.grams * c.perGram + e.hours * c.perHour + e.colours * c.perColour)); };
 function price(m, config, detail) {
-  const c = config.price[detail], own = detail === 'standard' && m.near ? NEAR : T[detail], k = m.large ? large(own) : own, solid = m.solid / 1000, hollow = m.hollow / 1000, waste = m.waste / 1000;
+  const own = detail === 'standard' && m.near ? NEAR : T[detail], k = m.large ? large(own) : own, solid = m.solid / 1000, hollow = m.hollow / 1000, waste = m.waste / 1000;
   const grams = solid * 1.24 + hollow * k.fill + waste * 1.2 + m.changes * k.tower, hours = 0.12 + solid * k.solid + hollow * k.hollow + m.edge / 1000 * k.edge + m.changes * k.change + waste * k.flush;
-  return { ...m, detail, hours, grams, price: Math.max(c.atLeast, Math.ceil(c.base + grams * c.perGram + hours * c.perHour + m.colours * c.perColour)) };
+  return { ...m, detail, hours, grams, price: cost({ hours, grams, colours: m.colours }, config, detail) };
 }
 
 /** In how many columns and rows a map of w x h mm is cut for the plate of a resin printer, as few pieces as possible. */

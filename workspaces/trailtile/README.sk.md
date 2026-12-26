@@ -16,6 +16,7 @@ Je to statická stránka: nepotrebuje program na serveri, databázu, účet ani 
 ## Čo stránka dokáže
 
 - **Trasa:** nahrajte beh (GPX, FIT, TCX, KML, KMZ, GeoJSON alebo ZIP s takým súborom), nakreslite trasu po skutočných cestách, vyberte značenú trasu alebo ukážte miesto bez trasy. Vzdialenosť, prevýšenie, čas a dátum sú zo súboru a dajú sa prepísať, napríklad na oficiálnych 42,195 km maratónu. Štart a cieľ sa dajú skryť, na mape aj v každom odkaze na ňu.
+- **Hotové mapy:** okolo 500 dokončených máp známych behov, túr, ľahkých výletov, diaľkových trás a stavieb na Slovensku, v Česku, Poľsku, Maďarsku, Rakúsku, Nemecku a vo svete. Úvodná stránka ukáže najprv tie z krajiny návštevníka, na polohu sa nepýta, a ostatné krajiny sú na jedno kliknutie. Otvorte si jednu, dopíšte meno, čas a dátum a môžete ju objednať. Namiesto nakreslenej čiary sa dá vložiť aj vlastný záznam toho istého behu.
 - **Nemáte súbor?** Vyberte svoju aplikáciu alebo hodinky. Stránka otvorí správne miesto na ich webe a ukáže, kam kliknúť. Pozná ich 21, napríklad Strava, Garmin Connect, Polar, Suunto, COROS, Apple Watch a Samsung Health. Prihlasujete sa priamo u nich, táto stránka vaše heslo nikdy nevidí.
 - **Vzhľad:** 16 hotových vzhľadov a 30 paliet, ktoré vidíte priamo na svojej mape, päť spôsobov, ako nakresliť krajinu (hory, mesto, vrstvy, origami, iba čiara), a každá farba aj samostatne. V prírodných farbách sú vrcholy biele iba tam, kde býva sneh, a púšť začína v červených skalách a piesku.
 - **Budovy:** kliknite na ktorúkoľvek budovu alebo si ju nájdite podľa názvu či adresy a dajte jej vlastnú farbu a názov, zväčšite ju alebo ju vynechajte. Mapa pamiatok to pri známych stavbách urobí sama. Mapa môže ukázať aj jediný dom, najmenej 10 metrov na šírku; domy majú vtedy strechy, okná a komíny a okolo nich sú stromy, schody a múry.
@@ -122,6 +123,7 @@ Všetky sú zadarmo a nepotrebujú kľúč. Prevádzkujú ich dobrovoľníci ale
 | Vyhľadávanie | [Photon](https://photon.komoot.io) | [Nominatim](https://nominatim.org), iba celé názvy |
 | Obrys štátu, regiónu alebo národného parku | [Nominatim](https://nominatim.org), pre každé územie jedna otázka | mapa bez hranice |
 | Krajina, v ktorej mapa leží, kvôli návrhu vlajky | [Nominatim](https://nominatim.org), dostane iba zaokrúhlenú polohu | vyberte vlajku zo zoznamu |
+| Krajina návštevníka, aby najprv videl jej hotové mapy | [OpenFreeMap](https://openfreemap.org), v odpovedi uvádza, z ktorej krajiny prišla otázka | hodiny a jazyky prehliadača |
 | Trasy po cestách | [Valhalla](https://valhalla.openstreetmap.de) | [BRouter](https://brouter.de), potom [OSRM](https://project-osrm.org) |
 | Značené trasy | [Waymarked Trails](https://hiking.waymarkedtrails.org) | nakreslite trasu ručne |
 | Skutočné 3D modely známych budov | [3D Model Repository](https://3dmr.eu), [Objaverse](https://huggingface.co/datasets/allenai/objaverse) na Hugging Face, [Wikimedia Commons](https://commons.wikimedia.org) | budova vznikne z mapy |
@@ -145,6 +147,14 @@ Stránka sa otvorí po slovensky, ak je v galérii PrintForge zvolená slovenči
 
 Všetky slovenské texty sú v súbore [`src/lang/sk.js`](src/lang/sk.js): vľavo anglický text, vpravo slovenský. Ak vám nejaké slovo nesedí, prepíšte ho tam. Keď pribudne nový anglický text, `node test/lang.mjs` ukáže, čo treba preložiť.
 
+## Hotové mapy
+
+Sú v priečinku `assets/ready`: pre každú krajinu zoznam s textami na kartách (`sk.json`), zoznam s návrhmi (`sk-maps.json`) a priečinok s obrázkami. Návrh je ten istý text, ktorý je v odkaze na mapu za `#d=`. Stačí teda mapu dokončiť v editore, skopírovať jej odkaz a tento text vložiť do zoznamu. Poradie v zozname je aj poradím na stránke. Krajiny a počty máp sú v súbore [`src/ui/lands.js`](src/ui/lands.js) a `node test/ready.mjs` povie, či niečo nechýba.
+
+Odkaz zakončený na `#popular=cz` otvorí mapy jednej krajiny, `#ready=sk-rysy` otvorí jednu mapu.
+
+Turistické trasy sú z OpenStreetMap. Trate pretekov idú ulicu po ulici podľa toho, čo zverejnili organizátori, preto sa môžu v niektorom rohu líšiť, a trať sa môže z roka na rok zmeniť. Názvy pretekov patria ich organizátorom. Skôr než začnete mapy s takým názvom predávať, opýtajte sa organizátora, či ho môžete použiť.
+
 ## Prehliadky priamo na stránke
 
 **Ako to funguje** na úvodnej stránke aj pri úprave mapy ponúka prehliadky na skutočnej stránke: rámik ukáže, o čo ide, malá karta povie, na čo to je, a vy to stlačíte sami alebo to necháte na stránku. **Ako vznikla** pod každou ukážkou urobí to isté pre danú mapu, od behu alebo miesta až po hotový kus. Odkaz zakončený na `#guide` otvorí okno s ponukou, `#guide=ultra` spustí jednu z prehliadok a `#guide=tatry` ukáže, ako vznikla táto ukážka.
@@ -160,7 +170,7 @@ Prehliadky sú v súbore [`src/ui/tours.js`](src/ui/tours.js). S ukážkami nie 
 | `src/ui` | úprava mapy, mapa a 3D pohľad |
 | `src/lang` | slovenské texty a slovenské názvy miest |
 | `mcp` | server pre Claude a dva súbory, ktoré z neho vznikajú: rozšírenie a balík pre `npx` |
-| `assets`, `vendor` | písma, obrázky príkladov, nahrané behy na vyskúšanie a knižnice iných autorov |
+| `assets`, `vendor` | písma, obrázky príkladov, hotové mapy, nahrané behy na vyskúšanie a knižnice iných autorov |
 | `scripts` | miestny server, skripty, ktoré vytvárajú `llms.txt`, súbory pre Claude, písma a zoznam slovenských názvov |
 | `test` | testy a súbory s behmi na skúšku |
 

@@ -16,6 +16,7 @@ It is a static website: no server program, no database, no account, no key. The 
 ## What it can do
 
 - **Route:** upload a run (GPX, FIT, TCX, KML, KMZ, GeoJSON, or a zip with such a file), draw a route that follows paths, pick a marked trail, or show a place without a route. Distance, climb, time and date come from the file and can be typed over, for example with the official 42.195 km of a marathon. The start and finish can be hidden, on the map and in every link to it.
+- **Ready maps:** about 500 finished maps of well-known races, hikes, easy walks, long trails and buildings in Slovakia, Czechia, Poland, Hungary, Austria, Germany and around the world. The start page shows those of the visitor's own country first, without asking for a position, and every other country is one click away. Open one, write your name, time and date, and it is ready to order. Your own recording of the same run can take the place of the drawn line.
 - **No file yet?** Choose your app or watch, and the site opens the right page there and shows where to click. It knows 21 of them, among them Strava, Garmin Connect, Polar, Suunto, COROS, Apple Watch and Samsung Health. You sign in on their own pages; this site never sees your password.
 - **Look:** 16 ready looks and 30 palettes, shown on your own map, five ways to draw the land (mountains, city, layers, facets, just the line), and every colour on its own. In natural colours the tops are white only where there is snow, and a desert begins in red rock and sand.
 - **Buildings:** click any building, or find it by its name or address, to give it its own colour and name, make it bigger or leave it out. A tourist map does this by itself for the buildings people know. A map can be as small as one house, down to 10 metres across; then the houses get their roofs, windows and chimneys, and trees, stairs and walls stand around them.
@@ -124,6 +125,7 @@ All of them are free and need no key. They are run by volunteers or small compan
 | Search | [Photon](https://photon.komoot.io) | [Nominatim](https://nominatim.org), for complete names |
 | The outline of a country, a region or a national park | [Nominatim](https://nominatim.org), asked once for each | the map without its border |
 | Which country a map lies in, to suggest its flag | [Nominatim](https://nominatim.org), asked with a rounded position | pick the flag from the list |
+| Which country a visitor is in, to show its ready maps first | [OpenFreeMap](https://openfreemap.org), whose answer names the country it was called from | the clock and the languages of the browser |
 | Routes along paths | [Valhalla](https://valhalla.openstreetmap.de) | [BRouter](https://brouter.de), then [OSRM](https://project-osrm.org) |
 | Marked trails | [Waymarked Trails](https://hiking.waymarkedtrails.org) | draw the route by hand |
 | Real 3D models of famous buildings | [3D Model Repository](https://3dmr.eu), [Objaverse](https://huggingface.co/datasets/allenai/objaverse) on Hugging Face, [Wikimedia Commons](https://commons.wikimedia.org) | the building is made from the map |
@@ -147,6 +149,14 @@ The page opens in Slovak when Slovak or Czech is chosen in the PrintForge galler
 
 All Slovak texts are in [`src/lang/sk.js`](src/lang/sk.js): the English text on the left, the Slovak one on the right. `node test/lang.mjs` shows every text that has no translation yet. For another language, copy that file, for example to `de.js`, translate the right side and add the language to `LANGS` in [`src/ui/lang.js`](src/ui/lang.js). The switch in the bar goes back and forth between two languages, so a third one also needs a small menu there.
 
+## The ready maps
+
+They are in `assets/ready`: for every country a list with what stands on the cards (`sk.json`), a list with the designs (`sk-maps.json`) and a folder with the pictures. A design is the same text that stands behind `#d=` in a link to a map. So finish a map in the editor, copy its link and put that text into the list. The order of the list is the order on the page. [`src/ui/lands.js`](src/ui/lands.js) holds the countries and the number of maps in each, and `node test/ready.mjs` says whether something is missing.
+
+A link that ends in `#popular=cz` opens the maps of a country, `#ready=sk-rysy` opens one map.
+
+Trails come from OpenStreetMap. Courses of races follow what the organisers have published, street by street, so a corner can be off, and a course can change from year to year. The names of races belong to their organisers. Before you sell maps with such a name, ask the organiser whether you may use it.
+
 ## The guided walks
 
 **How it works**, on the start page and in the editor, offers walks through the real page: a ring shows the control, a small card says what it is for, and you press it yourself or let the page do it. **How it was made** below every example does the same for that map, from the run or the place to the finished piece. A link that ends in `#guide` opens the window, `#guide=ultra` starts one of its walks, and `#guide=tatry` shows how that example was made.
@@ -162,7 +172,7 @@ The walks are in [`src/ui/tours.js`](src/ui/tours.js). The examples need no work
 | `src/ui` | the editor, the map and the 3D view |
 | `src/lang` | the Slovak texts and the Slovak names of places |
 | `mcp` | the server for Claude and the two files made from it: the extension and the package for `npx` |
-| `assets`, `vendor` | letters, example pictures, recorded runs to try, and libraries made by others |
+| `assets`, `vendor` | letters, example pictures, the ready maps, recorded runs to try, and libraries made by others |
 | `scripts` | local server, the scripts that build `llms.txt`, the files for Claude, the letter files and the list of Slovak names |
 | `test` | tests and example run files |
 

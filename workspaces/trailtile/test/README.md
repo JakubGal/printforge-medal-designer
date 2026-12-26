@@ -17,6 +17,7 @@
 | `names.mjs` | names on real maps: none covers the run, another name or a known building, and switching one off, moving it or adding one leaves the others in their places |
 | `spools.mjs` | a map made only of the filaments that somebody has, and a map that is made to fit somebody's printer |
 | `basket.mjs` | the basket: it survives every kind of rubbish in the browser's memory, its links and orders keep a hidden start hidden, and an email never gets too long. `basketpage.js` measures its page in a browser |
+| `ready.mjs` | the ready maps of every country: at least 50 runs, hikes and walks and 10 buildings, each with its texts in both languages, a picture, a sensible price and a design that opens, and which country a visitor gets when the server, the clock or nothing at all answers |
 | `tour.mjs` | the walks through the page: every example is made step by step, and everything a walk points at still exists |
 | `lang.mjs` | the Slovak version: no text is missing, left over or there twice, every value stays in its sentence, and the search finds places by their Slovak names |
 | `first.mjs` | the first picture of a new map: a town with its houses and not its district, a peak with its valleys, a whole island, a run in a city or in the hills; that a slow server never holds it up; white tops only where there is snow, and which places are a desert; and that a ready look never touches what somebody typed |

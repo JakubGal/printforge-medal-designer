@@ -135,6 +135,8 @@ const TINTS = {
   flagRed: ['Red of the flag', '#e63328', [14, 38], 0.15, 1, 0.45, 0.68], flagMaroon: ['Dark red of the flag', '#a82a32', [10, 32], 0.11, 0.19, 0.3, 0.52], flagOrange: ['Orange of the flag', '#ff6a13', [40, 62], 0.15, 1, 0.62, 0.78],
   flagYellow: ['Yellow of the flag', '#f7c331', [78, 104], 0.125, 1, 0.78, 0.95], flagGreen: ['Green of the flag', '#058c6d', [138, 172], 0.095, 1, 0.42, 0.68], flagBlue: ['Blue of the flag', '#1d50a2', [240, 272], 0.095, 1, 0.28, 0.68], flagSky: ['Light blue of the flag', '#7db1dc', [215, 255], 0.07, 0.15, 0.68, 0.86],
 };
+/** The ink of every colour of a flag, for a small flag on the page. */
+export const FLAG_INK = Object.fromEntries(Object.entries(TINTS).map(([k, v]) => [k[4].toLowerCase() + k.slice(5), v[1]]));
 export const FLAG_ROLES = Object.fromEntries(Object.entries(TINTS).map(([k, v]) => [k, v[0]]));
 const roleOf = c => 'flag' + c[0].toUpperCase() + c.slice(1), memo = new Map();
 /** The colours of flags in a palette: the palette's own filament where it has the right colour, else one of their own. */

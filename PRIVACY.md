@@ -20,17 +20,18 @@ automatically move between localhost, a preview hostname, and the final domain.
 ## Trailtile and public map services
 
 Trailtile reads the file of a run in the visitor's browser and does not send it
-anywhere. The current map and the chosen language are kept in localStorage. A
-link that a visitor shares contains the route and the texts of the map. What the
-visitor hid around the start and the finish is not in it. The data stands after
-the `#`, so browsers do not send it to the web server.
+anywhere. The current map, the chosen language, and a country that the visitor
+picks for the ready maps are kept in localStorage. A link that a visitor shares
+contains the route and the texts of the map. What the visitor hid around the
+start and the finish is not in it. The data stands after the `#`, so browsers do
+not send it to the web server.
 
 To draw a real place, the browser asks public services directly. Each of them
 sees the visitor's IP address, the address of the PrintForge site, and this:
 
 | Service | What it is asked |
 | --- | --- |
-| OpenFreeMap, Mapterhorn, Terrain Tiles on Amazon S3 | the map and the heights of the area that is shown |
+| OpenFreeMap, Mapterhorn, Terrain Tiles on Amazon S3 | the map and the heights of the area that is shown; OpenFreeMap also answers which country the request came from, so that the start page can open with the ready maps of that country |
 | Photon, Nominatim | the words typed into the search, with the rough position of the map; Nominatim also tells the country of a rounded position, to suggest a flag |
 | Valhalla, BRouter, OSRM | the points of a route that is drawn on the map, so that it can follow real paths |
 | Waymarked Trails | the area or the name for which marked trails are looked up |

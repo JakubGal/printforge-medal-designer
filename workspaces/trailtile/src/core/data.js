@@ -23,7 +23,7 @@ export async function get(url, { tries = 3, timeout = 15000, as = 'bytes', signa
     try {
       const res = await fetch(url, { headers, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout) });
       if (res.status === 404 || res.status === 204) return null;
-      if (!res.ok) throw Object.assign(new Error(`${new URL(url).host} answered ${res.status}`), { busy: res.status === 429 || res.status === 503 });
+      if (!res.ok) throw Object.assign(new Error(`${new URL(url).host} answered ${res.status}`), { busy: res.status === 429 || res.status === 503, status: res.status });
       return as === 'json' ? await res.json() : new Uint8Array(await res.arrayBuffer());
     } catch (e) { if (signal?.aborted) throw e; err = e; if (i < tries - 1) await sleep((e.busy ? 1200 : 300) * 2 ** i); }
   }
@@ -267,14 +267,15 @@ const ROUTERS = [
   async (a, b, o) => (await get(`https://brouter.de/brouter?lonlats=${a[0].toFixed(6)},${a[1].toFixed(6)}%7C${b[0].toFixed(6)},${b[1].toFixed(6)}&profile=trekking&alternativeidx=0&format=geojson`, o))?.features?.[0]?.geometry?.coordinates.map(c => c.slice(0, 2)),
   async (a, b, o) => (await get(`https://routing.openstreetmap.de/routed-foot/route/v1/foot/${a[0].toFixed(6)},${a[1].toFixed(6)};${b[0].toFixed(6)},${b[1].toFixed(6)}?overview=full&geometries=geojson`, o))?.routes?.[0]?.geometry?.coordinates,
 ];
-/** One leg along real paths. A router that starts somewhere else or takes a huge detour is not believed. */
+/** One leg along real paths. A router that starts somewhere else or takes a huge detour is not believed. One that does not answer is left alone for some minutes, so nobody waits for it at every leg. */
+const resting = new Map(), rests = ask => (resting.get(ask) || 0) > Date.now();
 export async function leg(a, b, { signal } = {}) {
   const d = distM(a, b), [from, to] = [a, b].map(p => [lonIn(p[0]), p[1]]); if (d < 15 || d > 80000) return straight([a, b]);      // beside 180° the flat map says 180.1, which no router knows
-  for (const ask of ROUTERS) {
+  for (const ask of ROUTERS.some(r => !rests(r)) ? ROUTERS.filter(r => !rests(r)) : ROUTERS) {
     try {
       const l = await ask(from, to, { as: 'json', tries: 1, timeout: 8000, signal }), near = Math.max(80, d * 0.12);
       if (l?.length > 1 && distM(l[0], a) < near && distM(l.at(-1), b) < near && lengthOf(l) < d * 4 + 1500) return { line: onward([l])[0], snapped: true };
-    } catch (e) { if (signal?.aborted) throw e; }
+    } catch (e) { if (signal?.aborted) throw e; if (!e.status || e.busy) resting.set(ask, Date.now() + (e.status ? 60000 : 300000)); }
   }
   return straight([a, b]);
 }

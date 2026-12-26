@@ -8,6 +8,7 @@ const jobs = [
   ['private'],
   ['lang'],
   ['basket'],
+  ['ready'],
   ['finished'], ['placing'],
   ['prices'],
   ['sizes'],
