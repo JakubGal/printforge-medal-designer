@@ -57,13 +57,13 @@ export const minCap = (font, s, minW) => Math.max(0, ...[...s].filter(c => c.tri
 
 /**
  * Sets one line of text. Letters are spaced until neighbours are minW apart; accents are thickened and lifted.
- * Returns {width, top, bottom, letters: [{ch, x, w, rings}]} with the baseline at y = 0 and the left edge at x = 0.
+ * Returns {width, top, bottom, letters: [{ch, x, w, rings, word}]} with the baseline at y = 0 and the left edge at x = 0. `word` tells which letters belong together.
  */
 export function setLine(font, s, cap, minW, track = 0) {
-  let pen = 0; const letters = [];
+  let pen = 0, word = 0; const letters = [];
   for (const ch of printable(font, s)) {
     const g = shape(font, ch);
-    if (!g.body.length) { pen += g.a * cap + track; letters.push(null); continue; }
+    if (!g.body.length) { pen += g.a * cap + track; letters.push(null); word++; continue; }
     const body = scale(g.body, cap); let extra = 0; const marks = [], holes = [];
     for (const mark of g.marks) {
       let m = scale([mark], cap)[0]; const t = thickness(m);
@@ -81,18 +81,18 @@ export function setLine(font, s, cap, minW, track = 0) {
     if (marks.length === 2) for (let i = 0; i < 10; i++) { const d = gapOf([marks[0]], [marks[1]]); if (d >= minW) break; const h = (minW - d) / 2 + 0.01, l = box([marks[0]])[0] < box([marks[1]])[0] ? 0 : 1; marks[l] = move([marks[l]], -h, 0)[0]; marks[1 - l] = move([marks[1 - l]], h, 0)[0]; }
     let rings = move(body.concat(marks, holes.map(([i, r]) => { const b = box([marks[i]]); return circle((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, r).reverse(); })), pen, 0);
     for (const o of letters.slice(-2)) if (o) for (let i = 0; i < 24; i++) { const d = gapOf(o.rings, rings); if (d >= minW) break; const h = minW - d + 0.02; rings = move(rings, h, 0); pen += h; }
-    letters.push({ ch, rings }); pen += g.a * cap + extra + track;
+    letters.push({ ch, rings, word }); pen += g.a * cap + extra + track;
   }
   const out = letters.filter(Boolean); if (!out.length) return { width: 0, top: cap, bottom: 0, cap, letters: [] };
   const b = box(out.flatMap(l => l.rings));
-  return { width: b[2] - b[0], top: b[3], bottom: Math.min(0, b[1]), cap, letters: out.map(l => { const r = move(l.rings, -b[0], 0), q = box(r); return { ch: l.ch, x: q[0], w: q[2] - q[0], rings: r }; }) };
+  return { width: b[2] - b[0], top: b[3], bottom: Math.min(0, b[1]), cap, letters: out.map(l => { const r = move(l.rings, -b[0], 0), q = box(r); return { ch: l.ch, x: q[0], w: q[2] - q[0], rings: r, word: l.word }; }) };
 }
 
 /** Lines set below each other and centred: a block that is used like a single line. */
 export function stack(L, minW) {
   const width = Math.max(...L.map(l => l.width)), rows = []; let y = 0;
   for (let i = L.length - 1; i >= 0; i--) {
-    const l = L[i], dx = (width - l.width) / 2, up = y; rows.unshift(l.letters.map(q => ({ ...q, x: q.x + dx, rings: move(q.rings, dx, up) })));
+    const l = L[i], dx = (width - l.width) / 2, up = y; rows.unshift(l.letters.map(q => ({ ...q, x: q.x + dx, word: `${i}/${q.word}`, rings: move(q.rings, dx, up) })));
     y += l.cap; if (i) y += Math.max(minW * 1.6, l.cap * 0.55, l.top - l.cap - L[i - 1].bottom + minW);      // accents of the lower line and tails of the upper one stay apart
   }
   return { width, height: y, cap: L[0].cap, top: y + L[0].top - L[0].cap, bottom: L.at(-1).bottom, letters: rows.flat() };

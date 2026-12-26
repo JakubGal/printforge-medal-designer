@@ -16,7 +16,7 @@ const WORKSPACE_COPY = Object.freeze({
   en: Object.freeze({
     trailtile: Object.freeze({
       name: 'Trailtile', category: 'Runs & places',
-      description: 'Turn a run, a hike, or a city into a 3D map for the wall. Upload the file from your watch or draw a route, choose colors and a frame, and see every detail that will print.',
+      description: 'Turn a run, a hike, a city, or a single building into a 3D map for the wall. Upload the file from your watch or draw a route, choose colors and a frame, and see every detail that will print.',
       action: 'Open studio', capabilities: Object.freeze(['GPX · FIT · TCX import', 'Mountains & city buildings', '3MF · STL']),
     }),
     voronoi: Object.freeze({
@@ -44,7 +44,7 @@ const WORKSPACE_COPY = Object.freeze({
   sk: Object.freeze({
     trailtile: Object.freeze({
       name: 'Trailtile', category: 'Behy a miesta',
-      description: 'Premeňte beh, túru alebo mesto na 3D mapu na stenu. Nahrajte súbor z hodiniek alebo nakreslite trasu, vyberte farby a rám a pozrite si každý detail, ktorý sa vytlačí.',
+      description: 'Premeňte beh, túru, mesto alebo jedinú budovu na 3D mapu na stenu. Nahrajte súbor z hodiniek alebo nakreslite trasu, vyberte farby a rám a pozrite si každý detail, ktorý sa vytlačí.',
       action: 'Otvoriť štúdio', capabilities: Object.freeze(['Import GPX · FIT · TCX', 'Hory aj mestá s budovami', '3MF · STL']),
     }),
     voronoi: Object.freeze({
@@ -72,7 +72,7 @@ const WORKSPACE_COPY = Object.freeze({
   cs: Object.freeze({
     trailtile: Object.freeze({
       name: 'Trailtile', category: 'Běhy a místa',
-      description: 'Proměňte běh, túru nebo město ve 3D mapu na zeď. Nahrajte soubor z hodinek nebo nakreslete trasu, vyberte barvy a rám a prohlédněte si každý detail, který se vytiskne.',
+      description: 'Proměňte běh, túru, město nebo jedinou budovu ve 3D mapu na zeď. Nahrajte soubor z hodinek nebo nakreslete trasu, vyberte barvy a rám a prohlédněte si každý detail, který se vytiskne.',
       action: 'Otevřít studio', capabilities: Object.freeze(['Import GPX · FIT · TCX', 'Hory i města s budovami', '3MF · STL']),
     }),
     voronoi: Object.freeze({
@@ -100,7 +100,7 @@ const WORKSPACE_COPY = Object.freeze({
   de: Object.freeze({
     trailtile: Object.freeze({
       name: 'Trailtile', category: 'Läufe und Orte',
-      description: 'Machen Sie aus einem Lauf, einer Wanderung oder einer Stadt eine 3D-Karte für die Wand. Laden Sie die Datei Ihrer Uhr hoch oder zeichnen Sie eine Route, wählen Sie Farben und Rahmen und sehen Sie jedes Detail, das gedruckt wird.',
+      description: 'Machen Sie aus einem Lauf, einer Wanderung, einer Stadt oder einem einzelnen Gebäude eine 3D-Karte für die Wand. Laden Sie die Datei Ihrer Uhr hoch oder zeichnen Sie eine Route, wählen Sie Farben und Rahmen und sehen Sie jedes Detail, das gedruckt wird.',
       action: 'Studio öffnen', capabilities: Object.freeze(['Import von GPX · FIT · TCX', 'Berge und Städte mit Gebäuden', '3MF · STL']),
     }),
     voronoi: Object.freeze({
@@ -128,7 +128,7 @@ const WORKSPACE_COPY = Object.freeze({
   pl: Object.freeze({
     trailtile: Object.freeze({
       name: 'Trailtile', category: 'Biegi i miejsca',
-      description: 'Zamień bieg, wędrówkę lub miasto w mapę 3D na ścianę. Wczytaj plik z zegarka albo narysuj trasę, wybierz kolory i ramkę i zobacz każdy szczegół, który zostanie wydrukowany.',
+      description: 'Zamień bieg, wędrówkę, miasto lub pojedynczy budynek w mapę 3D na ścianę. Wczytaj plik z zegarka albo narysuj trasę, wybierz kolory i ramkę i zobacz każdy szczegół, który zostanie wydrukowany.',
       action: 'Otwórz studio', capabilities: Object.freeze(['Import GPX · FIT · TCX', 'Góry i miasta z budynkami', '3MF · STL']),
     }),
     voronoi: Object.freeze({

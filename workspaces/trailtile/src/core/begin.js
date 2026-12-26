@@ -2,9 +2,14 @@
 import { packRoute, profile, statsOf, lineLength, fmtTime, fmtDate } from './route.js';
 import { distM } from './geo.js';
 
-const DULL = /^((early|morning|lunch|afternoon|evening|night|trail|long|easy|tempo|recovery|run|running|jog|jogging|walk|walking|hike|hiking|activity|workout|track|route|untitled|unnamed|course|my|new|exported?|garmin|strava|beh|behanie|běh|ran(n[ýáé]|ní)|(do|po)poludňajš(í|ia|ie)|(do|od)polední|obedn[ýáé]|večern[ýáéí]|nočn[ýáé]|noční|dlh[ýáé]|môj|moj[ae]|nov[ýáé]|po|v|teréne|prechádzka|chôdza|turistika|túra|výlet|aktivita|tréning|trasa|trať|záznam)\s*)+\d*$/iu;
-/** A name that is worth printing, or '' ("Morning Run", "Ranný beh", "20240517_081402.gpx"). */
-export const nice = n => { n = (n || '').replace(/\.(gpx|fit|tcx|kml|geojson|json)$/i, '').replace(/[_]+/g, ' ').replace(/\s+(trail )?(running|run|hiking|walking)$/i, '').replace(/\s+(Beh|Běh|Turistika|Chôdza)$/, '').trim(); return !n || DULL.test(n) || /^[\d\s_:.-]+$/.test(n) || n.length > 48 ? '' : n; };
+const DULL = /^((early|morning|lunch|afternoon|evening|night|trail|long|easy|tempo|recovery|outdoor|run|running|jog|jogging|walk|walking|hike|hiking|activity|workout|track|route|untitled|unnamed|course|my|new|export(ed)?|google|garmin|strava|coros|suunto|polar|zepp|wahoo|fitbit|huawei|samsung|health|runkeeper|runtastic|komoot|beh|behanie|běh|ran(n[ýáé]|ní)|(do|po)poludňajš(í|ia|ie)|(do|od)polední|obedn[ýáé]|večern[ýáéí]|nočn[ýáé]|noční|dlh[ýáé]|môj|moj[ae]|nov[ýáé]|po|v|teréne|prechádzka|chôdza|turistika|túra|výlet|aktivita|tréning|trasa|trať|záznam)\s*)+\d*$/iu;
+// the day, with or without the time, as apps and people write it into a name: 2026-05-17 9.41am, 20260517T094112Z, 5/17/26 9:41 am, 17. 5. 2026
+const DAY = /(?<!\d)(?:(?:19|20)\d{12}|(?:(?:19|20)\d\d[-.]?(?:0\d|1[0-2])[-.]?[0-3]\d|\d{1,2}[./] ?\d{1,2}[./] ?(?:20)?\d\d)(?:[T\s-]+\d{1,2}[-.:h]?\d\d(?:[-.:]?\d\d)?(?:\.\d+)?Z?(?:\s*[ap]m)?)?)(?!\d)/gi, MOMENT = /(?:19|20)\d\d[-.]?(?:0\d|1[0-2])[-.]?[0-3]\d[T\s-]*[0-2]?\d[-.:h]?[0-5]\d/i;
+/** A name that is worth printing, or '' ("Morning Run", "Ranný beh", "20240517_081402.gpx"). The day is left out, because the frame has it anyway. */
+export const nice = n => {
+  const file = /\.(gpx|fit|tcx|kml|geojson|json)$/i.test(n || ''); n = (n || '').replace(/\.(gpx|fit|tcx|kml|geojson|json)$/i, '').replace(/[_]+/g, ' '); if (file && MOMENT.test(n)) return '';      // named by an app, which may put the name of the runner there too
+  n = n.replace(DAY, ' ').replace(/\s+/g, ' ').replace(/^[\s,.-]+|[\s,-]+$/g, '').replace(/\s+(trail )?(running|run|hiking|walking)$/i, '').replace(/\s+(Beh|Běh|Turistika|Chôdza)$/, '').trim(); return !n || DULL.test(n.replace(/-/g, ' ')) || /^[\d\s:.-]+$/.test(n) || n.length > 48 ? '' : n;
+};
 
 const long = lines => lines.reduce((s, l) => s + lineLength(l), 0);
 const even = (lines, n) => { const l = lines.flat(), d = [0], out = []; for (let i = 1; i < l.length; i++) d.push(d[i - 1] + distM(l[i - 1], l[i])); for (let k = 0, j = 0; k < n; k++) { const t = d.at(-1) * k / (n - 1); while (j < l.length - 2 && d[j + 1] < t) j++; out.push(l[j]); } return out; };

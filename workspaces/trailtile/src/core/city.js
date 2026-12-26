@@ -4,6 +4,7 @@ import { pen, tidy, sieve, joined } from './features.js';
 import { heightAt, within, contours } from './terrain.js';
 import { fill, cover, blur } from './raster.js';
 import { ringArea, simplify } from './geo.js';
+import { isClose } from './layout.js';
 
 const GREEN = new Set(['grass', 'wood', 'forest', 'park', 'garden', 'meadow', 'recreation_ground', 'village_green', 'golf_course', 'cemetery', 'allotments', 'orchard', 'vineyard', 'scrub', 'heath']);
 const ROAD_M = { motorway: 24, trunk: 19, primary: 16, secondary: 13, tertiary: 11, busway: 9, raceway: 12, minor: 7.5, service: 4.5, pedestrian: 7, track: 3.5, path: 2.6 };
@@ -53,12 +54,12 @@ function polygonsOf(features) {
 export function buildingScale(list, lay, design) {
   const s = lay.scale, hs = list.map(b => [b.h, b.area]).sort((a, b) => a[0] - b[0]); let sum = 0; const all = hs.reduce((t, h) => t + h[1], 0); let mid = 10;
   for (const [h, a] of hs) { sum += a; if (sum >= all * 0.5) { mid = h; break; } }
-  const D = lay.D, e = Math.max(1, Math.min(4.5, Math.max(7 * D.layer, lay.innerW * 0.0076) / (mid * s))) * design.height, soft = lay.innerW * 0.06;
-  return { e, mid, soft };
+  const D = lay.D, near = isClose(design, lay), e = Math.max(1, Math.min(4.5, Math.max(7 * D.layer, lay.innerW * 0.0076) / (mid * s))) * design.height, soft = lay.innerW * (near ? 0.55 : 0.06);
+  return { e, mid, soft, near };
 }
 
-/** Height of a building in mm. Towers are held back, and nothing gets so slender that it would snap off. */
-export const rise = (h, area, { s, e, soft }) => { const v = h * s * e, t = v <= soft ? v : soft + (v - soft) * 0.5; return Math.min(t, 2.6 + 9 * Math.sqrt(area)); };
+/** Height of a building in mm. Towers are held back, and nothing gets so slender that it would snap off. free: a part that leans on the rest of its house. */
+export const rise = (h, area, { s, e, soft }, free = false) => { const v = h * s * e, t = v <= soft ? v : soft + (v - soft) * 0.5; return free ? t : Math.min(t, 2.6 + 9 * Math.sqrt(area)); };
 /** How high the houses around a spot are: most of them stay below this. */
 export function roofsAround(list, scale, [x0, y0, x1, y1]) {
   const hs = []; let all = 0; for (const b of list) { const p = b.rings[0][0]; if (p[0] < x0 || p[0] > x1 || p[1] < y0 || p[1] > y1) continue; const a = Math.min(3, b.area); hs.push([rise(b.h, b.area, scale), a]); all += a; }
@@ -73,7 +74,7 @@ const boxOf = r => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p 
  * In a map of a whole big city most houses are far smaller than anything a nozzle can print. Those are drawn as mapmakers
  * do it: joined to blocks along the streets, each block as high as its houses are on average. Bigger buildings stay exact.
  */
-function joinTiny(list, lay, D) {
+export function joinTiny(list, lay, D) {
   const limit = 2.6 * D.wall * D.wall, tiny = b => b.area < limit; let n = 0; for (const b of list) if (tiny(b)) n++; if (n < 9000) return list;
   const px = D.gap / 2, W = Math.ceil((lay.box[2] - lay.box[0]) / px) + 8, H = Math.ceil((lay.box[3] - lay.box[1]) / px) + 8, ox = lay.box[0] - 4 * px, oy = lay.box[1] - 4 * px, all = new Float32Array(W * H), few = new Float32Array(W * H), high = new Float32Array(W * H), out = [];
   for (const b of list) { const t = tiny(b), r = b.rings[0].map(p => [(p[0] - ox) / px, (p[1] - oy) / px]); cover(W, H, r, t ? (i, v) => { all[i] = Math.min(1, all[i] + v); few[i] = Math.min(1, few[i] + v); high[i] += v * b.h; } : (i, v) => { all[i] = Math.min(1, all[i] + v); }); if (!t) out.push(b); }
@@ -130,12 +131,12 @@ function pieces(m, W, H) {
 }
 
 /**
- * The buildings of one bin as prisms: [{role, rings, from, to}]. `free` are rings kept clear (name plates).
+ * The buildings of one bin as prisms: [{role, rings, from, to}]. `free` are shapes ([[ring, ...], ...]) kept clear: name plates, buildings that stand out.
  * Blocks that do not touch are worked on together, each from its highest roof down, so it takes few rounds.
  */
 export function cityBin(K, ctx, bin, free = []) {
   const { D, G, Z, s, floor, roofs, e, soft } = ctx, L = D.layer, STEP = Math.max(2, Math.round(0.38 / L)), H = STEP * L, minA = D.wall * D.wall, big = minA * 1.6, mm = (h, area) => rise(h, area, { s, e, soft });
-  const seg = ['Miter', 2], shut = (c, g) => c.offset(g / 2, ...seg).offset(-g / 2, ...seg), open = (c, w) => c.offset(-w / 2, ...seg).offset(w / 2, ...seg), keep = free.map(r => boxOf(r)), list = bin.list, isHit = b => b.hit || (keep.length && (q => keep.some(k => q[0] < k[2] && q[2] > k[0] && q[1] < k[3] && q[3] > k[1]))(boxOf(b.rings[0])));
+  const seg = ['Miter', 2], shut = (c, g) => c.offset(g / 2, ...seg).offset(-g / 2, ...seg), open = (c, w) => c.offset(-w / 2, ...seg).offset(w / 2, ...seg), keep = free.map(rs => boxOf(rs.flat())), list = bin.list, isHit = b => b.hit || (keep.length && (q => keep.some(k => q[0] < k[2] && q[2] > k[0] && q[1] < k[3] && q[3] > k[1]))(boxOf(b.rings[0])));
   const hits = list.map(isHit);
   return K.sync(() => {
     let area = null; if (hits.some(Boolean)) { area = K.section([ctx.inner]).offset(-0.01, 'Miter', 2); const cuts = [...(bin.cuts.length ? [K.section(bin.cuts)] : []), ...free.map(f => K.section(f))]; if (cuts.length) area = area.subtract(K.CrossSection.union(cuts)); } const inside = c => area ? c.intersect(area) : c;
@@ -203,13 +204,5 @@ function shrink(r, d) {
 /** No edge of a small outline crosses another. */
 function clear(r) { const n = r.length, side = (a, b, p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]); for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) { if (!i && j === n - 1) continue; const a = r[i], b = r[(i + 1) % n], c = r[j], d = r[(j + 1) % n]; if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return false; } return true; }
 
-/** A prism, or with `top` (a small grid of heights) a piece whose upper side follows the ground. */
-export function upright(K, p, from = p.from) {
-  const s = K.section(p.rings), q = p.top; if (!q) return s.extrude(p.to - from).translate([0, 0, from]);
-  const at = (x, y) => { const u = Math.max(0, Math.min(q.nx - 1.001, (x - q.x) / q.step)), v = Math.max(0, Math.min(q.ny - 1.001, (y - q.y) / q.step)), i = u | 0, j = v | 0, a = u - i, b = v - j, o = j * q.nx + i; return (q.z[o] * (1 - a) + q.z[o + 1] * a) * (1 - b) + (q.z[o + q.nx] * (1 - a) + q.z[o + q.nx + 1] * a) * b; };
-  // a thin sheet in small triangles first, so the letters bend with the ground inside their strokes too and no ridge comes through
-  const thin = 0.01; return s.extrude(thin).refineToLength(0.7).warpBatch((v, n) => { for (let i = 0; i < n; i++) { const o = i * 3; v[o + 2] = from + (Math.max(from + 0.2, at(v[o], v[o + 1])) - from) * v[o + 2] / thin; } }).simplify(0.015);
-}
-
 /** One mesh per role from prisms. */
-export function prismMeshes(K, prisms) { return joinMeshes([K.sync(() => prisms.map(p => ({ role: p.role, ...K.mesh(upright(K, p)) })))]); }
+export function prismMeshes(K, prisms) { return joinMeshes([K.sync(() => prisms.map(p => ({ role: p.role, ...K.mesh(K.section(p.rings).extrude(p.to - p.from).translate([0, 0, p.from])) })))]); }

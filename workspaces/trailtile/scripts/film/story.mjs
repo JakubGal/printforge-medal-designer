@@ -1,112 +1,99 @@
-// What happens in the film, part by part. `c` is the camera, c.tall is true in the film for phones.
-// Every part begins where the one before ended, so each can be filmed on its own (see film.mjs).
-// The words are written in English here. For a film in another language, `language` gives the words of the film (such as story-sk.mjs),
-// the words of the page and the names of the filaments.
-let W = t => t, P = t => t, SHADE = t => t; export const language = (words, page, shade) => { W = words; P = page; SHADE = shade; };
-const F = (label, rest = 'input[type=range]') => `.field:has-text("${P(label)}") ${rest}`, card = t => `.opt:has-text("${P(t)}")`, tab = t => `#tab-${t}`, view = t => `.views button[title="${P(t)}"]`, sign = t => `.post-sign:has-text("${P(t)}")`;
-const CITY = [19.0405, 47.4962], HILLS = [8.72, 61.5];
+// What the films show, in which order, and every word in them: big words on the picture, the voice, the parts for the player on the site.
+// Times are in beats: the music has 120 beats a minute, so a beat is half a second or 15 pictures, and every cut falls on one.
+// A film is a list of cuts out of the shots in shots.mjs. New words, another hook or another order need no new filming, only `film.mjs cut`.
+export const FPS = 30, BEAT = 15;
+/** The address that every film ends with. A slash is where it may go on in the next line. */
+export const SITE = 'jakubgal.github.io/printforge-medal-designer';
 
-/** One choice after the other, with a short look at each. */
-async function choose(c, list, look) { for (const t of list) { await c.press(card(t)); await c.stay(look); } }
+// ------------------------------------------------------------------ the films: [shot, from which beat of it, how many beats, how many times faster]
+// The shot "tile" is one take of 8 beats: every film begins in its middle and ends with its first half, so the end runs into the beginning.
+const LONG = [['tile', 4, 4], ['file', 0, 4], ['draw', 0, 3], ['rise', 0, 5], ['looks', 0, 3], ['city', 0, 5], ['tour', 0, 4], ['one', 0, 4], ['resin', 0, 4], ['glue', 0, 4], ['layers', 0, 8], ['done', 0, 4], ['get', 0, 4], ['tile', 0, 4]];
+const SHORT = [['tile', 4, 3], ['rise', 0, 4], ['looks', 0, 3], ['one', 0, 2, 2], ['layers', 0, 4, 2], ['tile', 0, 4]];
+export const FILMS = {
+  reel30: { form: 'tall', cuts: LONG, words: 'long', langs: ['en', 'sk', 'cs'], site: 'guide-tall' },
+  reel10: { form: 'tall', cuts: SHORT, words: 'short', langs: ['en', 'sk', 'cs'], loop: true },
+  wide30: { form: 'wide', cuts: LONG, words: 'long', langs: ['en', 'sk'], site: 'guide-wide' },
+  teaser: { form: 'wide', cuts: [['rise', 1, 4, 1, 1], ['looks', 0, 4, 1, 0.8], ['layers', 0, 4, 2, 1]], langs: ['en', 'sk'], site: 'teaser', small: [480, 360] },      // the small silent picture on the start page; the last number says which part of the wide picture it shows, 0 = left, 1 = right
+};
 
+// ------------------------------------------------------------------ the big words
+// In Slovak and Czech the films say "ty", like people do on Instagram; the site itself says "vy".
+// Three hooks for every film; the first one is in it, `film.mjs cut reel30-en --hook 2` takes the second. A slash is a new line. The voice says the same, or what stands behind the |.
+export const HOOKS = {
+  long: {
+    en: ['Hang your run/on the wall', 'Stop screenshotting/your runs', 'Your run,/3D printed'],
+    sk: ['Zaves si beh/na stenu', 'Beh si zaslúži/viac než snímku', 'Tvoj beh,/vytlačený v 3D'],
+    cs: ['Pověs si běh/na zeď', 'Běh si zaslouží/víc než screenshot', 'Tvůj běh,/vytištěný ve 3D'],
+  },
+  short: {
+    en: ['Don’t post your run./Print it.|Don’t post it. Print it.', 'Your run./On your wall.', 'From Strava/to your wall'],
+    sk: ['Beh nezdieľaj./Vytlač si ho.|Nezdieľaj, vytlač!', 'Tvoj beh./Na tvojej stene.', 'Zo Stravy/na stenu'],
+    cs: ['Běh nesdílej./Vytiskni si ho.|Nesdílej, vytiskni!', 'Tvůj běh./Na tvé zdi.', 'Ze Stravy/na zeď'],
+  },
+};
+/** The words over a shot: [from beat, to beat, words] with the beats of the shot, and 'long' or 'short' behind them when they belong only to the films of 30 or 10 seconds. */
+const RISE = { en: 'And the/mountains rise', sk: 'A hory/vyrastú', cs: 'A hory/vyrostou' };
+export const WORDS = {
+  file: [[0, 2, { en: 'Strava?/Garmin?', sk: 'Strava?/Garmin?', cs: 'Strava?/Garmin?' }], [2, 4, { en: 'It shows you/where to tap', sk: 'Ukáže ti,/kam ťuknúť', cs: 'Ukáže ti,/kam klepnout' }]],
+  draw: [[0, 3, { en: 'Or draw/the route', sk: 'Alebo trasu/nakresli', cs: 'Nebo trasu/nakresli' }]],
+  rise: [[1, 5, RISE, 'long'], [0, 2, { en: 'Your run from Strava/or Garmin', sk: 'Tvoj beh zo Stravy/alebo z Garminu', cs: 'Tvůj běh ze Stravy/nebo z Garminu' }, 'short'], [2, 4, RISE, 'short']],
+  looks: [[0, 4, { en: 'New look,/one tap', sk: 'Iný vzhľad/jedným ťuknutím', cs: 'Jiný vzhled/jedním klepnutím' }]],
+  city: [[0, 5, { en: 'Mark any/building', sk: 'Označ/ktorúkoľvek budovu', cs: 'Označ/kteroukoli budovu' }]],
+  tour: [[0, 4, { en: 'Make landmarks/bigger', sk: 'Zväčši/pamiatky', cs: 'Zvětši/památky' }]],
+  one: [[0, 4, { en: 'Or print/just one', sk: 'Alebo vytlač/len jednu', cs: 'Nebo vytiskni/jen jednu' }, 'long'], [0, 4, { en: 'Even one/building', sk: 'Aj jedna/budova', cs: 'I jedna/budova' }, 'short']],
+  resin: [[0, 4, { en: 'Resin shows/the windows', sk: 'Zo živice/aj s oknami', cs: 'Z pryskyřice/i s okny' }]],
+  glue: [[0, 4, { en: 'Colours click/into place', sk: 'Farebné diely/zapadnú', cs: 'Barevné díly/zapadnou' }]],
+  layers: [[0, 8, { en: 'Layer/by layer', sk: 'Vrstva/po vrstve', cs: 'Vrstva/po vrstvě' }]],
+  done: [[0, 4, { en: 'Every line,/before you print', sk: 'Každá čiara/ešte pred tlačou', cs: 'Každá čára/ještě před tiskem' }]],
+  get: [[0, 4, { en: 'Print it/at home', sk: 'Vytlač si to/doma', cs: 'Vytiskni si to/doma' }]],
+};
+/** Over the address at the end. */
+export const END = {
+  long: { en: 'Free. In your browser./No account.', sk: 'Zadarmo. V prehliadači./Bez účtu.', cs: 'Zdarma. V prohlížeči./Bez účtu.' },
+  short: { en: 'Free,/in your browser', sk: 'Zadarmo,/v prehliadači', cs: 'Zdarma,/v prohlížeči' },
+};
+
+// ------------------------------------------------------------------ the voice: [id, the shot it belongs to, seconds after it begins, how long it may take, words]
+// A line may run on into the next shot. The first one says the hook. With `--no-voice` the films have music, sounds and the big words only.
+export const VOICE = {
+  long: [
+    ['hook', 'tile', 0.1, 1.9],
+    ['file', 'file', 0.1, 3.4, { en: 'Take it from Strava, Garmin or any app, or just draw it.', sk: 'Stačí Strava či Garmin. Alebo trasu nakresli.', cs: 'Stačí Strava či Garmin. Nebo trasu nakresli.' }],
+    ['rise', 'rise', 0.75, 1.6, { en: 'Watch the mountains rise.', sk: 'A hory vyrastú.', cs: 'A hory vyrostou.' }],
+    ['looks', 'looks', 0.1, 1.8, { en: 'New colours in one tap.', sk: 'Nové farby jedným ťuknutím.', cs: 'Nové barvy jedním klepnutím.' }],
+    ['city', 'city', 0.5, 1.95, { en: 'In a city, mark any building,', sk: 'V meste označ budovu,', cs: 'Ve městě označ budovu,' }],
+    ['tour', 'tour', 0.1, 1.9, { en: 'make the landmarks bigger,', sk: 'zväčši pamiatky', cs: 'zvětši památky' }],
+    ['one', 'one', 0.1, 1.9, { en: 'or print just one.', sk: 'alebo vytlač len jednu.', cs: 'nebo vytiskni jen jednu.' }],
+    ['resin', 'resin', 0.1, 1.9, { en: 'In resin you even get the windows,', sk: 'Zo živice aj s oknami,', cs: 'Z pryskyřice i s okny,' }],
+    ['glue', 'glue', 0.1, 2, { en: 'and the colours click into place.', sk: 'farebné diely do nej zapadnú.', cs: 'barevné díly do ní zapadnou.' }],
+    ['layers', 'layers', 0.2, 3.6, { en: 'This is how it prints, layer by layer.', sk: 'Takto sa to vytlačí, vrstva po vrstve.', cs: 'Takhle se to vytiskne, vrstva po vrstvě.' }],
+    ['get', 'get', 0.1, 1.95, { en: 'Free download, print it at home.', sk: 'Stiahni zadarmo, vytlač doma.', cs: 'Stáhni zdarma, vytiskni doma.' }],
+    ['end', 'end', 0.1, 1.75, { en: 'Try it with your last run.', sk: 'Skús to s posledným behom.', cs: 'Zkus to s posledním během.' }],
+  ],
+  short: [
+    ['hook', 'tile', 0.1, 1.9],
+    ['rise', 'rise', 0.6, 1.4, { en: 'From Strava or Garmin.', sk: 'Zo Stravy či z Garminu.', cs: 'Ze Stravy či z Garminu.' }],
+    ['looks', 'looks', 0.05, 1.5, { en: 'Any style, any colour,', sk: 'Každý štýl a farba,', cs: 'Každý styl a barva,' }],
+    ['one', 'one', 0.1, 1.05, { en: 'even one building.', sk: 'aj jedna budova.', cs: 'i jedna budova.' }],
+    ['layers', 'layers', 0.2, 1.75, { en: 'Layer by layer.', sk: 'Vrstva po vrstve.', cs: 'Vrstva po vrstvě.' }],
+    ['end', 'end', 0.1, 1.75, { en: 'Free, in your browser.', sk: 'Zadarmo, v prehliadači.', cs: 'Zdarma, v prohlížeči.' }],
+  ],
+};
+
+// ------------------------------------------------------------------ the parts of the film for the player on the site
+/** [id, the shot it begins with, beats after that, its name]; what it says are the lines of the voice in it, also when nobody speaks them. */
 export const PARTS = [
-  { id: 'start', part: '', title: 'Start', async go(c) {
-    await c.tell('', 'Your run as a 3D map. Here is how you make one.'); await c.stay(2.8);
-  } },
-
-  { id: 'upload', part: 'Upload', title: 'Upload a run', async go(c) {
-    await c.tell('Upload', c.tall ? 'Upload the file from your watch or running app.' : 'Upload the file from your watch or running app: GPX, FIT or TCX.'); await c.stay(0.5); await c.click(sign('Upload a run'), { after: 0.1 });
-    // the window of the system for choosing files cannot be filmed: the file flies into the app instead
-    const [x, y] = await c.out(c.at), goal = await c.out(c.tall ? [c.w / 2, c.h * 0.24] : [430, 330]), html = `<svg width="24" height="28" viewBox="0 0 24 28"><path d="M3 1h12l7 7v17a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2Z" fill="#ffcb05" stroke="#16181a" stroke-width="1.8" stroke-linejoin="round"/><path d="M6 20l4-6 3 3 4-7" fill="none" stroke="#d8232a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Rysy.gpx<small>${W('26 km, from the watch')}</small></span>`;
-    const X = c.tall ? 142 : x + 14, Y = c.tall ? y + 26 : y - 2; await c.over(0.3, f => c.set({ file: { html, x: X, y: Y + 12 * (1 - f), k: 0.7 + 0.3 * f, show: f } })); await c.stay(0.75, () => c.set({ file: { x: X, y: Y, k: 1 } }));
-    await c.giveFile(); await c.app(`app.store.amend(q => { q.names.hide = ['Satan']; q.size = 250; })`); await c.tell(null, 'It is read in your browser and is not sent anywhere.');
-    c.tween(0.55, f => c.set({ file: { x: X + (goal[0] - X) * f, y: Y + (goal[1] - Y) * f, k: 1 - 0.55 * f, show: 1 - f ** 4 } })); await c.stay(0.25); await c.ready(); await c.hide(); await c.stay(2.4); await c.read();
-  } },
-
-  { id: 'view', part: '3D view', title: 'Turn it in 3D', async go(c) {
-    if (c.tall) {
-      await c.tell('3D view', 'Turn it with one finger, zoom with two.'); const p = await c.clear([285, 150]); await c.drag([p, [p[0] - 105, p[1] + 10], [p[0] - 22, p[1] + 4]], { s: 1.7 }); await c.pinch([200, 135], 2.6, 1.1); await c.stay(0.7); await c.read();
-      await c.tell(null, 'The buttons show it whole, close up or from the back.'); await c.click(view('The back'), { after: 1.3 }); await c.click(view('Whole piece'), { after: 0.8 }); await c.read(); return;
-    }
-    await c.tell('3D view', 'Drag to turn the map, scroll to come closer.'); const p = await c.clear([560, 420]); await c.drag([p, [p[0] - 215, p[1] - 60]], { s: 1.2 }); await c.wheel([452, 250], -800, 1.2); await c.stay(0.7); await c.read();
-    await c.tell(null, 'The buttons show it from above, close up or from the back.'); await c.click(view('From above'), { after: 0.8 }); await c.click(view('The back'), { after: 1.2 }); await c.click(view('Whole piece'), { after: 0.7 }); await c.read();
-  } },
-
-  { id: 'route', part: 'Route', title: 'Route and area', async go(c) {
-    await c.tell('Route', c.tall ? 'Distance, climb, time and date come from the file.' : 'Distance, climb, time and date come from the file. You can change them.'); if (!c.tall) await c.zoom(1.3, [1050, 230]); for (const f of ['km', 'climb', 'time', 'date']) await c.move(`#${f}-field`); await c.read(); if (!c.tall) await c.zoom(1);
-    await c.tell(null, 'Show more of the surroundings, or less.'); await c.scroll(F('Surroundings'), 0.3, 0.5); await c.slide(F('Surroundings'), 1.1, { s: 0.9 }); await c.ready(); await c.stay(0.9); await c.read();
-    await c.tell(null, 'Turn the map and make the line thicker.'); await c.slide(F('Turn'), 40, { s: 0.8 }); await c.ready(); await c.stay(0.6); await c.scroll(F('Line thickness'), 0.55, 0.5); await c.slide(F('Line thickness'), 2, { s: 0.6 }); await c.ready(); await c.stay(0.7); await c.read();
-    await c.tell(null, 'Hide the start and finish, so nobody sees where you live.'); await c.scroll(F('Hide the start and finish'), 0.75, 0.4); await c.slide(F('Hide the start and finish'), 1000, { s: 0.7 }); await c.ready(); await c.stay(0.9); await c.read();
-    await c.tell(null, 'Undo takes back every step.'); for (let i = 0; i < 4; i++) { await c.press(`#bar button[title="${P('Undo')}"]`); await c.stay(i === 3 ? 0.7 : 0.18); }
-  } },
-
-  { id: 'style', part: 'Style', title: 'Styles', async go(c) {
-    await c.tell('Style', c.tall ? 'Mountains, stacked layers, folded facets or just the line.' : 'Choose a style: mountains, stacked layers, folded facets or just the line.'); await c.click(tab('look'), { after: 0.3 }); await choose(c, ['Layers', 'Facets', 'Just the line', 'Mountains'], 0.95); await c.read();
-  } },
-
-  { id: 'colours', part: 'Colours', title: 'Colours', async go(c) {
-    await c.tell('Colours', 'Pick one of sixteen sets of colours.'); await c.scroll('.tiles', c.tall ? 0.1 : 0.5); await choose(c, c.tall ? ['Fresh snow', 'Night run', 'Red desert', 'Alpine meadow'] : ['Fresh snow', 'Night run', 'Red desert', 'Blueprint', 'Alpine meadow'], 0.6); await c.read();
-    await c.tell(null, `Or ${c.tall ? 'tap' : 'click'} any part of the map and give it your own colour.`); await c.click(await c.part('frame', c.tall ? [200, 240] : [300, 520]), { after: 0.3 }); await c.click(`#picker .filaments button[title="${SHADE('Ocean blue')}"]`, { after: 0.7 }); await c.click(`#picker button[aria-label="${P('Close')}"]`, { after: 0.4 }); await c.read();
-    await c.tell(null, 'Say how many filaments your printer can hold.'); const many = `.choice[aria-label="${P('Number of filaments')}"]`, n = t => `${many} ${card(t)}`; await c.scroll(many, 0.12); await c.press(n('4')); await c.stay(1); await c.press(n('No limit')); await c.stay(0.4); await c.read();
-    await c.tell(null, c.tall ? 'Make the mountains higher. Switch things on or off.' : 'Make the mountains higher. Switch forests, lakes, streams and roads on or off.'); await c.scroll(F('Height'), 0.2); await c.slide(F('Height'), 1.6, { s: 0.7 }); await c.ready(); await c.stay(0.7); const w = `.switch:has-text("${P('Forests and parks')}") input`; await c.press(w); await c.stay(0.8); await c.press(w); await c.stay(0.4); await c.read();
-  } },
-
-  { id: 'frame', part: 'Frame', title: 'Shape, text, flag', async go(c) {
-    await c.tell('Frame', 'Hexagon, circle, square or poster.'); await c.click(tab('frame'), { after: 0.3 }); await choose(c, ['Circle', 'Square', 'Poster', 'Hexagon'], 0.8);
-    await c.tell(null, 'Type a name and a second line. Good names are suggested.'); await c.scroll('#title-field', 0.25); await c.click('#title-field', { after: 0.1 }); await c.app(`d.getElementById('title-field').select()`); await c.type(W('Rysy Run'), 14); await c.ready(); await c.stay(0.3); await c.click('#second-field', { after: 0.1 }); await c.type(W('With Anna'), 16); await c.ready(); await c.stay(0.7); await c.read();
-    await c.tell(null, 'Add a flag, choose the numbers and the letters.'); await c.scroll('#flag-field', 0.3, 0.5); const flag = `.ideas:has-text("${P('Slovakia')}") button`; await c.until(`$$('${flag}')`); await c.press(flag); await c.stay(0.7); await c.scroll('#numbers', 0.3, 0.5); await c.press(`#numbers ${card('Climb')}`); await c.stay(0.5); await c.scroll('.cards.fonts', 0.5, 0.5); await choose(c, ['Slab', 'Signpost'], 0.65); await c.read();
-  } },
-
-  { id: 'years', part: 'Frame', title: 'Several years, message', async go(c) {
-    const run = async (year, time) => { await c.click('#runs .btn', { after: 0.1 }); await c.type(year, 18); await c.click('#runs .run:last-child input:nth-of-type(2)', { after: 0.05 }); await c.type(time, 20); await c.ready(); };
-    await c.tell('Frame', 'Ran it every year? One frame can list all your times.'); await c.scroll('#runs', 0.35); await run('2025', '5:58:41'); await run('2024', '6:20:05'); await c.stay(1.2); await c.read();
-    await c.tell(null, c.tall ? 'Write a message on the back. Add magnets, a nail slot or a stand.' : 'Write a message on the back. Add a nail slot, magnets or a stand.'); await c.scroll('#message-field', 0.25); await c.click('#message-field', { after: 0.8 }); await c.type(W('For Anna.\nThree years, one summit!'), 21); await c.ready(); await c.stay(0.5); await c.scroll(card('Magnet holes'), 0.75, 0.4); await c.press(card('Magnet holes')); await c.stay(1.1); await c.read();
-  } },
-
-  { id: 'names', part: 'Names', title: 'Names on the map', async go(c) {
-    await c.tell('Names', c.tall ? 'Choose how many names, or tick them one by one.' : 'Choose how many names you want, or tick them one by one.'); await c.click(tab('names'), { after: 0.5 }); await c.slide(F('How many names'), 10, { s: 0.7 }); await c.ready(); await c.stay(0.9); await c.scroll('.name-list', 0.12, 0.5); await c.press('.name:has-text("Klin") input'); await c.stay(0.7); await c.read();
-    await c.tell(null, 'Drag a name to move it.'); const p = await c.name('Končistá'); await c.drag([p, [p[0] - (c.tall ? 8 : 18), p[1] + (c.tall ? 30 : 68)]], { s: 0.8, hold: 0.2 }); await c.ready(); await c.stay(0.6); await c.read();
-    await c.tell(null, 'Add any place, or your own words.'); await c.scroll('#add-name', 0.15, 0.5); await c.click('#add-name', { after: 0.1 }); const own = W('Lunch stop'), put = `.found button:has-text("${P('Put \u201c{t}\u201d on the map', { t: own })}")`; await c.type(own, 16); await c.until(`$$('${put}')`); await c.stay(0.35); await c.click(put, { after: 0.75 }); await c.click(await c.clear(c.tall ? [250, 190] : [508, 474]), { after: 0 }); await c.ready(); if (!c.tall) await c.move([775, 580], { s: 0.6 }); await c.stay(1.2); await c.read();
-  } },
-
-  { id: 'print', part: 'Print', title: 'Size, price, detail', async go(c) {
-    await c.tell('Print', c.tall ? 'From a magnet to a wall piece. You always see the price.' : 'From a fridge magnet to a wall piece. You always see the price and the time.'); await c.click(tab('print'), { after: 0.3 }); await choose(c, ['Desk', 'Wall', 'Large'], 0.85); await c.read();
-    await c.tell(null, 'Compare both levels of detail on your own map.'); await c.scroll('.split', 0.12); if (c.tall) await c.press('.split .btn'); await c.until(`$$('.split.ready')`, { most: 60 }); await c.stay(0.2); const [l, m, r] = [await c.spot('.split', 0.22), await c.spot('.split', 0.5), await c.spot('.split', 0.8)]; if (!c.tall) await c.zoom(1.45, '.split', 0.8); await c.drag([m, l, r, m], { s: 2.4 }); await c.read(); if (!c.tall) await c.zoom(1);
-    await c.tell(null, c.tall ? 'Fine detail shows the smallest things, but costs more.' : 'Fine detail shows the smallest things, but takes longer and costs more.'); const level = t => `.detail:has-text("${P('{detail} detail', { detail: P(t) })}")`; await c.scroll(level('Fine'), 0.6, 0.5); await c.press(level('Fine')); await c.stay(1.4); await c.press(level('Standard')); await c.stay(0.4); await c.read();
-  } },
-
-  { id: 'get', part: 'Get it', title: 'Download or send', async go(c) {
-    await c.tell('Get it', 'Download the file for a 3D printer.'); await c.press('.foot .sign'); await c.until(`$$('dialog.box')`); await c.stay(2.2); await c.read(); await c.click('dialog.box header button', { after: 0.2 });
-    await c.tell(null, 'Or send the link to someone who prints it for you.'); const link = `.btn:has-text("${P('Copy the link')}")`; await c.scroll(link, 0.4); await c.click(link, { after: 1.4 }); await c.read();
-  } },
-
-  { id: 'draw', part: 'Draw', title: 'Draw a route', async go(c) {
-    const lines = '!app.map.legs.some(l => l.wait)';
-    await c.cut('app.home()'); await c.tell('Draw', 'No file? Draw the route on a map.'); await c.stay(0.3); await c.press(sign('Draw a route')); await c.map(); await c.stay(0.7); await c.read();
-    await c.tell(null, 'Search for any place.'); await c.click('#mapbox input[type=search]', { after: 0.1 }); await c.type(W('Budapest'), 15); await c.until(`$$('.hits button')`); await c.stay(0.4); await c.click('.hits button', { after: 0 }); await c.map(); await c.closer(c.tall ? [19.048, 47.4987] : CITY, c.tall ? 12.05 : 13.15, 1.2); await c.stay(0.2); await c.read();
-    await c.tell(null, `${c.tall ? 'Tap' : 'Click'} along the way. The line follows real paths and streets.`); for (const p of [[19.0487, 47.5136], [19.0478, 47.4997], [19.0566, 47.4869], [19.0520, 47.4838], [19.0399, 47.5063]]) { await c.click(await c.ground(p), { after: 0.1 }); await c.until(lines); await c.stay(0.25); } await c.read();
-    await c.tell(null, `Close the loop with one ${c.tall ? 'tap' : 'click'}, or go back the same way.`); await c.click(`.map-tools .btn:has-text("${P('Close the loop')}")`, { after: 0.1 }); await c.until(lines); await c.stay(0.8); await c.read(); await c.press('.map-side .sign');
-    await c.tell(null, 'A city comes with its buildings, streets and parks.'); await c.hide(); await c.stay(1.6); if (c.tall) await c.pinch([190, 140], 2.4, 1.3); else await c.wheel([430, 330], -900, 1.4); await c.stay(1); await c.read();
-  } },
-
-  { id: 'trail', part: 'Trails', title: 'Take a marked trail', async go(c) {
-    const go = `(app.map.map.jumpTo({ center: [${HILLS}], zoom: ${c.tall ? 10.7 : 11.6} }), 1)`;
-    await c.cut('app.home()'); await c.app(`localStorage.setItem('trailtile.mapview', '{"c":[${HILLS}],"z":11.6}')`); await c.tell('Trails', 'In the mountains you can take a marked trail.'); await c.press(sign('Draw a route')); await c.until('app.map?.map'); await c.app(go); await c.map(); await c.stay(0.5);
-    await c.press('.map-tools .link'); await c.until(`$$('.trails button')`); await c.until(`[...d.querySelectorAll('.trails small')].filter(e => /km/.test(e.textContent)).length > 3`, { most: 25 }); await c.stay(0.3); const row = '.trails button:has-text("Besseggen")'; await c.scroll(row, 0.3, 0.4, '.map-tools'); await c.move(row); if (!c.tall) { await c.until('!!app.map.peek'); await c.map(); await c.stay(0.7); } await c.click(null, { after: 0 }); await c.until('!!app.map.trail'); await c.map(); await c.stay(0.8); await c.press('.map-side .sign'); await c.hide(); await c.stay(1.9); await c.read();
-  } },
-
-  { id: 'place', part: 'Place', title: 'Any place, no route', async go(c) {
-    await c.cut('app.home()'); await c.tell('Place', c.tall ? 'No route at all? Choose any place and turn it until it fits.' : 'No route at all? Choose any place, move it and turn it until it fits.'); await c.press(sign('Choose a place')); await c.map(); await c.stay(0.2); await c.click('#mapbox input[type=search]', { after: 0.1 }); await c.type('Matterhorn', 16); await c.until(`$$('.hits button')`); await c.stay(0.3); await c.click('.hits button', { after: 0 }); await c.map(); await c.stay(0.7);
-    await c.slide('.map-tools input[type=range]', -50, { s: 1 }); await c.map(); await c.stay(0.3); await c.press('.map-side .sign'); await c.app(`app.store.change(q => { q.palette = 'glacier'; q.colors = {}; })`); await c.ready(); await c.hide(); await c.stay(1.9); await c.read();
-  } },
-
-  { id: 'claude', part: 'Claude', title: 'Ask Claude', async go(c) {
-    await c.tell('Claude', 'Or tell Claude in one sentence what you want.'); const you = `<b>${W('You')}</b>`, words = W('Make me a 3D map of the Grand Canyon, from rim to rim, in desert colours.'), [x, y] = c.tall ? [30, 300] : [40, 345]; await c.hide(); await c.over(0.3, f => c.set({ bubble: { html: you, x, y: y + 14 * (1 - f), show: f }, fade: 0.5 * f }));
-    for (let i = 2; i < words.length + 2; i += 2) { c.set({ bubble: { html: you + words.slice(0, i), x, y, show: 1 }, fade: 0.5 }); await c.frame(); } await c.stay(1.7); await c.app(`(app.example('canyon'), 1)`); await c.ready(); await c.over(0.35, f => c.set({ bubble: { x, y, show: 1 - f }, fade: 0.5 * (1 - f) })); await c.stay(2.2); await c.read();
-  } },
-
-  { id: 'end', part: '', title: 'Your turn', async go(c) { await c.cut('app.home()'); await c.tell('', 'Now it is your turn.', 'Map data \u00a9 OpenStreetMap contributors'); await c.stay(3); } },
+  ['start', 'tile', 0, { en: 'Your run on the wall', sk: 'Beh na stene' }],
+  ['file', 'file', 0, { en: 'Get the file of your run', sk: 'Súbor s behom' }],
+  ['look', 'rise', 0, { en: 'Mountains, styles, colours', sk: 'Hory, štýly, farby' }],
+  ['city', 'city', 0, { en: 'Buildings and landmarks', sk: 'Budovy a pamiatky' }],
+  ['resin', 'resin', 0, { en: 'Resin with windows', sk: 'Živica s oknami' }],
+  ['print', 'layers', 0, { en: 'Layer by layer', sk: 'Vrstva po vrstve' }],
+  ['get', 'get', 0, { en: 'Download, free', sk: 'Stiahnuť zadarmo' }],
 ];
 
-/** The short looks of the small moving picture on the start page: part, from second, to second. Below zero: counted from the end of the part. */
-export const TEASER = [['colours', 3.52, 5.6], ['frame', 1.55, 5.4], ['draw', -3.27, -0.17], ['colours', 1.2, 3.5]];
+/** The words on the drawing of the other website, in the shot "file". They are read for half a second. */
+export const SITE_WORDS = {
+  en: { url: 'strava.com', runs: ['Evening Run', 'Morning Run', 'Long Run', 'Easy Run', 'Hill Repeats', 'Morning Run'], menu: 'Export GPX', copy: 'Copy link' },
+  sk: { url: 'strava.com', runs: ['Večerný beh', 'Ranný beh', 'Dlhý beh', 'Ľahký beh', 'Kopce', 'Ranný beh'], menu: 'Export GPX', copy: 'Kopírovať odkaz' },
+};

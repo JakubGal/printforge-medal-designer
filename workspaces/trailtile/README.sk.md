@@ -2,25 +2,31 @@
 
 [English](README.md) | [Otvoriť Trailtile](https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/) | jedno zo štúdií [PrintForge](../../README.md)
 
-Webová stránka, ktorá z behu, túry, mesta alebo ľubovoľného miesta vytvorí 3D mapu pre 3D tlačiareň. Nahrajte beh alebo nakreslite trasu, vyberte štýl, farby a rám, prezrite si mapu v 3D zo všetkých strán a stiahnite si súbor na tlač.
+Webová stránka, ktorá z behu, túry, mesta, jednej budovy alebo ľubovoľného miesta vytvorí 3D mapu pre 3D tlačiareň. Nahrajte beh alebo nakreslite trasu, vyberte štýl, farby a rám, prezrite si mapu v 3D zo všetkých strán a stiahnite si súbor na tlač.
 
 ![Úprava mapy s behom cez Prahu](docs/editor-sk.jpg)
 
-| | | |
-| --- | --- | --- |
-| ![Rysy, hory](assets/examples/tatry-comma.webp) | ![Praha, mesto s budovami](assets/examples/praha-comma.webp) | ![Tre Cime, plagát](assets/examples/trecime-comma.webp) |
-| ![Manhattan, nočné mesto](assets/examples/manhattan-comma.webp) | ![Grand Canyon, farby púšte](assets/examples/canyon-comma.webp) | ![Yr Wyddfa, vrstvy na sebe](assets/examples/snowdon-comma.webp) |
+| | | | |
+| --- | --- | --- | --- |
+| ![Rysy, hory](assets/examples/tatry-comma.webp) | ![Praha, mesto s budovami](assets/examples/praha-comma.webp) | ![Tre Cime, plagát](assets/examples/trecime-comma.webp) | ![Manhattan, nočné mesto](assets/examples/manhattan-comma.webp) |
+| ![Grand Canyon, farby púšte](assets/examples/canyon-comma.webp) | ![Yr Wyddfa, vrstvy na sebe](assets/examples/snowdon-comma.webp) | ![Praha, Staré Město pre živicovú tlačiareň](assets/examples/oldtown-comma.webp) | ![Dóm svätej Alžbety v Košiciach, jedna budova zblízka](assets/examples/dom-comma.webp) |
 
 Je to statická stránka: nepotrebuje program na serveri, databázu, účet ani kľúč. Všetko vypočíta prehliadač návštevníka. Súbor s nahraným behom sa nikam neposiela. Mapové služby vidia iba to, ktorá oblasť sa načítava, a pri nakreslenej trase aj jej body.
 
 ## Čo stránka dokáže
 
-- **Trasa:** nahrajte beh (GPX, FIT, TCX, KML, KMZ, GeoJSON alebo ZIP s takým súborom), nakreslite trasu po skutočných cestách, vyberte značenú trasu alebo ukážte miesto bez trasy. Vzdialenosť, prevýšenie, čas a dátum sú zo súboru a dajú sa prepísať, napríklad na oficiálnych 42,195 km maratónu.
+- **Trasa:** nahrajte beh (GPX, FIT, TCX, KML, KMZ, GeoJSON alebo ZIP s takým súborom), nakreslite trasu po skutočných cestách, vyberte značenú trasu alebo ukážte miesto bez trasy. Vzdialenosť, prevýšenie, čas a dátum sú zo súboru a dajú sa prepísať, napríklad na oficiálnych 42,195 km maratónu. Štart a cieľ sa dajú skryť, na mape aj v každom odkaze na ňu.
+- **Nemáte súbor?** Vyberte svoju aplikáciu alebo hodinky. Stránka otvorí správne miesto na ich webe a ukáže, kam kliknúť. Pozná ich 21, napríklad Strava, Garmin Connect, Polar, Suunto, COROS, Apple Watch a Samsung Health. Prihlasujete sa priamo u nich, táto stránka vaše heslo nikdy nevidí.
 - **Vzhľad:** päť štýlov (hory, mesto, vrstvy, origami, iba čiara), 16 sád farieb a každá farba aj samostatne.
+- **Budovy:** kliknite na ktorúkoľvek budovu a dajte jej vlastnú farbu a názov, zväčšite ju alebo ju vynechajte. Mapa pamiatok to pri známych stavbách urobí sama. Mapa môže ukázať aj jediný dom, najmenej 10 metrov na šírku; domy majú vtedy strechy, okná a komíny a okolo nich sú stromy, schody a múry.
+- **Známe stavby tak, ako naozaj vyzerajú:** ak niekto vytvoril voľný 3D model budovy, stránka ho nájde sama, postaví ho na jej pôdorys a pripraví na tlač. Veľké kostoly a hrady v Bratislave a Prahe a ďalšie hrady na západnom Slovensku sú z oficiálnych 3D skenov a domy na Slovensku a v Česku majú zmerané výšky. Všetky ostatné budovy vznikajú z mapy: majú skutočný pôdorys a, ak ich mapa pozná, aj skutočnú výšku a strechu. Okná nepozná ani sken, ani mapa, preto sú dokreslené tam, kde okná zvyčajne bývajú.
 - **Názvy:** stránka ponúkne vrchy, mestá, chaty a jazerá. Každý názov môžete vypnúť, posunúť alebo premenovať a pridať vlastné.
 - **Rám:** hexagón, kruh, štvorec alebo plagát s názvom, druhým riadkom, údajmi o behu, všetkými ročníkmi preteku, ktorý ste bežali viackrát, a s vlajkou. Vlajok je 60 a znaky na nich sú zjednodušené tak, aby sa dali vytlačiť. Ak sú farby vlajky podobné farbám mapy, použije ich filamenty, inak má vlastné.
-- **Tlač:** 60 až 340 mm, štandardné alebo jemné detaily, otvor na klinec, magnety alebo stojan na stôl, osobné venovanie na zadnej strane, cena a čas tlače. Potom si stiahnete 3MF so všetkými farbami, súbory STL alebo obrázok.
-- **Návod:** video na úvodnej stránke ukáže celý postup od nahrania behu po súbor na tlač.
+- **Tlač:** 60 až 340 mm, štandardné, jemné alebo živicové detaily, otvor na klinec, magnety alebo stojan na stôl, osobné venovanie na zadnej strane, cena a čas tlače. Potom si stiahnete 3MF so všetkými farbami, súbory STL alebo obrázok.
+- **Hotový výtlačok:** prehliadač mapu rozkrája na vrstvy a ukáže ju ako fotku hotového výtlačku, s každou vrstvou a čiarou. Posúvačom vidíte, ako rastie, a obrázok sa dá uložiť.
+
+  ![Mapa dómu ako hotový výtlačok](docs/printed.jpg)
+- **Návod:** 30-sekundové video na úvodnej stránke ukáže celý postup od behu po súbor na tlač.
 - **Jazyky:** slovenčina a angličtina. Prepínač je v hornej lište.
 
 ## Spustenie na vlastnom počítači
@@ -44,24 +50,30 @@ node scripts/llms.mjs
 
 Všetko, čo možno budete chcieť zmeniť, je v súbore [`config.js`](config.js).
 
-- **Ceny sú iba príklady.** Pred prijímaním objednávok si nastavte vlastné. Cena sa skladá zo základnej sumy, gramov filamentu, hodín tlače a počtu farieb. Štandardné a jemné detaily majú vlastné sadzby.
+- **Ceny sú iba príklady.** Pred prijímaním objednávok si nastavte vlastné. Cena sa skladá zo základnej sumy, gramov filamentu, hodín tlače a počtu farieb. Štandardné, jemné aj živicové detaily majú vlastné sadzby.
 - **Objednávky:** ak vyplníte `orderEmail`, návštevníci uvidia tlačidlo „Objednať e-mailom“. Otvorí im poštu s údajmi o mape a s odkazom, ktorý otvorí presne ich mapu. Adresa je potom verejná. Kým je políčko prázdne, návštevníci si môžu súbory stiahnuť alebo skopírovať odkaz.
 - Stránka neprijíma platby.
 
-## Štandardné a jemné detaily
+## Štandardné, jemné a živicové detaily
 
-| | Štandardné | Jemné |
-| --- | --- | --- |
-| Tryska | 0,4 mm | 0,2 mm |
-| Vrstvy | 0,2 mm | 0,12 mm |
-| Najtenšia čiara písma | 0,8 mm | 0,42 mm |
-| Hodia sa na | hory, veľké mapy | mestá, malé mapy |
-| Rysy, 250 mm, 10 farieb | 19 h, 380 g | 104 h, 640 g |
-| Praha, 250 mm, 8 farieb | 13 h, 190 g | 57 h, 270 g |
+| | Štandardné | Jemné | Živica |
+| --- | --- | --- | --- |
+| Tlačiareň | tryska 0,4 mm | tryska 0,2 mm | živicová (SLA) tlačiareň a na farebné diely tryska |
+| Vrstvy | 0,2 mm | 0,12 mm | 0,05 mm |
+| Najtenšia čiara písma | 0,8 mm | 0,42 mm | 0,3 mm |
+| Hodia sa na | hory, veľké mapy | mestá, malé mapy | historické centrá, jednotlivé budovy |
+| Rysy, 250 mm, 10 farieb | 19 h, 380 g | 102 h, 630 g | |
+| Praha, 250 mm, 8 farieb | 13 h, 190 g | 57 h, 270 g | |
+| Praha, Staré Město, 200 mm | | | 4 h, 55 ml živice, 76 g filamentu |
+| Dóm svätej Alžbety v Košiciach, šírka 120 m | 200 mm: 13 h, 280 g | 160 mm: 51 h, 310 g | 120 mm: 3 h, 53 ml, 30 g |
 
-3D pohľad ukazuje to, čo zvolená tryska dokáže vytlačiť. Menšie veci sú rozšírené alebo vynechané, takže náhľad a výtlačok sa zhodujú. Karta **Tlač** ukáže to isté miesto v oboch úrovniach vedľa seba.
+3D pohľad ukazuje to, čo zvolená tlačiareň dokáže vytlačiť. Menšie veci sú rozšírené alebo vynechané, takže náhľad a výtlačok sa zhodujú. Karta **Tlač** ukáže to isté miesto vo všetkých úrovniach vedľa seba.
 
-Časy sú odhady pre tlačiarne Bambu Lab (A2L pre štandardné, H2S pre jemné detaily) s výplňou 10 %. V 16 porovnaniach s programom Bambu Studio sa líšili asi o 5 %, pozri [`test/README.md`](test/README.md) (po anglicky). Iné tlačiarne potrebujú iný čas.
+**Živicová mapa vzniká na dvoch tlačiarňach.** Samotná mapa sa vytlačí jednou farbou na živicovej tlačiarni, so strechami, vežami a jednotlivými oknami. Trasa, voda, parky a označené budovy sa vytlačia na bežnej tlačiarni, každé vo svojej farbe, vložia sa do priehlbní v mape a prilepia. Okolo každého dielu je medzera 0,15 mm, na karte **Tlač** sa dá zmeniť. V ZIP-e je aj malá skúška, ktorá ukáže, čo potrebujú vaše dve tlačiarne, a plán, kam ktorý diel patrí. Mapa väčšia ako platňa živicovej tlačiarne sa rozdelí na časti.
+
+**Zblízka stoja farby čas.** Steny a strechy sú vtedy vedľa seba takmer v každej vrstve, takže tlačiareň vymieňa filament aj niekoľko stoviek ráz. Stránka ponúkne vytlačiť oboje jednou farbou, čo trvá menej ako polovicu času.
+
+Časy sú odhady pre tlačiarne Bambu Lab (A2L pre štandardné, H2S pre jemné detaily) s výplňou 10 %. V 26 porovnaniach s programom Bambu Studio sa líšili asi o 5 %, pozri [`test/README.md`](test/README.md) (po anglicky). Iné tlačiarne potrebujú iný čas.
 
 ## Použitie s Claude
 
@@ -81,6 +93,16 @@ Mapy vznikajú z otvorených dát a ich autori žiadajú, aby boli uvedení. Ope
 
 > Map by OpenMapTiles, data from OpenStreetMap (openstreetmap.org/copyright), heights from Mapterhorn (mapterhorn.com/attribution).
 
+Ak je budova zo skutočného 3D modelu alebo skenu, jeho autor, licencia a adresa sú pri mape na karte **Vzhľad** a priamo v súboroch na tlač. Nechajte ich pri výtlačku. Stránka použije len modely, ktorých licencia dovoľuje úpravy aj predaj výtlačkov (CC0, CC BY, CC BY-SA). Výtlačok s modelom CC BY-SA treba šíriť pod rovnakou licenciou.
+
+Aj namerané výšky, strechy a skeny sú otvorené dáta, všetky s licenciou CC BY 4.0. Stránka ich oreže na mapu, vyhladí a prevedie na tvary, ktoré sa dajú vytlačiť:
+
+- Slovensko, výšky budov: [3D stavby ZBGIS](https://www.skgeodesy.sk/geoportal/inspire/udaje-stiahnutie/), © GKÚ Bratislava, ÚGKK SR, 2026
+- Slovensko, strechy a terén: [DMP 1.0 a DMR 5.0](https://www.skgeodesy.sk/geoportal/zbgis/lls/poskytovanie/), © ÚGKK SR, 2023, výškové dlaždice [Freemap Slovakia](https://www.freemap.sk)
+- Bratislava a štrnásť slovenských hradov a pamiatok: [letecké laserové skenovanie](https://www.skgeodesy.sk/geoportal/zbgis/lls/poskytovanie/) z rokov 2025 a 2018, © ÚGKK SR
+- Česko: [DMP OK a DMR 5G](https://www.cuzk.gov.cz/Predpisy/Podminky-poskytovani-prostor-dat-a-sitovych-sluzeb/Podminky-poskytovani-prostorovych-dat-CUZK.aspx), © ČÚZK, 2025
+- Praha: [Fotorealistický 3D model Prahy 2023](https://geoportalpraha.cz/data-a-sluzby/otevrena-data), datový podklad © IPR Praha
+
 ## Služby, ktoré stránka používa
 
 Všetky sú zadarmo a nepotrebujú kľúč. Prevádzkujú ich dobrovoľníci alebo malé firmy, preto ich používajte s mierou. Ak čakáte veľa návštevníkov, prečítajte si ich pravidlá alebo si spustite vlastné kópie.
@@ -88,11 +110,20 @@ Všetky sú zadarmo a nepotrebujú kľúč. Prevádzkujú ich dobrovoľníci ale
 | Na čo | Služba | Ak nefunguje |
 | --- | --- | --- |
 | Mapa: ulice, budovy, voda, lesy, názvy | [OpenFreeMap](https://openfreemap.org) | nové mapy sa nedajú vytvoriť |
+| Jednotlivé domy s časťami, strechami a názvami, stromy a na blízkych mapách aj zem okolo domov | [Overpass od Private.coffee](https://overpass.private.coffee), potom [ovp.dresel.systems](https://ovp.dresel.systems) | [Overture Maps](https://overturemaps.org): tie isté domy bez stromov, trávnikov a schodov |
 | Výšky | [Mapterhorn](https://mapterhorn.com) | [Terrain Tiles na AWS](https://registry.opendata.aws/terrain-tiles/) |
 | Vyhľadávanie | [Photon](https://photon.komoot.io) | [Nominatim](https://nominatim.org), iba celé názvy |
 | Krajina, v ktorej mapa leží, kvôli návrhu vlajky | [Nominatim](https://nominatim.org), dostane iba zaokrúhlenú polohu | vyberte vlajku zo zoznamu |
 | Trasy po cestách | [Valhalla](https://valhalla.openstreetmap.de) | [BRouter](https://brouter.de), potom [OSRM](https://project-osrm.org) |
 | Značené trasy | [Waymarked Trails](https://hiking.waymarkedtrails.org) | nakreslite trasu ručne |
+| Skutočné 3D modely známych budov | [3D Model Repository](https://3dmr.eu), [Objaverse](https://huggingface.co/datasets/allenai/objaverse) na Hugging Face, [Wikimedia Commons](https://commons.wikimedia.org) | budova vznikne z mapy |
+| Odkazy na ďalšie modely budovy | [Sketchfab](https://sketchfab.com), na stiahnutie treba účet | bez odkazov |
+| Zmerané výšky, strechy a terén blízkych máp na Slovensku | [ÚGKK SR](https://www.skgeodesy.sk), čiastočne cez [Freemap Slovakia](https://www.freemap.sk) | výšky z mapy |
+| To isté v Česku | [ČÚZK](https://www.cuzk.gov.cz) a v Prahe [3D model mesta](https://geoportalpraha.cz) | výšky z mapy |
+
+Domy sú z dát OpenStreetMap (ODbL), aj tie od Overture Maps. Overture k nim pridáva domy a výšky, ktoré Microsoft rozpoznal na leteckých snímkach (ODbL), a v niektorých krajinách domy od firiem Esri, Google a ďalších (CC BY 4.0, [celý zoznam](https://docs.overturemaps.org/attribution/)). Mapa širšia ako 3 km sa najprv pýta Overture, aby šetrila dva malé servery.
+
+Tieto servery vidia, ktorá oblasť sa načítava. Private.coffee uchováva [skrátenú adresu najviac dva dni](https://overpass.private.coffee/), ovp.dresel.systems uchováva adresu aj otázku 14 dní. Oba dovoľujú aj komerčné použitie a Private.coffee takéto projekty prosí, aby zvážili príspevok. Freemap Slovakia prosí väčšie projekty, [aby sa mu pred použitím jeho dlaždíc ozvali](https://wiki.openstreetmap.org/wiki/Freemap_Slovakia).
 
 ## Jazyky
 
@@ -108,17 +139,26 @@ Všetky slovenské texty sú v súbore [`src/lang/sk.js`](src/lang/sk.js): vľav
 
 ## Videonávod
 
-Tlačidlo **Ako to funguje** na úvodnej stránke otvorí video s celým postupom, od nahrania behu po súbor na tlač. Trvá asi tri minúty a existuje v oboch jazykoch. Telefóny dostanú verziu na výšku. Video nemá zvuk: slová sú v obraze a okno ich ukáže aj ako text. Pri úprave mapy ho tlačidlo s trojuholníkom spustí od časti o otvorenej karte. Odkaz zakončený na `#guide` ho otvorí priamo. Súbory sú v priečinku `assets/guide` (spolu 42 MB) a načítajú sa, až keď si návštevník video spustí.
+Tlačidlo **Ako to funguje** na úvodnej stránke a pri úprave mapy otvorí 30-sekundové video so zvukom, od behu po súbor na tlač. Je v oboch jazykoch a telefóny dostanú verziu na výšku. Dá sa pozerať aj bez zvuku: slová sú v obraze a okno ich ukáže aj ako text. Pri úprave mapy ho tlačidlo s trojuholníkom spustí od časti o otvorenej karte. Odkaz zakončený na `#guide` ho otvorí priamo. Súbory sú v priečinku `assets/guide` a načítajú sa, až keď si návštevník video spustí.
 
-Skript nakrúca skutočnú stránku, preto sa po zmene dá video vyrobiť znova. Potrebujete Chrome a [ffmpeg](https://ffmpeg.org).
+Skript nakrúca skutočnú stránku a sám skladá hudbu, preto sa po zmene dá video vyrobiť znova. Potrebujete Chrome, [ffmpeg](https://ffmpeg.org) a Python s knižnicami numpy a scipy.
 
 ```
-node scripts/film/film.mjs draft wide-sk
-node scripts/film/film.mjs parts wide-sk
-node scripts/film/film.mjs join wide-sk
+node scripts/film/film.mjs draft wide30-sk
+node scripts/film/film.mjs all wide30-sk --again
+node scripts/film/film.mjs page
 ```
 
-Potom spustite to isté s `tall-sk` pre telefóny a nakoniec `node scripts/film/film.mjs page`. Anglické verzie sa volajú `wide` a `tall`. Príkaz `draft` trvá niekoľko minút a do priečinka `film` vedľa tohto priečinka uloží obrázok ku každej vete, aby ste si ich mohli najprv pozrieť. Nakrúcanie trvá asi dvadsať minút na jednu verziu. Ak chcete nakrútiť znova iba niektoré časti, pridajte ich názvy, napríklad `parts wide-sk frame,print`, a potom spustite `join`. Dej je v súbore [`scripts/film/story.mjs`](scripts/film/story.mjs), slovenské vety v [`scripts/film/story-sk.mjs`](scripts/film/story-sk.mjs). Ak návod nechcete, napíšte do súboru `src/ui/guide-data.js` `export const GUIDE = null;`.
+`draft` je rýchly náhľad: do priečinka `reels` vedľa tohto priečinka uloží hárok s dvoma malými obrázkami na každú sekundu. `all` video nakrúti a zostrihá, čo trvá asi štvrť hodiny; bez `--again` nakrúti iba to, čo chýba. `page` povie stránke o nových videách. Sú štyri:
+
+| Video | Na čo je | Jazyky |
+|---|---|---|
+| `wide30` | návod na počítači | `-en`, `-sk` |
+| `reel30` | návod na telefóne a video na Instagram | `-en`, `-sk`, `-cs` |
+| `reel10` | 10-sekundové video, ktorého koniec nadväzuje na začiatok | `-en`, `-sk`, `-cs` |
+| `teaser` | malý nemý obrázok na úvodnej stránke | `-en`, `-sk` |
+
+Videá na výšku a obálka ku každému sú aj v priečinku `reels`. S `--no-voice` sú bez hlasu, s `--hook 2` sa začnú inými slovami. Poradie záberov a všetky slová sú v súbore [`scripts/film/story.mjs`](scripts/film/story.mjs); po zmene v ňom stačí `film.mjs cut reel30-sk`. Čo sa deje v jednotlivých záberoch, je v súbore [`scripts/film/shots.mjs`](scripts/film/shots.mjs). Ak návod nechcete, napíšte do súboru `src/ui/guide-data.js` `export const GUIDE = null;`.
 
 ## Čo je kde
 
@@ -133,7 +173,7 @@ Potom spustite to isté s `tall-sk` pre telefóny a nakoniec `node scripts/film/
 | `scripts` | miestny server, skripty, ktoré vytvárajú `llms.txt`, súbory pre Claude, písma a zoznam slovenských názvov, a `film`, ktorý nakrúca videonávod |
 | `test` | testy a súbory s behmi na skúšku |
 
-Po zmene spustite v tomto priečinku `npm test` (asi minútu, potrebuje internet). Ak ste menili `config.js` alebo slová pre Claude, spustite aj `node scripts/llms.mjs`. Ak na to zabudnete, upozornia vás testy PrintForge. Súbory pre Claude sa balia nanovo pri každom zostavení PrintForge. Pre samotný Trailtile ich tu vytvorí `npm run build`.
+Po zmene spustite v tomto priečinku `npm test` (asi päť minút, potrebuje internet). Ak ste menili `config.js` alebo slová pre Claude, spustite aj `node scripts/llms.mjs`. Ak na to zabudnete, upozornia vás testy PrintForge. Súbory pre Claude sa balia nanovo pri každom zostavení PrintForge. Pre samotný Trailtile ich tu vytvorí `npm run build`.
 
 ## Licencia
 

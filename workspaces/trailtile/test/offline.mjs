@@ -1,13 +1,14 @@
 // What needs no internet: run files, links, palettes, texts.  node test/offline.mjs, or only one part of it: node test/offline.mjs files | numbers | flags
 import { readFile, stat } from 'node:fs/promises';
 import { check, throws, end } from './check.mjs';
-import { runsIn, statsOf, fmtTime, packRoute, unpackRoute, lineLength, trimEnds, factText } from '../src/core/route.js';
+import { runsIn, statsOf, fmtTime, packRoute, unpackRoute, lineLength, factText } from '../src/core/route.js';
 import { fromRuns, nice } from '../src/core/begin.js';
 import { blank, clean, pack, unpack, colorsOf, contrast, looks, filamentNames, filaments, PALETTES, DETAIL, FONTS } from '../src/core/design.js';
 import { FLAGS, FLAG_ROLES, flagCode, flagPrisms } from '../src/core/flags.js';
 import { loadFont, setLine, stack, minCap, gapOf, printable } from '../src/core/text.js';
 import { readAsset } from '../src/core/platform-node.js';
 import { layout } from '../src/core/layout.js';
+import { wantsHouses } from '../src/core/resin.js';
 import { buildFrame } from '../src/core/frame.js';
 import { levels, within } from '../src/core/scene.js';
 import { placeNames } from '../src/core/names.js';
@@ -28,8 +29,9 @@ check('dull names are left out', ['Morning Run', 'activity_123.fit', '20240517_0
 
 const d = clean({ ...blank(), route: two.route, title: 'Snowdon', frame: { ...blank().frame, runs: two.runs } }), back = unpack(pack(d)); check('a link keeps the whole design', JSON.stringify(back) === JSON.stringify(clean(back)) && back.title === 'Snowdon' && back.frame.runs.length === 2, `${pack(d).length} characters`);
 const l0 = lineLength(a[0].lines[0]), l1 = lineLength(unpackRoute(d.route)[0]); check('the route in a link stays exact', Math.abs(l0 - l1) / l0 < 0.02, `${(l0 / 1000).toFixed(2)} km, ${(l1 / 1000).toFixed(2)} km`);
-const cut = trimEnds(unpackRoute(d.route), 500); check('hidden ends are really cut off', Math.abs(lineLength(cut[0]) - (l1 - 1000)) < 5); check('rubbish in a link does no harm', (() => { const r = clean({ size: 'x', shape: 9, palette: '<b>', names: { own: 'no' }, frame: null, route: { lines: 5 } }); return r.size >= 60 && r.shape === 'hexagon' && Array.isArray(r.names.own); })());
-for (const e of EXAMPLES) check(`example ${e.id}`, unpack(e.design).route?.lines.length > 0 && !!unpack(e.design).title);
+check('rubbish in a link does no harm', (() => { const r = clean({ size: 'x', shape: 9, palette: '<b>', names: { own: 'no' }, frame: null, route: { lines: 5 } }); return r.size >= 60 && r.shape === 'hexagon' && Array.isArray(r.names.own); })());
+const town = (width, more) => { const q = clean({ ...blank(), style: 'city', detail: 'resin', size: 300, area: { center: [21.2583, 48.7202], width }, ...more }); return wantsHouses(q, layout(q)); }; check('single houses are asked for where they can be seen, and only for as much land as the servers give', town(300) && town(4000) && !town(7000) && !town(300, { style: 'relief' }) && !town(300, { show: { ...blank().show, buildings: false } }));
+for (const e of EXAMPLES) check(`example ${e.id}`, (unpack(e.design).route?.lines.length > 0 || unpack(e.design).area?.width > 0) && !!unpack(e.design).title);
 
 for (const p of PALETTES) { const c = colorsOf({ palette: p.id, colors: {} }), far = Math.min(...['low', 'mid', 'high', 'peak', 'forest', 'forest2', 'ground', 'road', 'green', 'water'].map(r => looks(c.route, c[r]))); const all = [...new Set(Object.values(c))], called = filamentNames(all); check(`palette ${p.id}: every filament has its own name`, new Set(called).size === all.length, all.length + ' colours'); check(`palette ${p.id}`, contrast(c.label, c.frame) >= 4 && far >= 0.12 && !!p.about, `text on the frame ${contrast(c.label, c.frame).toFixed(1)}, route on the ground ${far.toFixed(2)}`); }
 const word = '\u0160TRBSK\u00c9 PLESO 1085'; for (const id of Object.keys(FONTS)) for (const k of Object.keys(DETAIL)) { const f = await loadFont(id, readAsset), w = DETAIL[k].text, cap = minCap(f, word, w), l = setLine(f, word, cap, w); let gap = 9; for (let i = 1; i < l.letters.length; i++) gap = Math.min(gap, gapOf(l.letters[i - 1].rings, l.letters[i].rings)); check(`font ${id}, ${k}: gaps between letters`, gap >= w - 0.03, `${gap.toFixed(2)} mm, letters ${cap.toFixed(1)} mm high`); }

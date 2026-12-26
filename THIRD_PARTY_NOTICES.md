@@ -28,8 +28,13 @@ with its license next to it:
 
 Its maps are made from OpenStreetMap data (© OpenStreetMap contributors, ODbL)
 in tiles by OpenFreeMap and OpenMapTiles, with heights from Mapterhorn and
-Terrain Tiles. Keep the credits on its start page. Its README explains the
-credit that has to go with printed maps that are sold.
+Terrain Tiles. Single buildings also come from Overture Maps, from open data of
+the survey offices of Slovakia and Czechia and the City of Prague (CC BY 4.0),
+and from free 3D models (CC0, CC BY, CC BY-SA). None of these data are part of
+this repository; the browser loads them while a map is made, and the map names
+the author, license, and address of each model and scan. Keep the credits on its
+start page. Its README lists the sources and explains the credit that has to go
+with printed maps that are sold.
 
 ## Everything else
 

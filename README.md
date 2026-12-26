@@ -133,17 +133,23 @@ they do not certify structural strength or replace mechanical simulation.
 
 ### Trailtile
 
-Trailtile turns a run, a hike, a city, or any other place into a 3D map for a
-3D printer. Open **Trailtile** in the gallery, or visit
+Trailtile turns a run, a hike, a city, a single building, or any other place
+into a 3D map for a 3D printer. Open **Trailtile** in the gallery, or visit
 [http://127.0.0.1:4173/workspaces/trailtile/](http://127.0.0.1:4173/workspaces/trailtile/).
 It is in English and Slovak, and a video guide on its start page shows the whole
 way. [Its own README](./workspaces/trailtile/README.md) describes it in detail.
 
 - Upload a GPX, FIT, or TCX file, draw a route that follows real paths and
-  streets, or choose a place without a route.
+  streets, or choose a place without a route. A guide shows where to find the
+  file in Strava, Garmin Connect, and 19 other apps and watches.
 - Choose a style, colors, a frame, names, a size, and the detail of a 0.4 mm or
-  a 0.2 mm nozzle. The 3D view shows the parts that will be printed, with
-  mountains, water, forests, streets, and buildings.
+  a 0.2 mm nozzle, or of a resin printer with colored parts that are glued in.
+  The 3D view shows the parts that will be printed, with mountains, water,
+  forests, streets, and buildings.
+- Mark, name, enlarge, or leave out any building, or make a map of just one
+  house. Famous buildings use free 3D models and official scans where there are
+  any, and a tourist map makes them stand out by itself.
+- **As printed** slices the map in the browser and shows it layer by layer.
 - Download a multicolor 3MF or STL files, or send a link that opens the same map.
 - Claude can make maps too. Claude Code and Claude Desktop get a tool from the
   site; other Claude chats read a short guide and answer with a link.

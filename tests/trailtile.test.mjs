@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { SUPPORTED_LOCALES } from '../localization.js';
-import { TRAILTILE_SERVICES } from '../server.mjs';
+import { TRAILTILE_PICTURES, TRAILTILE_SERVICES } from '../server.mjs';
 import { workspaceById } from '../workspace-registry.js';
 import { CONFIG } from '../workspaces/trailtile/config.js';
 
@@ -39,16 +39,21 @@ test('the guide for assistants matches the address and the words of Trailtile', 
 });
 
 test('the security policy lets Trailtile ask its map services and nothing else', async () => {
-  const sources = (await Promise.all(['src/core/data.js', 'src/ui/map.js'].map(file => read(`workspaces/trailtile/${file}`)))).join('\n');
+  const files = ['data', 'osm', 'overture', 'surface', 'models'].map(name => `src/core/${name}.js`).concat('src/ui/map.js');
+  const sources = (await Promise.all(files.map(file => read(`workspaces/trailtile/${file}`)))).join('\n');
   const asked = new Set([...sources.matchAll(/https:\/\/[a-z0-9.-]+/gu)].map(match => match[0]));
-  assert.deepEqual([...asked].sort(), TRAILTILE_SERVICES.map(service => new URL(service).origin).sort());
+  // Pages about the data and the models: people open them, Trailtile itself never asks them.
+  for (const page of ['https://sketchfab.com', 'https://www.skgeodesy.sk', 'https://www.cuzk.gov.cz', 'https://geoportalpraha.cz']) assert.ok(asked.delete(page), `${page} is not in use any more`);
+  asked.add('https://*.hf.co'); // Hugging Face sends its files from there
+  assert.deepEqual([...asked].sort(), TRAILTILE_SERVICES.map(service => service.includes('*') ? service : new URL(service).origin).sort());
 
   const headers = await read('_headers');
   const policy = headers.match(/^\/workspaces\/trailtile\/\*$[\s\S]*?Content-Security-Policy: (.+)$/mu)?.[1] || '';
   assert.ok(policy.includes(`connect-src 'self' ${TRAILTILE_SERVICES.join(' ')};`), '_headers and server.mjs must name the same services');
+  assert.ok(policy.includes(`img-src 'self' data: blob: ${TRAILTILE_PICTURES.join(' ')};`), '_headers and server.mjs must name the same pictures');
 });
 
-test('Trailtile reads run files and has no untranslated text', async () => {
+test('Trailtile reads run files, keeps a hidden start and finish out of links, and has no untranslated text', async () => {
   // Its other tests build real maps from the internet: run `npm test` in workspaces/trailtile.
-  await Promise.all([runTrailtile('test/offline.mjs', 'files'), runTrailtile('test/lang.mjs')]);
+  await Promise.all([runTrailtile('test/offline.mjs', 'files'), runTrailtile('test/private.mjs'), runTrailtile('test/lang.mjs')]);
 });

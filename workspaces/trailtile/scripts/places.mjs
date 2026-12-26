@@ -5,7 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const lang = process.argv[2] || 'sk', folder = process.argv[3], here = dirname(fileURLToPath(import.meta.url)), agent = { 'User-Agent': 'Trailtile/1.0 (map maker)' }, key = `"name:${lang}"`;
+const lang = process.argv[2] || 'sk', folder = process.argv[3], here = dirname(fileURLToPath(import.meta.url)), agent = { 'User-Agent': 'map-maker/1.0' }, key = `"name:${lang}"`;
 const HOME = { sk: ['SK', 19.7, 48.7] };
 // where the coarse outline of the countries is wrong or says nothing, and names that would hide a place at home or are mistakes in the data
 const LAND = { 'Český Tešín': 'CZ', 'Dachla': 'EH', 'El-Aaiún': 'EH', 'Gibraltár': 'GI', 'Gorica': 'IT', 'Jeruzalem': '', 'Jevpatorija': 'UA', 'Kosovská Mitrovica': 'XK', 'Kostnica': 'DE', 'Macao': 'MO', 'Monako': 'MC', 'Nové Mesto pod Šiatrom': 'HU', 'Priština': 'XK', 'Salechard': 'RU', 'Sevastopoľ': 'UA', 'Simferopol': 'UA', 'Solotvyno': 'UA' };
@@ -16,7 +16,7 @@ const ASK = {
   peak: `node["natural"~"^(peak|volcano)$"][${key}](27,-19,66,45);out;`,
 };
 const have = (name, ask) => folder && existsSync(join(folder, name)) ? JSON.parse(readFileSync(join(folder, name), 'utf8')) : ask();
-const osm = q => async () => { const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: agent, body: new URLSearchParams({ data: `[out:json][timeout:60];${q}` }), signal: AbortSignal.timeout(70000) }), j = r.ok ? await r.json() : null; if (!j || j.remark) throw new Error(`OpenStreetMap did not answer: ${j?.remark || r.status}`); return j; };
+const osm = q => async () => { const r = await fetch('https://overpass.private.coffee/api/interpreter', { method: 'POST', headers: agent, body: new URLSearchParams({ data: `[out:json][timeout:60];${q}` }), signal: AbortSignal.timeout(70000) }), j = r.ok ? await r.json() : null; if (!j || j.remark) throw new Error(`OpenStreetMap did not answer: ${j?.remark || r.status}`); return j; };
 const land = await have('countries-50m.json', async () => (await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json', { headers: agent })).json());
 
 // the country around a point

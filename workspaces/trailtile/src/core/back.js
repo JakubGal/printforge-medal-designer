@@ -14,7 +14,7 @@ const magnets = lay => { const q = lay.size >= 100 ? lay.full : lay.box, a = (q[
 /** Room for text: half the free width between two heights, seen from the middle. */
 function room(lay, lv) {
   const cx = (lay.full[0] + lay.full[2]) / 2, M = 5, [x0, y0, x1, y1] = lay.full, P = ['hexagon', 'circle'].includes(lay.shape) ? inset(lay.outer, M) : [[x0 + M, y0 + M], [x1 - M, y0 + M], [x1 - M, y1 - M], [x0 + M, y1 - M]], taken = []; let hi = y1 - M;
-  if (lay.back === 'nail' && lv.low >= 3.2) { const { W, y } = nail(lay); hi = y - 14; } else if (lay.back === 'magnets') for (const [x, y] of magnets(lay)) taken.push([x - 8.5, y - 7.5, x + 8.5, y + 7.5]);
+  if (lay.back === 'nail' && (lv.thick || lv.low) >= 3.2) { const { W, y } = nail(lay); hi = y - 14; } else if (lay.back === 'magnets') for (const [x, y] of magnets(lay)) taken.push([x - 8.5, y - 7.5, x + 8.5, y + 7.5]);
   const at = y => { let a = Infinity; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; if ((p[1] > y) === (q[1] > y)) continue; a = Math.min(a, Math.abs(p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]) - cx)); } return a === Infinity ? 0 : a; };
   return { cx, lo: y0 + M + 0.01, hi: hi - 0.01, wide: (y0, y1) => { let w = Math.min(at(y0), at(y1)); for (const [a, b, c, d] of taken) if (b < y1 && d > y0) w = a < cx && c > cx ? 0 : Math.min(w, a > cx ? a - cx : cx - c); return Math.max(0, w); } };
 }
@@ -33,7 +33,7 @@ function split(words, n) {
 
 /** The texts on the underside: {rings, depth, lines, cap, credit, tooLong}. `small` is the narrow font for the credit. */
 export function backText(design, lay, lv, font, small) {
-  const w = lay.D.id === 'fine' ? 0.55 : 0.85, depth = Math.round((lay.D.id === 'fine' ? 0.36 : 0.4) / lay.D.layer) * lay.D.layer, R = room(lay, lv), width = lay.full[2] - lay.full[0];
+  const w = lay.F.id === 'fine' ? 0.55 : 0.85, depth = Math.round((lay.F.id === 'fine' ? 0.36 : 0.4) / lay.F.layer) * lay.F.layer, R = room(lay, lv), width = lay.full[2] - lay.full[0];
   // The credit stands as low as it can; the message gets the best place and wins when there is no room for both.
   const seats = list => { const out = []; for (const lines of list) { const cap = Math.max(...lines.map(s => minCap(small, s, w))); for (let y = R.lo; y < R.lo + (R.hi - R.lo) * 0.45; y += 1) { const b = block(small, lines, cap, w, y, R); if (b) { out.push({ ...b, lines, step: cap * 2.1 }); break; } } } const lowest = out.slice().sort((a, b) => a.top - b.top)[0] || null; return { lowest, fair: out.filter(c => c.top <= lowest.top + c.step) }; };
   const typed = printable(font, design.message.replace(/\s*\n\s*/g, ' ')).trim(), forced = design.message.split('\n').map(s => printable(font, s).trim()).filter(Boolean), words = typed.split(/\s+/).filter(Boolean);
@@ -54,8 +54,10 @@ export function backText(design, lay, lv, font, small) {
 }
 
 /** Cuts all of that out of the base plate: a slot for a nail head or pockets for round magnets, and the texts. */
-export function cutBack(K, lay, lv, plate, text) {
-  const thick = lv.low, cut = [];
+export const cutBack = (K, lay, lv, plate, text) => { const h = holes(K, lay, lv, text); return h ? plate.subtract(h) : plate; };
+/** Everything that is cut out of the back, as one solid, or null. */
+export function holes(K, lay, lv, text) {
+  const thick = lv.thick || lv.low, cut = [];
   if (lay.back === 'nail' && thick >= 3.2) {
     const lip = thick >= 4.4 ? 1.6 : 1.1, head = thick >= 4.4 ? 2.2 : 1.5, { W, y } = nail(lay), box = (a, b, c, d, z, h) => K.Manifold.cube([c - a, d - b, h]).translate([a, b, z]);
     // the head goes in below, the shaft slides up behind the lip; the nail may sit anywhere along the slot
@@ -64,7 +66,8 @@ export function cutBack(K, lay, lv, plate, text) {
     const d = Math.min(2.2, thick - 0.8); if (d > 0.9) for (const [x, y] of magnets(lay)) cut.push(K.Manifold.cylinder(d + 1, 5.1, 5.1, 48).translate([x, y, -1]));
   }
   if (text?.rings.length) cut.push(K.section(text.rings).extrude(text.depth + 1).translate([0, 0, -1]));
-  return cut.length ? plate.subtract(K.Manifold.union(cut)) : plate;
+  if (lv.sink) cut.push(K.section([lay.hole]).extrude(lv.sink + 1).translate([0, 0, lv.rim - lv.sink]));      // the tray that a resin map lies in
+  return cut.length ? K.Manifold.union(cut) : null;
 }
 
 /** The base as it is seen from below: the plate with everything cut out, the floor of the letters, and the dark inside of the holes. */
@@ -72,7 +75,7 @@ export function backMeshes(K, lay, lv, text, role) {
   return K.sync(() => {
     const bare = lay.style === 'none', top = bare ? Math.max(1, lv.low - lv.water - 0.4) : lv.rim, S = K.section([lay.outer]), out = [{ role, ...K.mesh(cutBack(K, lay, lv, S.extrude(top), text)) }];
     if (text.rings.length) out.push({ role, shade: 0.74, ...K.mesh(K.section(text.rings).extrude(0.02).translate([0, 0, text.depth - 0.02])) });
-    const hole = []; if (lay.back === 'nail' && lv.low >= 3.2) { const { W, y } = nail(lay); hole.push([[-W / 2, y - 9], [W / 2, y - 9], [W / 2, y + 3.4], [-W / 2, y + 3.4]]); } else if (lay.back === 'magnets') for (const [x, y] of magnets(lay)) hole.push(Array.from({ length: 48 }, (_, i) => [x + 5.1 * Math.cos(i * Math.PI / 24), y + 5.1 * Math.sin(i * Math.PI / 24)]));
+    const hole = []; if (lay.back === 'nail' && (lv.thick || lv.low) >= 3.2) { const { W, y } = nail(lay); hole.push([[-W / 2, y - 9], [W / 2, y - 9], [W / 2, y + 3.4], [-W / 2, y + 3.4]]); } else if (lay.back === 'magnets') for (const [x, y] of magnets(lay)) hole.push(Array.from({ length: 48 }, (_, i) => [x + 5.1 * Math.cos(i * Math.PI / 24), y + 5.1 * Math.sin(i * Math.PI / 24)]));
     if (hole.length) out.push({ role, shade: 0.5, hole: true, ...K.mesh(K.section(hole).extrude(0.02).translate([0, 0, 1])) });
     return out;
   });
