@@ -16,7 +16,7 @@ export function fileName(d, what, tile) {
 /** Who made the real 3D models in the map and who measured its houses, one line each. */
 export const modelCredits = (r, tx) => [...(r.credits?.length ? [tx('Real 3D models in this map, changed for the print:'), ...r.credits.map(c => '  ' + c)] : []), ...(r.measured?.credit ? [tx('Measured heights of the houses, changed for the print:'), '  ' + r.measured.credit] : [])];
 const note = (d, r, plan, { tx, number }) => [d.title || tx('Map'), '', tx('One STL per colour. Load all of them together as ONE object with several parts, so they stay aligned.'), '', tx('Nozzle: {n} mm', { n: number(r.lay.D.nozzle) }), tx('Layer height: {n} mm', { n: number(r.lay.D.layer) }), tx('No supports are needed.'), '', tx('Colours:'), ...plan.groups.map(g => `  ${g.slot}  ${g.name}  ${g.color}`), '',
-  tx('Map by OpenMapTiles, data from OpenStreetMap (openstreetmap.org/copyright), heights from Mapterhorn (mapterhorn.com/attribution).'), ...modelCredits(r, tx), tx('If you sell the print, put this line on the packaging and on the product page.'), ''].join('\r\n');
+  tx('Map by OpenMapTiles, data from OpenStreetMap (openstreetmap.org/copyright) and Overture Maps Foundation, heights from Mapterhorn (mapterhorn.com/attribution).'), ...modelCredits(r, tx), tx('If you sell the print, put this line on the packaging and on the product page.'), ''].join('\r\n');
 /**
  * The same for every detail level: a resin map and a picture of several tiles come as one ZIP with all their files.
  * o.tile: the id of the only tile that is wanted; o.grams: an empty object that gets the grams of every filament, see weigh; o.put: gets the ZIP of several tiles in pieces, so that it never has to be in the memory as a whole, and nothing is returned.

@@ -54,6 +54,10 @@ export const airOf = c => Math.max(3.4, c * 1.15);
 const isRound = shape => shape === 'hexagon' || shape === 'circle';
 /** Frames whose texts stand in one block under the map. On a square and on a poster the usual frame is one already; hexagons that touch each other have the same frame all around. */
 export const isBlock = design => { const { shape, frame: { style } } = design; return isRound(shape) ? (style === 'mat' || style === 'plate') && stepsOf(design).length < 2 : style === 'mat' || shape === 'square' && (style === 'plate' || style === 'text'); };
+/** A route on its own, on one square or one poster: its name stands above the map and the numbers below it. */
+export const isSplit = d => d.style === 'line' && !isRound(d.shape) && stepsOf(d).length < 2 && !['slim', 'none'].includes(d.frame.style);
+/** The frame of such a map in its two parts: [what stands above the map, what stands below it]. The upper one is the same on a square and on a poster. */
+export const halves = d => { const { title, ...rest } = d.frame.text; return [{ ...d, shape: 'square', frame: { ...d.frame, facts: [], runs: [], text: title === undefined ? {} : { title } } }, { ...d, title: '', subtitle: '', frame: { ...d.frame, flag: '', text: rest } }]; };
 /** Such a block: how high the name would like to be, and how wide a line may be that stands so high above the lower edge of the print. b: how wide the frame is at the sides; min: the thinnest line that prints. */
 export function placeOf(design, b, min) {
   const { shape, size: S } = design, w = wordsOf(design, min, 1), big = Math.max(w.low / CLOSEST, w.sized(S * (design.frame.style === 'mat' ? 0.036 : shape === 'square' ? 0.054 : 0.046))), side = 2 * Math.max(4, S * 0.034);
@@ -62,7 +66,7 @@ export function placeOf(design, b, min) {
 /** A convex outline without what lies below y. */
 function above(poly, y) { const out = []; poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length]; if (p[1] >= y) out.push(p); if ((p[1] >= y) !== (q[1] >= y)) { const t = (y - p[1]) / (q[1] - p[1]); out.push([p[0] + (q[0] - p[0]) * t, y]); } }); return out.filter((p, i) => { const q = out[(i + 1) % out.length], o = out[(i + out.length - 1) % out.length]; return p[1] === y || q[1] !== y && o[1] !== y || Math.min(Math.hypot(p[0] - q[0], p[1] - q[1]), Math.hypot(p[0] - o[0], p[1] - o[1])) > 0.5; }); }
 
-/** The print seen from above, in mm around its middle. border: how wide the frame is at the sides; caption: how high it is at the bottom, where that is more. */
+/** The print seen from above, in mm around its middle. border: how wide the frame is at the sides; caption: how high it is at the bottom, where that is more; head: how high it is at the top, where a name stands there. */
 export function outline(design) {
   const { shape, size: S } = design, D = detailOf(design).parts || detailOf(design), several = stepsOf(design).length > 1, round = isRound(shape), style = several && round && design.frame.style === 'plate' ? 'text' : design.frame.style;      // the frame always comes from a nozzle
   const R = S / 2, line = linesOf(design, D).all, slim = Math.max(2.4, line * 2, Math.min(7, S * 0.022)), under = isBlock(design), o = { shape, size: S, style }; let b = style === 'none' ? 0 : style === 'slim' ? slim : style === 'mat' ? Math.max(line + slim, S * 0.085) : Math.max(slim * 1.15, S * 0.04), deep = 0;
@@ -74,7 +78,11 @@ export function outline(design) {
   else if (shape === 'circle') { o.outer = disc(R); o.inner = deep > b ? above(disc(R - b), deep - R) : disc(R - b); }
   else {
     const H = S * SHAPES[shape].ratio, r = style === 'none' ? S * 0.02 : S * 0.035; o.margin = b; o.caption = under ? deep : style === 'text' || style === 'plate' ? Math.max(H - S + b, Math.min(H * 0.44, line + b * 1.05 + posterHigh(design, D.text, S - 2 * b - Math.max(2, S * 0.016), design.frame.flag ? flagWidth(design.frame.flag, 1) : 0))) : b;
-    o.outer = rect(-R, -H / 2, R, H / 2, r); o.inner = rect(-R + b, -H / 2 + o.caption, R - b, H / 2 - b, Math.max(0, r - b * 0.6));
+    if (isSplit(design)) {
+      const [up, low] = halves(design), high = q => { const { room, big } = placeOf(q, b, D.text); return blockHigh(q, D.text, room, big, q.frame.flag ? flagWidth(q.frame.flag, 1) : 0); }, W = S - 2 * b, rise = shape === 'poster' && style === 'text' && design.frame.profile && design.route?.ele?.length > 8;
+      o.head = Math.max(b, Math.min(H * 0.3, line + high(up))); const foot = isBlock(low) ? high(low) : posterHigh(low, D.text, W - Math.max(2, S * 0.016), 0), need = foot ? line + foot + (isBlock(low) ? 0 : b * 1.05) : b; o.caption = Math.max(b, Math.min(H * 0.42, rise ? Math.max(need + S * 0.14, H - W - o.head) : need));
+    }
+    o.outer = rect(-R, -H / 2, R, H / 2, r); o.inner = rect(-R + b, -H / 2 + o.caption, R - b, H / 2 - (o.head || b), Math.max(0, r - b * 0.6));
   }
   o.box = bounds(o.inner); o.full = bounds(o.outer); o.mid = [(o.box[0] + o.box[2]) / 2, (o.box[1] + o.box[3]) / 2]; o.innerW = o.box[2] - o.box[0];
   return o;

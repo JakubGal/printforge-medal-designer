@@ -173,7 +173,8 @@ ephemeral `?qa=` fixtures for repeatable interaction tests.
   real maps and needs the internet.
 - [ ] The start page shows the ready maps of the visitor's own country first. One
   opens finished, takes a name, a time, and a date, and an own recording of the
-  same run can replace its route.
+  same run can replace its route. An old link to a map that is no longer offered
+  leads to the maps of its country.
 - [ ] A GPX, a FIT, and a TCX file each open as a map with the right distance,
   climb, time, and date.
 - [ ] A drawn route follows paths, a marked trail can be picked, and a place

@@ -14,7 +14,7 @@ export const SOURCES = {
   mapIndex: 'https://tiles.openfreemap.org/planet',
   photon: 'https://photon.komoot.io',
 };
-export const ATTRIBUTION = '© OpenStreetMap contributors (ODbL) · OpenFreeMap · OpenMapTiles · Mapterhorn · AWS Terrain Tiles';
+export const ATTRIBUTION = '© OpenStreetMap contributors (ODbL) · Overture Maps Foundation · OpenFreeMap · OpenMapTiles · Mapterhorn · AWS Terrain Tiles';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 export async function get(url, { tries = 3, timeout = 15000, as = 'bytes', signal, headers } = {}) {

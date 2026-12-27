@@ -200,6 +200,7 @@ export function clean(x) {
     tour: { on: !!t.on, big: Math.round(clamp(t.big, 1, 6, b.tour.big) * 100) / 100, names: 'names' in t ? !!t.names : true, color: 'color' in t ? !!t.color : true, off: (Array.isArray(t.off) ? t.off : []).slice(0, 60).map(v => str(v, 40)).filter(Boolean) },
     back: pick(x.back, ['nail', 'magnets', 'stand', 'plain'], b.back), message: note(x.message, 160, 7), units: pick(x.units, ['km', 'mi'], 'km'), comma: !!x.comma,
   };
+  if (d.style === 'line' && d.frame.style === 'plate') d.frame.style = 'text';      // a route on its own has no plate with all the text below it
   return d;
 }
 

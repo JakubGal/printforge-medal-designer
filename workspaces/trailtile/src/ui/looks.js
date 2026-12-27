@@ -11,7 +11,7 @@ import { palette, oneColour } from '../core/palettes.js';
 import { timesWider } from '../core/tiles.js';
 
 document.head.append(el('link', { rel: 'stylesheet', href: new URL('./looks.css', import.meta.url).href }));
-/** Other words that lead to black, white and grey in the search. */
+/** Other words that lead to the black, white and grey colours in the search. */
 const GREYS = id => id === 'grey' ? ' ' + tx('monochrome, gray, no colours') : '';
 const FEW = 6, REST = 1200, KEEP = 60, LONG = 15000;      // looks to see at once; how many ms the hand rests before a map is built on the side; pictures that are kept; a computer that needs so many ms for one is left in peace for a minute
 
@@ -63,7 +63,7 @@ export function looksBox(panel) {
     if (choice && l.join() !== row) { row = l.join(); choice.append(...l.map(id => by[id].e)); } more.hidden = narrow.matches || l.length <= FEW; more.textContent = all ? tx('Show fewer looks') : tx('All {n} looks', { n: l.length }); says.textContent = worn ? tx(by[worn].l.hint) + '.' : tx('Each one changes colours, letters and frame at once. What you wrote stays, and so does a shape you chose.'); changed = performance.now(); soon(300); return worn;
   }
   const more = el('button.link', { type: 'button', onclick: () => { all = !all; c.sync(); } }), says = el('p.hint'); let choice = null;
-  choice = c.choice(tx('Ready looks'), { kind: 'looks', options: tiles.map(t => ({ id: t.id, label: tx(t.l.label), title: tx(t.l.hint), find: tx(t.l.hint) + GREYS(t.id), art: t.art })), get: arrange, set: (d, v) => { const r = rewear(d, by[v].l, kind(d), size); size = r.kept; Object.assign(d, r.design); }, hide: o => !shown.includes(o.id) });
+  choice = c.choice(tx('Ready looks'), { kind: 'looks', options: tiles.map(t => ({ id: t.id, label: tx(t.l.label), title: tx(t.l.hint), find: tx(t.l.hint), art: t.art })), get: arrange, set: (d, v) => { const r = rewear(d, by[v].l, kind(d), size); size = r.kept; Object.assign(d, r.design); }, hide: o => !shown.includes(o.id) });
   for (const q of choice.items) by[q.o.id].e = q.e; const eye = new IntersectionObserver(l => { for (const e of l) by[e.target.dataset.look].near = e.isIntersecting; soon(60); }); for (const t of tiles) { t.art.dataset.look = t.id; eye.observe(t.art); } narrow.addEventListener('change', () => c.sync()); arrange(store.d);
 
   const show = (t, pic, key, at) => { t.key = key; t.place = at; t.art.replaceChildren(pic, ...(t.l.set.tour && !key ? [el('span.look-sign', icon('tower', 20))] : [])); }, keep = (key, pic) => { kept.set(key, pic); if (kept.size > KEEP) kept.delete(kept.keys().next().value); };

@@ -38,7 +38,7 @@ const CAN = [
 const ASK = [
   [tx('How does it hang?'), tx('On one nail: the back has a hidden slot. You can also choose magnets, or a stand for the desk.')],
   [tx('How long does it take?'), tx('Next to the price you see how long your map prints, from a few hours to several days. You agree the day of delivery with the maker.')],
-  [tx('What is it made of?'), tx('Usually of PLA, a hard plastic made from plants. The colours go all the way through, nothing is painted. The finest level is made of resin.')],
+  [tx('What is it made of?'), tx('Usually of PLA, a hard plastic. The colours go all the way through, nothing is painted. The finest level is made of resin.')],
   [tx('What if a tile breaks?'), tx('Every tile of a large picture is a piece of its own, with a letter and a number. Only that one is printed again, the others stay on the wall.')],
   [tx('Sun, dust and water?'), tx('It is made for indoors. A soft brush takes the dust off. Do not leave it in a hot car, from about 50 \u00b0C it can bend.')],
   [tx('Can I come back to it later?'), tx('Yes. This browser remembers your last map and your basket, and the link you copy opens the map on any device.')],

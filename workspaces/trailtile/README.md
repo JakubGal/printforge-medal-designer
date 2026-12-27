@@ -16,9 +16,9 @@ It is a static website: no server program, no database, no account, no key. The 
 ## What it can do
 
 - **Route:** upload a run (GPX, FIT, TCX, KML, KMZ, GeoJSON, or a zip with such a file), draw a route that follows paths, pick a marked trail, or show a place without a route. Distance, climb, time and date come from the file and can be typed over, for example with the official 42.195 km of a marathon. The start and finish can be hidden, on the map and in every link to it.
-- **Ready maps:** about 500 finished maps of well-known races, hikes, easy walks, long trails and buildings in Slovakia, Czechia, Poland, Hungary, Austria, Germany and around the world. The start page shows those of the visitor's own country first, without asking for a position, and every other country is one click away. Open one, write your name, time and date, and it is ready to order. Your own recording of the same run can take the place of the drawn line.
+- **Ready maps:** about 500 finished maps of well-known runs, hikes, easy walks, long trails and buildings in Slovakia, Czechia, Poland, Hungary, Austria, Germany and around the world. The start page shows those of the visitor's own country first, without asking for a position, and every other country is one click away. Open one, write your name, time and date, and it is ready to order. Your own recording of the same run can take the place of the drawn line.
 - **No file yet?** Choose your app or watch, and the site opens the right page there and shows where to click. It knows 21 of them, among them Strava, Garmin Connect, Polar, Suunto, COROS, Apple Watch and Samsung Health. You sign in on their own pages; this site never sees your password.
-- **Look:** 16 ready looks and 30 palettes, shown on your own map, five ways to draw the land (mountains, city, layers, facets, just the line), and every colour on its own. In natural colours the tops are white only where there is snow, and a desert begins in red rock and sand.
+- **Look:** 16 ready looks and 28 palettes, shown on your own map, five ways to draw the land (mountains, city, layers, facets, just the line), and every colour on its own. In natural colours the tops are white only where there is snow, and a desert begins in red rock and sand.
 - **Buildings:** click any building, or find it by its name or address, to give it its own colour and name, make it bigger or leave it out. A tourist map does this by itself for the buildings people know. A map can be as small as one house, down to 10 metres across; then the houses get their roofs, windows and chimneys, and trees, stairs and walls stand around them.
 - **Famous buildings as they really look:** if somebody has made a free 3D model of a building, the site finds it by itself, sets it on its outline and makes it printable. The big churches and castles of Bratislava and Prague and more castles in western Slovakia come from official 3D scans, and houses in Slovakia and Czechia have measured heights. All other buildings are made from the map: real outlines and, where the map knows them, real heights and roofs. Neither the scans nor the map know the windows, so these are drawn where windows usually are.
 - **Countries, regions and national parks:** the site knows their outline. Only the land itself rises out of a flat base, or its border is a raised line with the neighbours and their borders around it. The names go to its own towns and peaks first. The largest countries fit too, on one tile or on several.
@@ -101,7 +101,7 @@ Assistants that work inside a browser can call `await trailtile.make({ via: ['Š
 
 The maps are made from open data, and its owners ask to be named. OpenStreetMap wants [the credit on the packaging, where the item is sold and, if possible, on the item](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines). The site cuts it into the underside when there is room, which small pieces don't always have. Put this line into the parcel and on your product page:
 
-> Map by OpenMapTiles, data from OpenStreetMap (openstreetmap.org/copyright), heights from Mapterhorn (mapterhorn.com/attribution).
+> Map by OpenMapTiles, data from OpenStreetMap (openstreetmap.org/copyright) and Overture Maps Foundation, heights from Mapterhorn (mapterhorn.com/attribution).
 
 If a building comes from a real 3D model or a scan, its author, licence and address stand under **Landmarks** in the editor and inside the print files. Keep them with the print. Only models are used whose licence allows changes and selling prints (CC0, CC BY, CC BY-SA). A print with a CC BY-SA model has to be passed on under the same licence.
 
@@ -155,7 +155,9 @@ They are in `assets/ready`: for every country a list with what stands on the car
 
 A link that ends in `#popular=cz` opens the maps of a country, `#ready=sk-rysy` opens one map.
 
-Trails come from OpenStreetMap. Courses of races follow what the organisers have published, street by street, so a corner can be off, and a course can change from year to year. The names of races belong to their organisers. Before you sell maps with such a name, ask the organiser whether you may use it.
+Trails come from OpenStreetMap. Courses of races follow what the organisers have published, street by street, so a corner can be off, and a course can change from year to year. The names of races belong to their organisers, and some marked trails are trade marks. So a ready map is named after its town and its way, such as "Berlin, 42.2 km", and whoever ran there writes on the own piece what they like. `node test/ready.mjs` finds such a name when one slips in. Before you sell maps with the name of a race, ask the organiser.
+
+The shape of a building can belong to somebody too, for example to its architect until 70 years after their death. Seven such buildings are not among the ready maps. Look at a building before you print it for somebody else.
 
 ## The guided walks
 

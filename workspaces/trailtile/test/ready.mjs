@@ -34,6 +34,9 @@ for (const land of lands) {
   for (const [k, text] of [['texts', 'every card has its texts in both languages'], ['picture', 'every card has a picture of the right size'], ['name', 'the search knows every name'], ['design', 'every design opens, and nobody else\'s name is on it'], ['route', 'every route is as long as its card says, without a time and a date'], ['price', 'every map has a sensible price'], ['twice', 'nothing is there twice']]) check(`${land}: ${text}`, !bad[k].length, some(bad[k]));
   check(`${land}: a flag for its button`, land === 'world' || drawFlag(land.toUpperCase(), 14, 1.1).layers.length > 0);
 }
+// a ready map is named after its town and its way: the name of an event or of a marked trail can belong to somebody. Whoever ran there writes on the own piece what they like
+const seenOf = id => { const land = LANDS[id.split('-')[0]] ? id.split('-')[0] : 'world'; return read(`${land}.json`).find(c => c[0] === id); }, EVENT = /mar[at]+h?[o\u00f3]n|\bUTMB\b|\bGR\s?\d|k[e\u00e9]kt[u\u00fa]r|ultra(balaton|trail)|st[i\u00ed]ha[c\u010d]k|sedmi[c\u010d]ka|\w(berg|see|steig|brocken|alster|hermanns)lauf\b/i, called = [...seen.keys()].filter(id => id !== 'world-marathon-athens' && EVENT.test(JSON.stringify(seenOf(id).slice(2, 6)))); check('no ready map has the name of an event or of a protected trail', !called.length, some(called));
+const GONE = /je[s\u0161]t[e\u011b]d|kultur|liche|hundertwasser|reichstag|sagrada|opera house/i, still = [...seen.keys()].filter(id => { const c = seenOf(id); return c[1] === 'building' && GONE.test(JSON.stringify(c.slice(0, 4))); }); check('no building whose shape still belongs to somebody is for sale', !still.length, some(still));
 check('the search has no map that is gone', [...names.keys()].every(id => seen.has(id)) && names.size === seen.size, `${names.size} names, ${seen.size} maps`);
 
 // ------------------------------------------------------------------ whose maps a visitor sees
@@ -52,8 +55,9 @@ chooseLand('pl'); check('the own choice wins and is remembered', chosenLand() ==
 
 // ------------------------------------------------------------------ found by name
 const list = read('names.json'), hits = (q, here) => matching(list, q, here).map(o => o.id);
-check('the own country comes first', hits('maraton', 'sk')[0] === 'sk-kosice-maraton' && hits('maraton', 'cz')[0].startsWith('cz-') && hits('rysy', 'pl')[0] === 'pl-rysy' && hits('Rysy', 'sk')[0] === 'sk-rysy', some(hits('maraton', 'sk')));
+check('the own country comes first', hits('maraton', 'sk')[0] === 'sk-kosice-42' && hits('maraton', 'cz')[0].startsWith('cz-') && hits('rysy', 'pl')[0] === 'pl-rysy' && hits('Rysy', 'sk')[0] === 'sk-rysy', some(hits('maraton', 'sk')));
 check('only maps that fit', hits('Rysy', 'hu').length === 2 && !hits('qwertz', 'sk').length && !hits('ko', 'sk').length, some(hits('Rysy', 'hu')));
 check('without accents, in both languages, by its place', hits('kosice', 'world')[0].startsWith('sk-') && hits('Eiffelova veža', 'sk')[0]?.startsWith('world-') && hits('eiffel tower', 'sk')[0]?.startsWith('world-') && hits('PRAZSKY HRAD', 'de')[0].startsWith('cz-'), some(hits('eiffel tower', 'sk')));
-check('a famous one from abroad goes before a half fitting one at home', hits('London Marathon', 'sk')[0] === 'world-london-marathon' && hits('Schneeberg', 'sk')[0] === 'at-schneeberg');
+check('a famous one from abroad goes before a half fitting one at home', hits('London 42', 'sk')[0] === 'world-london-42' && hits('Schneeberg', 'sk')[0] === 'at-schneeberg');
+check('a run is found by its town and the word for its length', hits('London marathon', 'sk')[0] === 'world-london-42' && hits('Ko\u0161ick\u00fd marat\u00f3n', 'sk')[0] === 'sk-kosice-42' && hits('Berlin marathon', 'de')[0] === 'de-berlin-42' && hits('polmarat\u00f3n', 'sk')[0] === 'sk-kosice-sena', some(hits('London marathon', 'sk')));
 end();

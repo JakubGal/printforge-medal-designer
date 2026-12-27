@@ -144,7 +144,7 @@ export function sheet(list, done, words) {
     if (p.facts) out.push(bare ? tx('For one: about {h} h, {ml} ml of resin', { h: number(Math.max(1, Math.round(p.facts.hours))), ml: number(p.facts.ml) }) : p.facts.ml ? tx('For one: about {h} h, {ml} ml of resin, {g} g of filament', { h: number(Math.max(1, Math.round(p.facts.hours))), ml: number(p.facts.ml), g: number(p.facts.grams) }) : tx('For one: about {h} h, {g} g of filament', { h: number(Math.max(1, Math.round(p.facts.hours))), g: number(p.facts.grams) }));
     if (c.length) out.push(tx('Colours:'), ...c.map((v, k) => `  ${k + 1}  ${names[k]}  ${v}`)); if (d.back === 'magnets') out.push(tx('Magnets, 10 x 2 mm: {n}', { n: layoutsOf(d).reduce((n, t) => n + magnets(t.lay).length, 0) }));
   });
-  out.push('', '', tx('Map by OpenMapTiles, data from OpenStreetMap (openstreetmap.org/copyright), heights from Mapterhorn (mapterhorn.com/attribution).'), tx('If you sell the print, put this line on the packaging and on the product page.'), ''); return out.join('\r\n').replace(/\p{Surrogate}/gu, '');
+  out.push('', '', tx('Map by OpenMapTiles, data from OpenStreetMap (openstreetmap.org/copyright) and Overture Maps Foundation, heights from Mapterhorn (mapterhorn.com/attribution).'), tx('If you sell the print, put this line on the packaging and on the product page.'), ''); return out.join('\r\n').replace(/\p{Surrogate}/gu, '');
 }
 /** The name of the ZIP with everything. */
 export const zipName = (list, words) => { const { tx } = words; return `${slug(list.length === 1 ? titleOf(list[0], words) : tx('my maps'))}-3mf.zip`; };

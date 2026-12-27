@@ -1,6 +1,6 @@
 // The frame: its plate, the raised texts on it, the coloured lines around the map, the scale bar and the height profile.
 import { setLine, minCap, ringsOf, place, bend, printable, missing } from './text.js';
-import { rect, inset, bounds, disc, hexagon, linesOf, isBlock, placeOf, airOf } from './layout.js';
+import { rect, inset, bounds, disc, hexagon, linesOf, isBlock, isSplit, halves, placeOf, airOf } from './layout.js';
 import { SECOND, CLOSEST, lineOf, secondOf, GAPS, RUN, CALM, AIR, ONE, oneRow, small, worded, wordsOf, balance, splits, block, stacked, textLine, figures, figuresWide } from './lettering.js';
 import { colorsOf, contrast, hasScale } from './design.js';
 import { FLAGS, flagWidth } from './flags.js';
@@ -126,7 +126,10 @@ export function buildFrame(design, lay, font, lv) {
     lost(n) { if (n > 0) say('runs', `${n} more`); }, say,
   };
   const sides = seat || lay.shape === 'poster' ? ['left'] : lay.shape === 'hexagon' ? ['left', 'right', 'upperLeft', 'upperRight'] : ['left', 'right', 'top']; out.missing = missing(font, [c.words.titles[0], c.words.sub, ...c.words.runs.flat(), ...sides.map(k => f.text[k])].join(' '));
-  (seat ? inBlock : lay.shape === 'hexagon' ? onSides : lay.shape === 'circle' ? onArcs : onPoster)(c);
+  if (isSplit(design)) {      // a route on its own: one block above the map, and one below it
+    const [x0, , x1, y1] = lay.full, [up, low] = halves(design), part = (d, more) => { const seat = placeOf(d, lay.border, min); return { ...c, design: d, f: d.frame, T: d.frame.text, seat, words: { ...wordsOf(d, min, seat.big), facts: c.words.facts }, ...more }; };
+    inBlock(part(up, { lay: { ...lay, full: [x0, lay.box[3] + rim.all, x1, y1], box: [lay.box[0], y1 + rim.all, lay.box[2], y1] } })); (isBlock(low) ? inBlock : onPoster)(part(low, { code: '' }));
+  } else (seat ? inBlock : lay.shape === 'hexagon' ? onSides : lay.shape === 'circle' ? onArcs : onPoster)(c);
   raise('label', label); raise('accent', bars); return out;
 }
 /** Which numbers belong together: how far and how high on the left, how long and when on the right. Without one of the two, the others are shared out. */
