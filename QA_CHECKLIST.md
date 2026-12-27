@@ -176,7 +176,8 @@ ephemeral `?qa=` fixtures for repeatable interaction tests.
   same run can replace its route. An old link to a map that is no longer offered
   leads to the maps of its country.
 - [ ] **Several days** beside the date turns it into **From** and **To**, both days
-  stand on the frame, and a recording that goes on for days fills them in.
+  stand on the frame, and a recording that goes on for days fills them in. Typed
+  with the keyboard, 28 July to 3 August stays 28 July to 3 August.
 - [ ] A GPX, a FIT, and a TCX file each open as a map with the right distance,
   climb, time, and date.
 - [ ] A drawn route follows paths, a marked trail can be picked, and a place
