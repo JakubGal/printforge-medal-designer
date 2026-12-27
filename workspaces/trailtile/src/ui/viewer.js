@@ -289,7 +289,7 @@ export class Viewer {
   /** The spot under the pointer and up to `far` pixels around it, drawn into a small picture of its own with numbers instead of colours: part, height, house or not, group. */
   peek(e, far) {
     const b = this.el.getBoundingClientRect(), pr = this.r.getPixelRatio(), n = far * 2 + 1, px = new Uint8Array(n * n * 4), { cam, light, r } = this, X = Math.floor((e.clientX - b.left) * pr) - far, Y = Math.floor((e.clientY - b.top) * pr) - far, was = cam.aspect; this.eyes ||= new Map(); if (!this.eyes.has(n)) this.eyes.set(n, target(n, n, T.UnsignedByteType, { depthBuffer: true }));
-    const t = this.eyes.get(n); cam.setViewOffset(this.el.width, this.el.height, X + this.shift[0] * pr, Y + this.shift[1] * pr, n, n); light.clear(t); light.draw('pick', cam, t); r.readRenderTargetPixels(t, 0, 0, n, n, px); r.setRenderTarget(null); cam.aspect = was; this.slide(); cam.updateProjectionMatrix(); return { n, px, ray: (x, y) => this.ray({ clientX: b.left + (X + x + 0.5) / pr, clientY: b.top + (Y + n - 0.5 - y) / pr }) };
+    const t = this.eyes.get(n); cam.setViewOffset(this.el.width, this.el.height, X + this.shift[0] * pr, Y + this.shift[1] * pr, n, n); light.clear(t); light.draw('pick', cam, t); r.readRenderTargetPixels(t, 0, 0, n, n, px); r.setRenderTarget(null); cam.aspect = was; this.slide(this.shift); cam.updateProjectionMatrix(); return { n, px, ray: (x, y) => this.ray({ clientX: b.left + (X + x + 0.5) / pr, clientY: b.top + (Y + n - 0.5 - y) / pr }) };
   }
   /** The part of the map under the pointer: {role, house, group: which of the groups it stands in, at: [x, y, z] in mm, dir: where the look goes from there}, or null. */
   hitAt(e, far = Math.round((e.pointerType === 'touch' ? 12 : 7) * this.r.getPixelRatio())) {

@@ -3,7 +3,8 @@ import { el, icon } from './dom.js';
 import { tx, said } from './lang.js';
 import { Controls } from './controls.js';
 import { isBlock, isSplit } from '../core/layout.js';
-import { WRITE, rename, tickName, aboutName } from './parts.js';
+import { factText } from '../core/route.js';
+import { WRITE, rename, tickName, aboutName, runValues } from './parts.js';
 
 const row = (ico, text, onclick) => el('button', { type: 'button', onclick }, icon(ico, 21), el('span', el('b', text)), icon('right', 18));
 /** The corners of a text that lies turned on the frame. */
@@ -26,7 +27,9 @@ export function nameCard(app, it) {
 export function textCard(app, t) {
   const { store, card } = app, c = new Controls(store), own = store.d.frame.text[t.slot] !== undefined, slot = { left: isSplit(store.d) ? tx('Line below the map') : isBlock(store.d) || store.d.shape === 'poster' ? tx('Line below the name') : tx('Lower left'), right: tx('Lower right'), upperLeft: tx('Upper left'), upperRight: tx('Upper right'), top: tx('Around the top') }[t.slot], values = el('button.link', { type: 'button', onclick: () => app.show('route', 'km-field') }, tx('Change the values'));
   if (t.slot === 'runs') { app.show('text', () => document.querySelectorAll('#runs .run')[t.row || 0] || document.getElementById('runs')); return null; }
-  const [title, ...body] = t.slot === 'title' || t.slot === 'subtitle' ? [tx('Text on the frame'), WRITE.title(c), WRITE.subtitle(c)] : t.slot === 'flag' ? [tx('Flag'), WRITE.flag(c)] : [slot || tx('Numbers on the frame'), !own && WRITE.facts(c, app), store.d.route && !own && values, slot && WRITE.side(c, t.slot, own ? slot : tx('Or your own words here'))];
+  // the numbers that stand on this side can be changed right here, and so can one that is switched on now
+  const d = store.d, words = d.route && !own ? factText(d) : {}, low = t.text.toLowerCase(), here = d.frame.facts.filter(k => words[k] && (low.includes(words[k].toLowerCase()) || k === 'date' && low.includes(d.route.date.slice(0, 4)))), change = here.length ? runValues({ c, app }, 'card-', q => q.frame.facts.filter(k => here.includes(k) || !d.frame.facts.includes(k))) : values;
+  const [title, ...body] = t.slot === 'title' || t.slot === 'subtitle' ? [tx('Text on the frame'), WRITE.title(c), WRITE.subtitle(c)] : t.slot === 'flag' ? [tx('Flag'), WRITE.flag(c)] : [slot || tx('Numbers on the frame'), !own && WRITE.facts(c, app), d.route && !own && change, slot && WRITE.side(c, t.slot, own ? slot : tx('Or your own words here'))];
   card.thing({ at: [t.x, t.y, app.state.layout.levels.rim + 1], ring: corners(t), title, c, body: [...body.filter(Boolean), el('div.rows', row('text', tx('Letters'), () => app.show('text', 'letters')), row('drop', tx('Colour of the text'), () => app.pickColour(['label'], card.box)), row('frame', tx('Everything about the text'), () => app.show('text')))] });
   return card.box.querySelector(t.slot === 'subtitle' ? '.field:nth-of-type(2) input' : '.card-in input, .card-in select');
 }

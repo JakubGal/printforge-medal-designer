@@ -4,6 +4,7 @@ import { rect, inset, bounds, disc, hexagon, linesOf, isBlock, isSplit, halves, 
 import { SECOND, CLOSEST, lineOf, secondOf, GAPS, RUN, CALM, AIR, ONE, oneRow, small, worded, wordsOf, balance, splits, block, stacked, textLine, figures, figuresWide } from './lettering.js';
 import { colorsOf, contrast, hasScale } from './design.js';
 import { FLAGS, flagWidth } from './flags.js';
+import { MONTHS } from './route.js';
 import { lineAlong } from './tiles.js';
 
 // ------------------------------------------------------------------ one text in its place
@@ -53,9 +54,10 @@ function named(font, f, titles, W, room, H, most, min) {
 const nameIn = (c, W, H, most) => { const had = c.names ||= new Map(), k = [W, H, most].join(); if (!had.has(k)) had.set(k, named(c.font, c.f, c.words.titles, W, () => W, H, most, c.min)); return had.get(k); };
 
 // ------------------------------------------------------------------ numbers
-const shortDate = s => { const m = /^(\d+) (\w+) (\d{4})$/.exec(s); return m ? `${m[1]}.${'JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC'.indexOf(m[2]) / 3 + 1}.${m[3]}` : s.replace(/^(\d+)\. (\d+)\. (\d{4})$/, '$1.$2.$3'); };
+/** A date in figures and without air: 5.4.2026, 3.–8.8.2026, 28.12.2026–3.1.2027. One day without its year is short enough as it is. */
+const shortDate = s => /^\d+(\.| [A-Z]{3}) .*\d{4}$|^\d+.*\u2013/.test(s) ? s.replace(/ ([A-Z]{3})/g, (_, m) => `.${MONTHS.indexOf(m) + 1}.`).replace(/^(\d+)\u2013/, '$1.\u2013').replace(/ /g, '') : s;
 /** Shorter ways to write a number, because half a number would be a wrong one. `tight` says the same: the arrow already tells that it is a climb. `least` says less: the year, whole kilometres. */
-const tight = s => shortDate(s).replace(/^(\u2191 [\d ]+) (M|FT)$/, '$1'), least = s => tight(s).replace(/^\d+\.\d+\.(\d{4})$/, '$1').replace(/^(\d{2,})[.,](\d+) (KM|MI)$/, (_, a, b, u) => `${Math.round(`${a}.${b}`)} ${u}`), WAYS = [s => s, shortDate, tight];
+const tight = s => shortDate(s).replace(/^(\u2191 [\d ]+) (M|FT)$/, '$1'), least = s => tight(s).replace(/^\d+\.(?:\d+\.)?(?:(\d{4})?\u2013\d+\.\d+\.)?(\d{4})$/, (_, a, b) => a ? `${a}\u2013${b}` : b).replace(/^(\d{2,})[.,](\d+) (KM|MI)$/, (_, a, b, u) => `${Math.round(`${a}.${b}`)} ${u}`), WAYS = [s => s, shortDate, tight];
 /** The same numbers in every way that may be printed, the best first: [texts, what is missing: {text, short}]. First all of them get shorter from the last one on, then the last one goes. */
 function* shorter(q) { const less = t => least(t) !== tight(t); for (let n = q.length; n > 0; n--) { const some = q.slice(0, n), gone = q.slice(n).map(text => ({ text })); for (const w of WAYS) yield [some.map(w), gone]; for (let k = n - 1; k >= 0; k--) if (less(q[k])) yield [some.map((t, i) => i < k ? tight(t) : least(t)), [...some.slice(k).filter(less).map(text => ({ text, short: least(text) })), ...gone]]; } }
 /** Rows of numbers whose figures all have one height, as high as they fit, N at most: [{items, W: figures' height -> how wide the row may be}] -> lines, or null. */

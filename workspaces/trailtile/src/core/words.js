@@ -5,7 +5,7 @@ import { lookUp, isBuilding, spanOf, pool, routeOnFoot, trailInfo, trailLine, tr
 import { plain } from './find.js';
 import { FLAGS, FLAG_ROLES, flagCode } from './flags.js';
 import { inOne } from './printers.js';
-import { packRoute, lineLength, unpackRoute, parseTime } from './route.js';
+import { packRoute, lineLength, unpackRoute, parseTime, dates } from './route.js';
 import { distM, decodeLine } from './geo.js';
 import { firstDesign, framed } from './looks.js';
 import { layout } from './layout.js';
@@ -31,7 +31,8 @@ export const WORDS = {
   km: { number: true, say: 'Distance to print, if it should differ from the measured one, for example the official 42.195.' },
   climb: { number: true, say: 'Metres climbed to print, if they should differ from the measured ones.' },
   time: { say: 'Finish time, like 4:05:30.' },
-  date: { say: 'Date, like 2026-05-17.' },
+  date: { say: 'Date, like 2026-05-17. The first day of something that took several.' },
+  until: { say: 'Last day of something that took several, like 2026-08-08: with date=2026-08-03 the frame says 3\u20138 AUG 2026. Left out: it took one day.' },
   runs: { list: true, say: 'Several runs on the same route, each with a label and a time: "2024 4:12:07". They are all listed on the one frame.' },
   style: { of: Object.keys(STYLES), say: `${Object.entries(STYLES).map(([k, v]) => `${k} = ${v.hint[0].toLowerCase()}${v.hint.slice(1)}`).join('; ')}. Left out: city wherever people live and the print would show the houses, relief elsewhere.` },
   palette: { of: PALETTES.map(p => p.id), say: `Colours: ${PALETTES.filter(p => !p.old).map(p => `${p.id} (${p.about})`).join(', ')}. Left out: one that suits this kind of map.` },
@@ -68,6 +69,13 @@ const list = v => (Array.isArray(v) ? v : String(v ?? '').split('|')).map(s => S
 const number = (v, what) => { const n = Number(String(v).replace(',', '.').replace(/[^\d.+-]/g, '')); if (!Number.isFinite(n)) throw new Error(`"${v}" is not a number (${what}).`); return n; };
 const oneOf = (v, o, what) => { const s = String(v).trim().toLowerCase(), keys = Array.isArray(o) ? o : Object.keys(o); const hit = keys.find(k => k === s) || keys.find(k => o[k]?.label?.toLowerCase() === s || String(o[k]).toLowerCase() === s); if (!hit) throw new Error(`"${v}" is not a ${what}. Choose from: ${keys.join(', ')}.`); return hit; };
 export const seconds = (v, km) => { const s = parseTime(v, km); if (s == null) throw new Error(`"${v}" is not a time. Write it like 4:05:30.`); return s; };
+const dayOf = v => { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v.trim()), t = m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '', at = Date.parse(t); if (!Number.isFinite(at) || new Date(at).toISOString().slice(0, 10) !== t) throw new Error(`"${v}" is not a date. Write it like 2026-05-17.`); return t; };
+/** Writes the first and the last day into a route. Both may stand in `date`, like 2026-08-03/2026-08-08. What is not said stays, but a last day that a new first one has passed goes. */
+function days(r, date, until) {
+  const both = date && /^\s*(\S+?)\s*(?:\/|\.\.|[\u2013\u2014]|\s(?:-|to|until)\s)\s*(\S+)\s*$/i.exec(String(date)), first = date ? dayOf(both ? both[1] : String(date)) : r.date, said = until || (both ? both[2] : ''), last = said ? dayOf(String(said)) : r.until;
+  if (said && !first) throw new Error('"until" is the last day of something that took several. Say the first one as well, with "date".'); if (said && last < first) throw new Error(`"until" is ${last}, which is before the first day, ${first}.`);
+  delete r.until; Object.assign(r, dates(first, last));
+}
 const coords = s => { const m = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(s); return m && Math.abs(m[1]) <= 85 && Math.abs(m[2]) <= 180 ? { name: '', lat: +m[1], lon: +m[2], detail: 'coordinates' } : null; };
 const at = p => [p.lon, p.lat], far = (a, b) => distM(at(a), at(b));
 const label = p => p.name ? `${p.name}${p.detail && p.detail !== 'coordinates' ? `, ${p.detail}` : ''}` : `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`;
@@ -137,9 +145,9 @@ export async function designFrom(q, { on = () => {}, base = null, start = null, 
   if (has('neighbours')) { const on = oneOf(q.neighbours, WORDS.neighbours.of, 'choice for the neighbours') === 'on'; if (typeof d.border?.near === 'boolean') { d.border.near = on; if (on && !has('border') && d.border.as === 'land') d.border.as = 'line'; } else if (on) notes.push('There are no borders of neighbours to show on this map.'); }
   if (!d.route && !d.area) throw new Error('Say what the map should show: "via" for a route through places, "trail" for a marked trail, or "place" for an area.');
 
-  if (base) { for (const k of ['title', 'subtitle']) if (none(k)) d[k] = ''; if (none('message')) d.message = ''; if (none('runs')) d.frame.runs = []; if (none('flag')) d.frame.flag = ''; if (none('colors')) d.colors = {}; if (none('names')) d.names.own = []; if (none('mark')) d.marks = []; if (none('tourist')) d.tour = { ...d.tour, on: false }; if (none('hide')) d.names.hide = []; if (none('count')) d.names.count = null; if (none('lang')) d.names.lang = ''; if (none('filaments')) d.maxColors = 0; if (d.route) { if (none('time')) d.route.seconds = null; if (none('date')) d.route.date = null; } if (none('width')) { d.zoom = 1; if (d.route) d.area = null; } }
+  if (base) { for (const k of ['title', 'subtitle']) if (none(k)) d[k] = ''; if (none('message')) d.message = ''; if (none('runs')) d.frame.runs = []; if (none('flag')) d.frame.flag = ''; if (none('colors')) d.colors = {}; if (none('names')) d.names.own = []; if (none('mark')) d.marks = []; if (none('tourist')) d.tour = { ...d.tour, on: false }; if (none('hide')) d.names.hide = []; if (none('count')) d.names.count = null; if (none('lang')) d.names.lang = ''; if (none('filaments')) d.maxColors = 0; if (d.route) { if (none('time')) d.route.seconds = null; if (none('date')) d.route.date = null; if (none('date') || none('until')) delete d.route.until; } if (none('width')) { d.zoom = 1; if (d.route) d.area = null; } }
   if (has('title')) d.title = String(q.title); if (has('subtitle')) d.subtitle = String(q.subtitle);
-  if (d.route) { const drawn = d.route.km; if (has('km')) d.route.km = number(q.km, 'km'); if (has('km') && !has('climb') && !has('facts') && drawn && Math.abs(d.route.km / drawn - 1) > 0.2) { d.frame.facts = d.frame.facts.filter(f => f !== 'climb'); notes.push(`The line drawn is ${Math.round(drawn * 10) / 10} km long, so its climb would not fit ${d.route.km} km. It was left off the frame; give "climb" to print one.`); } if (has('climb')) d.route.climb = number(q.climb, 'climb'); if (has('time')) d.route.seconds = seconds(q.time, d.route.km); if (has('date')) { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(q.date).trim()); if (!m) throw new Error(`"${q.date}" is not a date. Write it like 2026-05-17.`); d.route.date = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; } }
+  if (d.route) { const drawn = d.route.km; if (has('km')) d.route.km = number(q.km, 'km'); if (has('km') && !has('climb') && !has('facts') && drawn && Math.abs(d.route.km / drawn - 1) > 0.2) { d.frame.facts = d.frame.facts.filter(f => f !== 'climb'); notes.push(`The line drawn is ${Math.round(drawn * 10) / 10} km long, so its climb would not fit ${d.route.km} km. It was left off the frame; give "climb" to print one.`); } if (has('climb')) d.route.climb = number(q.climb, 'climb'); if (has('time')) d.route.seconds = seconds(q.time, d.route.km); if (has('date') || has('until')) days(d.route, has('date') && q.date, has('until') && q.until); }
   if (has('runs')) d.frame.runs = list(q.runs).map(r => { const m = /^(.*?)\s+(\d{1,3}(?::\d{2}){1,2}|\d{1,2}\s?h(?:\s?\d{1,2})?(?:\s?m(?:in)?)?)$/i.exec(r); return m ? [m[1].trim(), m[2].trim()] : [r, '']; });
   if (has('style')) d.style = oneOf(q.style, STYLES, 'style'); if (laid.length > 1 && d.tiles.length < 2) arrange(d, laid, 'finer'); if (has('shape')) setShape(d, oneOf(q.shape, SHAPES, 'shape')); if (has('detail')) { if (!base) d.detail = 'fine'; setDetail(d, oneOf(q.detail, DETAIL, 'detail level')); } if (has('gap')) d.resin.gap = number(q.gap, 'gap'); if (has('printer')) d.resin.printer = oneOf(q.printer, RESIN_PRINTERS, 'resin printer'); if (has('size')) d.size = number(q.size, 'size');
   if (has('tiles') || none('tiles')) { const id = none('tiles') ? 'one' : oneOf(q.tiles, ARRANGEMENTS, 'arrangement of tiles'); if (d.shape === 'circle' && id !== 'one') throw new Error('Circles do not touch along a side, so a circle stays on its own. Choose another shape for several tiles.'); if (d.shape !== 'circle' && !arrange(d, id, 'finer')) throw new Error(`"${id}" does not fit the shape ${d.shape}. Choose from: ${arrangements(d).map(a => a.id).join(', ')}.`); }

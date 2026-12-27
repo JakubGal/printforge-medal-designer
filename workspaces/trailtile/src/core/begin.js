@@ -1,5 +1,5 @@
 // The beginning of a map: what recorded runs become, and which names would suit the frame. Used by the page and by the MCP server.
-import { packRoute, profile, statsOf, lineLength, fmtTime, fmtDate } from './route.js';
+import { packRoute, profile, statsOf, lineLength, fmtTime, fmtDate, dates } from './route.js';
 import { distM } from './geo.js';
 
 const DULL = /^\d*\s*((doc|early|morning|lunch|afternoon|evening|night|trail|long|easy|tempo|recovery|outdoor|run|running|jog|jogging|walk|walking|hike|hiking|activity|workout|track|route|untitled|unnamed|course|my|new|export(ed)?|google|garmin|strava|coros|suunto|polar|zepp|wahoo|fitbit|huawei|samsung|health|runkeeper|runtastic|komoot|beh|behanie|běh|ran(n[ýáé]|ní)|(do|po)poludňajš(í|ia|ie)|(do|od)polední|obedn[ýáé]|večern[ýáéí]|nočn[ýáé]|noční|dlh[ýáé]|môj|moj[ae]|nov[ýáé]|po|v|teréne|prechádzka|chôdza|turistika|túra|výlet|aktivita|tréning|trasa|trať|záznam)\s*)+\d*$/iu;
@@ -12,6 +12,14 @@ export const nice = n => {
   n = n.replace(DAY, ' ').replace(/\s+/g, ' ').replace(/^[\s,.-]+|[\s,-]+$/g, '').replace(/\s+(trail )?(running|run|hiking|walking)$/i, '').replace(/\s+(Beh|Běh|Turistika|Chôdza)$/, '').trim(); return !n || DULL.test(n.replace(/-/g, ' ')) || PLAIN.test(bare(n.replace(/-/g, ' '))) || /^[\d\s:.-]+$/.test(n) || n.length > 48 ? '' : n;
 };
 
+// the number of a stage, as people write it: Day 2, 2. deň, Etappe 3, Stage 1 of 5
+const PART = 'day|stage|part|leg|section|etapa|de[nň]|[cč]as[tť]|tag|etappe|teil|dzie[nń]|odcinek|nap|szakasz|jour|[eé]tape|giorno|tappa|d[ií]a', STAGE = new RegExp(`(?<!\\p{L})(?:(?:${PART})[\\s.:#č-]*\\d+|\\d+\\s*[.:-]?\\s*(?:${PART}))(?!\\p{L}|\\d)(?:\\s*(?:/|of|z|zo|ze|von)\\s*\\d+)?`, 'giu'), trim = s => s.replace(/\s+/g, ' ').replace(/^[\s,.:;|\u2013\u2014/(#-]+|[\s,.:;|\u2013\u2014/(#-]+$/g, '');
+/** What several recordings that make one way are called: "Magistr\u00e1la, day 1" and "Magistr\u00e1la, day 2" are "Magistr\u00e1la", "Stage 1" and "Stage 2" have no name. Names without numbers of stages leave the first one. */
+function together(names) {
+  const l = names.filter(Boolean); if (l.length < 2) return l[0] || ''; const cut = l.map(n => trim(n.replace(STAGE, ' \u2013 '))), core = cut.map(n => trim(n.replace(/\d+$/, ''))); if (core.every(n => n === core[0])) return core[0];
+  if (cut.every((n, i) => n === trim(l[i]))) return l[0]; const first = cut.map(n => n.split(/\s*[:;|\u2013\u2014]\s*|\s-\s/)[0]); return first.every(n => n === first[0]) ? first[0] : '';
+}
+
 const long = lines => lines.reduce((s, l) => s + lineLength(l), 0);
 const even = (lines, n) => { const l = lines.flat(), d = [0], out = []; for (let i = 1; i < l.length; i++) d.push(d[i - 1] + distM(l[i - 1], l[i])); for (let k = 0, j = 0; k < n; k++) { const t = d.at(-1) * k / (n - 1); while (j < l.length - 2 && d[j + 1] < t) j++; out.push(l[j]); } return out; };
 /** The same race in another year: about as long, and along the same paths. */
@@ -21,15 +29,15 @@ export function sameRoute(a, b) {
 
 /**
  * One map out of one or more recorded runs ([{name, file, lines}]): {route, title, runs}.
- * The same race run again becomes one line with every year in `runs`; different runs are joined to one long route. comma: see fmtDate.
+ * The same race run again becomes one line with every year in `runs`; different runs, such as the days of a hike, are joined to one long route, from the first day to the last. comma: see fmtDate.
  */
 export function fromRuns(runs, comma = false) {
-  const start = r => r.lines[0]?.find(p => p[3])?.[3] ?? 0, all = runs.map(r => ({ ...r, ...statsOf(r.lines) })).sort((a, b) => start(a) - start(b)), title = all.map(r => nice(r.name) || nice(r.file)).find(Boolean) || '', last = all.at(-1);
-  const pack = (lines, r) => packRoute(lines, { km: r.km, climb: r.climb, seconds: r.seconds, date: r.date, ele: profile(lines) });
+  const start = r => r.lines[0]?.find(p => p[3])?.[3] ?? 0, all = runs.map(r => ({ ...r, ...statsOf(r.lines) })).sort((a, b) => start(a) - start(b)), names = all.map(r => nice(r.name) || nice(r.file)), title = names.find(Boolean) || '', last = all.at(-1);
+  const pack = (lines, r) => packRoute(lines, { km: r.km, climb: r.climb, seconds: r.seconds, ...dates(r.date, r.until), ele: profile(lines) });
   if (all.length > 1 && all.slice(0, -1).every(r => sameRoute(r.lines, last.lines))) {
-    const year = r => (r.date || '').slice(0, 4), once = new Set(all.map(year)).size === all.length; return { route: pack(last.lines, last), title, runs: all.map(r => [once ? year(r) : fmtDate(r.date, comma), r.seconds ? fmtTime(r.seconds) : '']) };
+    const year = r => (r.date || '').slice(0, 4), once = new Set(all.map(year)).size === all.length; return { route: pack(last.lines, last), title, runs: all.map(r => [once ? year(r) : fmtDate(r.date, comma, r.until), r.seconds ? fmtTime(r.seconds) : '']) };
   }
-  const lines = all.flatMap(r => r.lines), sum = k => all.every(r => r[k] != null) ? all.reduce((s, r) => s + r[k], 0) : null; return { route: pack(lines, { km: Math.round(sum('km') * 100) / 100, climb: sum('climb'), seconds: sum('seconds'), date: all[0].date }), title, runs: [] };
+  const lines = all.flatMap(r => r.lines), sum = k => all.every(r => r[k] != null) ? all.reduce((s, r) => s + r[k], 0) : null; return { route: pack(lines, { km: Math.round(sum('km') * 100) / 100, climb: sum('climb'), seconds: sum('seconds'), date: all[0].date, until: all.map(r => r.until || r.date || '').sort().at(-1) }), title: together(names), runs: [] };
 }
 
 /** Names that would suit the frame, the best first. list: what the map contains (from the builder); own: a name the run already has. */

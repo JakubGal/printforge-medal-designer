@@ -8,7 +8,7 @@ import { FLAGS } from '../core/flags.js';
 import { findRun } from './findrun.js';
 import { placesGroup, howMuch } from './places.js';
 import { setMark, step, next } from './marks.js';
-import { fmtTime, parseTime, fmtDate, kmText, unpackRoute, trimEnds, lineLength } from '../core/route.js';
+import { fmtTime, parseTime, fmtDate, kmText, unpackRoute, trimEnds, lineLength, moveDay, dayAfter, daysOf } from '../core/route.js';
 import { searchPlace, lookUp, countryAt } from '../core/data.js';
 import { distM } from '../core/geo.js';
 import { outline, isBlock, isSplit, layout } from '../core/layout.js';
@@ -299,7 +299,7 @@ function sizeGroup(p) {
   return [el('p.hint', tx('The dashed line is a sheet of A4 paper.')), sizes, wide, fit, cheaper];
 }
 
-/** What the numbers of a run say: distance, climb, time and date as fields, and the length of a race that is nearly this long. pre: the beginning of their ids; only(d): which numbers are wanted, else all. */
+/** What the numbers of a run say: distance, climb, the date or the first and the last day, and the time as fields, and the length of a race that is nearly this long. pre: the beginning of their ids; only(d): which numbers are wanted, else all. */
 export function runValues(p, pre = '', only = null) {
   const { c, app } = p, { store, state } = app, change = store.change.bind(store);
   const field = (label, i) => { const cap = el('span', label); return { cap, i, e: el('label', cap, i) }; }, put = (i, v) => { if (document.activeElement !== i) i.value = v; }, bad = say => { toast(say, { bad: true }); document.activeElement?.blur?.(); c.sync(); };
@@ -308,14 +308,28 @@ export function runValues(p, pre = '', only = null) {
   const up = field(tx('Climb'), el('input', { type: 'text', id: pre + 'climb-field', inputMode: 'numeric', maxLength: 12, onchange: () => { const { route: r, units } = store.d, t = up.i.value, k = /ft\s*$/i.test(t) ? 3.28084 : /[\d\s]m\s*$/i.test(t) ? 1 : units === 'mi' ? 3.28084 : 1, v = parseNumber(t, (r?.climb || 1000) * k); if (v === undefined || v < 0 || v > 600000) bad(tx('Write the climb like 850.')); else { change(d => { if (d.route) d.route.climb = v === null ? null : Math.round(v / k * 100) / 100; }, 'climb'); if (v === null) app.measure(); } } }));
   const race = el('div.ideas', { hidden: true });
   const time = el('input', { type: 'text', id: pre + 'time-field', inputMode: 'text', placeholder: 'h:mm:ss', maxLength: 12, onchange: () => { const v = parseTime(time.value, store.d.route?.km); if (v === undefined) { toast(tx('Write the time like 4:05:30.'), { bad: true }); time.value = store.d.route?.seconds ? fmtTime(store.d.route.seconds) : ''; return; } change(d => { if (d.route) d.route.seconds = v; }, 'time'); } });
-  const date = el('input', { type: 'date', id: pre + 'date-field', min: '1900-01-01', max: '2100-01-01', onchange: () => { if (date.validity.valid) change(d => { if (d.route) d.route.date = date.value || null; }, 'date'); } });      // while a year is being typed, it is always one from long ago
+  // The date, or from - to: the switch below it brings the second field. These numbers stand in several parts, and all of them know the same (span). on: what somebody chose with the switch; waits: a last day that the map
+  // cannot have yet, because there is no first one or it is the same one; guess: the last day is only the day after the first one, nobody has chosen it; before: the last day that was there when the switch was turned
+  // off. was: both days before a field was touched.
+  const span = app.span ||= { on: null, waits: '', guess: false, before: '' }; let was = null; const days = () => { const r = store.d.route; return { date: r?.date || '', until: r?.until || span.waits }; }, write = ({ date, until }) => { span.waits = until && !(date && until > date) ? until : ''; span.mine = true; if (!change(d => { if (d.route) Object.assign(d.route, { date, until }); }, 'date')) c.sync(); span.mine = false; };
+  const dayField = (id, last) => {
+    const i = el('input', { type: 'date', id: pre + id, min: '1900-01-01', max: '2100-01-01', onfocus: () => { was = days(); if (last && span.guess) was.until = ''; }, onblur: () => { if (i.value.startsWith('00')) { i.value = '20' + i.value.slice(2); set(); } was = null; c.sync(); }, onchange: () => set() });      // a year of two figures is one of ours
+    const set = () => { const v = i.value; if (i.validity.badInput || v && (v < '1900' || v > i.max)) return; if (last) { span.on = true; span.guess = false; } write(moveDay(was || days(), last, v)); }; return i;      // while a year is being typed, it is always one from long ago
+  }, date = dayField('date-field', false), until = dayField('until-field', true);
+  until.addEventListener('click', () => { const q = days(); if (!q.date || q.until || until.validity.badInput) return; until.value = dayAfter(q.date); span.guess = true; write({ ...q, until: until.value }); });      // its calendar opens in the right month
+  const some = el('input', { type: 'checkbox', role: 'switch', id: pre + 'days-field', onchange: () => { const q = days(), on = span.on = some.checked; if (!on) span.before = span.guess ? '' : q.until; span.guess = on && !(span.before > q.date); write({ date: q.date, until: !on || !q.date ? '' : span.guess ? dayAfter(q.date) : span.before }); } }), count = el('small', { role: 'status' }), turn = el('label.switch', { 'data-find': tx('from, to, first day, last day') }, el('span', el('b', tx('Several days')), count), some);
+  /** A marked trail that nobody walks in a day has both fields from the beginning. */
+  const long = r => { const f = store.first.route, t = app.readyOf?.(); return !!f && !f.date && f.lines[0] === r.lines[0] && (t ? t.kind === 'long' : f.km >= 150); };
   // a value counts as soon as it is complete, not only when the field is left
   for (const [i, full] of [[time, /^\d{1,3}:[0-5]\d:[0-5]\d$/], [km.i, /^[1-9]\d{0,3}([.,]\d{1,3})?$/], [up.i, /^[1-9]\d{1,4}$/]]) i.addEventListener('input', debounce(() => { if (i.isConnected && full.test(i.value.trim())) i.dispatchEvent(new Event('change')); }, 800));
-  const when = el('label', el('span', tx('Finish time')), time), day = el('label', el('span', tx('Date')), date), grid = el('div.facts', km.e, up.e, when, day);
+  const when = el('label', el('span', tx('Finish time')), time), day = el('label', el('span'), date), end = el('label', el('span', tx('To#day')), until), grid = el('div.facts', km.e, up.e, day, end, turn, when);
   c.follow(d => {
     const r = d.route, mi = d.units === 'mi', l = only?.(d); if (l) { km.e.hidden = !l.includes('km') && !l.includes('pace'); up.e.hidden = !l.includes('climb'); when.hidden = !l.includes('time') && !l.includes('pace'); day.hidden = !l.includes('date'); }
+    const now = [store.first, r?.lines[0], r?.date, r?.until]; if (!span.seen || now.some((v, i) => v !== span.seen[i])) { if (!span.mine) Object.assign(span, { on: null, waits: '', guess: false, before: '' }); span.seen = now; }      // another map, a file, or a step back
     if (r) {
-      put(time, r.seconds ? fmtTime(r.seconds) : ''); put(date, r.date || ''); km.cap.textContent = mi ? tx('Distance in miles') : tx('Distance in km'); up.cap.textContent = mi ? tx('Climb in feet') : tx('Climb in metres'); up.i.placeholder = state.looking ? tx('measuring') : tx('unknown');
+      const two = days(), on = !!two.until || (span.on ?? long(r)); some.checked = on; day.firstChild.textContent = on ? tx('From#day') : tx('Date'); end.hidden = !on || day.hidden; turn.hidden = day.hidden; if ((when.nextSibling === turn) === on) grid.insertBefore(when, on ? null : turn);      // the time stands beside a single date, and below two of them
+      count.textContent = !on ? tx('from \u2013 to') : two.date && two.until ? span.waits ? tx('One day') : tx('{n} days', { n: daysOf(two) }) : two.date ? tx('Choose the last day') : two.until ? tx('Choose the first day') : tx('Choose the first and the last day');
+      put(time, r.seconds ? fmtTime(r.seconds) : ''); for (const [i, v] of [[date, two.date], [until, two.until]]) if (!i.validity.badInput) put(i, v); if (document.activeElement !== until) until.min = two.date || date.min; km.cap.textContent = mi ? tx('Distance in miles') : tx('Distance in km'); up.cap.textContent = mi ? tx('Climb in feet') : tx('Climb in metres'); up.i.placeholder = state.looking ? tx('measuring') : tx('unknown');
       const say = v => mi ? num(v / KM, 1) : number(kmText(v)); put(km.i, r.km == null ? '' : say(r.km)); put(up.i, r.climb == null ? '' : num(mi ? r.climb * 3.28084 : r.climb));
       const q = RACES.find(q => r.km > q[1] && r.km < q[2] && say(q[0]) !== say(r.km)); race.hidden = !q; if (l && km.e.hidden) race.hidden = true; if (q) race.replaceChildren(el('span', tx('Suggestion')), el('button', { type: 'button', onclick: () => setKm(q[0]) }, `${say(q[0])} ${mi ? 'mi' : 'km'}${q[3]}`));
     }

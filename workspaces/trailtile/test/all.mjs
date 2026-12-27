@@ -6,6 +6,7 @@ const jobs = [
   ['offline', 'numbers'],
   ['border'],
   ['private'],
+  ['days'],
   ['lang'],
   ['basket'],
   ['ready'],

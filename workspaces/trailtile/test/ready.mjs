@@ -25,7 +25,7 @@ for (const land of lands) {
     let d = null; try { d = unpack(maps[id]); } catch { /* counted below */ }
     if (!d || JSON.stringify(clean(d)) !== JSON.stringify(clean(unpack(pack(d)))) || !d.title || !d.names || d.subtitle || d.frame?.runs?.length > 1) { bad.design.push(id); continue; }
     if (kind === 'building' ? d.route || !d.area || km : !d.route) bad.route.push(id);
-    if (d.route) { const long = unpackRoute(d.route).reduce((s, l) => s + lineLength(l), 0) / 1000; if (![1, 2].some(n => Math.abs(long * n / km - 1) < (km > 1000 ? 0.3 : 0.2)) || d.route.seconds || d.route.date || !(up >= 0)) bad.route.push(`${id} ${long.toFixed(1)} for ${km}`); }      // there and back, and two laps, are drawn once; a trail across a country is drawn with fewer corners
+    if (d.route) { const long = unpackRoute(d.route).reduce((s, l) => s + lineLength(l), 0) / 1000; if (![1, 2].some(n => Math.abs(long * n / km - 1) < (km > 1000 ? 0.3 : 0.2)) || d.route.seconds || d.route.date || d.route.until || !(up >= 0)) bad.route.push(`${id} ${long.toFixed(1)} for ${km}`); }      // there and back, and two laps, are drawn once; a trail across a country is drawn with fewer corners
     const p = cost({ hours, grams, colours }, CONFIG); if (!(p > 20 && p < 400) || !(hours > 0.5) || !(grams > 10) || !(colours >= 1 && colours <= 16)) bad.price.push(`${id} ${p}`);
   }
   check(`${land}: as many maps as the buttons say`, cards.length === LANDS[land] && Object.keys(maps).length === cards.length && readdirSync(at(land + '/')).length === cards.length, `${cards.length} cards, ${Object.keys(maps).length} designs`);

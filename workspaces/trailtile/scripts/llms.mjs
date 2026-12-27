@@ -6,7 +6,7 @@ import { CONFIG } from '../config.js';
 
 const args = process.argv.slice(2), online = args.find(a => !a.startsWith('--')) || CONFIG.site, site = (online || 'http://localhost:8321/').replace(/\/?$/, '/'), link = o => `${site}#${Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v).replace(/%7C/g, '|').replace(/%2C/g, ',').replace(/%3A/g, ':')}`).join('&')}`;
 const row = ([k, w]) => `- \`${k}\`${w.list ? ' (several, separated by |)' : ''}: ${w.say}${w.of && !w.of.every(o => w.say.includes(o)) ? ` One of: ${w.of.join(', ')}.` : ''}`, pick = (...ks) => ks.map(k => row([k, WORDS[k]])).join('\n');
-const used = [['via', 'way', 'trail', 'near', 'line', 'place', 'width', 'border', 'neighbours'], ['title', 'subtitle', 'km', 'climb', 'time', 'date', 'runs', 'frame', 'font', 'caps', 'facts', 'units', 'format', 'flag'], ['style', 'palette', 'colors', 'filaments', 'height', 'turn'], ['shape', 'size', 'tiles', 'detail', 'gap', 'printer', 'back', 'message'], ['names', 'count', 'hide', 'signs', 'lang'], ['trim'], ['mark', 'tourist']], left = Object.keys(WORDS).filter(k => !used.flat().includes(k)); if (left.length) throw new Error(`llms.mjs does not mention: ${left.join(', ')}`);
+const used = [['via', 'way', 'trail', 'near', 'line', 'place', 'width', 'border', 'neighbours'], ['title', 'subtitle', 'km', 'climb', 'time', 'date', 'until', 'runs', 'frame', 'font', 'caps', 'facts', 'units', 'format', 'flag'], ['style', 'palette', 'colors', 'filaments', 'height', 'turn'], ['shape', 'size', 'tiles', 'detail', 'gap', 'printer', 'back', 'message'], ['names', 'count', 'hide', 'signs', 'lang'], ['trim'], ['mark', 'tourist']], left = Object.keys(WORDS).filter(k => !used.flat().includes(k)); if (left.length) throw new Error(`llms.mjs does not mention: ${left.join(', ')}`);
 
 const text = `# ${CONFIG.name}
 
@@ -21,6 +21,7 @@ If a person asks you for a 3D map, write a link like the ones below and give it 
 - A hike there and back: ${link({ via: 'Štrbské Pleso|Rysy', way: 'return', title: 'Rysy', palette: 'meadow' })}
 - A loop on a poster: ${link({ via: 'Rifugio Auronzo|Rifugio Lavaredo|Rifugio Locatelli|Malga Langalm', way: 'loop', near: 'Tre Cime di Lavaredo', title: 'Tre Cime', shape: 'poster', palette: 'riso' })}
 - A marathon, with the official distance and the runner's time: ${link({ via: 'Brandenburger Tor|Alexanderplatz|Potsdamer Platz|Brandenburger Tor', near: 'Berlin', title: 'Berlin', km: '42.2', time: '3:58:12', date: '2026-09-27', style: 'city', detail: 'fine' })}
+- A hike of several days, with the first and the last one: ${link({ via: 'Štrbské Pleso|Popradské pleso|Sliezsky dom|Zamkovského chata', title: 'Tatranská magistrála', date: '2026-08-03', until: '2026-08-05', palette: 'meadow' })}
 - A city without a route: ${link({ place: 'Staroměstské náměstí, Praha', width: '2.2', title: 'Praha', style: 'city', detail: 'fine', palette: 'oldtown' })}
 - An old town for a resin printer, with single windows: ${link({ place: 'Staroměstské náměstí, Praha', width: '1.1', title: 'Praha', style: 'city', detail: 'resin', size: '160' })}
 - A country, whose land rises out of a flat plate: ${link({ place: 'Slovensko' })}

@@ -187,13 +187,24 @@ export function climbOf(eles) {
 
 /** The time between two parts of one file in which nothing was recorded for hours, such as the nights of a hike. */
 const nights = lines => { const l = lines.map(q => q.map(p => p[3]).filter(Boolean)).filter(q => q.length); return l.slice(1).reduce((s, q, i) => { const gap = q[0] - l[i].at(-1); return s + (gap > 4 * 36e5 ? gap : 0); }, 0); };
+/**
+ * The day on which a recording ended, if it took several of them: longer than 24 hours, or with a night's rest on the way. A race over midnight keeps one date, and so does
+ * an evening run whose watch went on for a few steps the next morning. p: all points that know their time.
+ */
+function lastDay(p) {
+  let end = p.length - 1, slept = false, way = 0; for (let i = end; i > 0 && !slept; i--) { if (p[i][3] - p[i - 1][3] < 4 * 36e5) way += distM(p[i - 1], p[i]); else if (way < 500) { end = i - 1; way = 0; } else slept = true; }
+  return slept || p[end][3] - p[0][3] > 864e5 ? dayAt(p[end]) : '';
+}
+const dayAt = p => clockAt(p[3], p[0]).slice(0, 10);
+/** The first and the last day of a run as a design keeps them: `until` is only there when it is later than `date`. */
+export const dates = (date, until) => ({ date: date || null, ...date && until > date && { until } });
 export function statsOf(lines) {
   const dist = lines.reduce((s, l) => s + lineLength(l), 0), all = lines.flat();
   const el = [];
   for (const l of lines) { const w = 7; for (let i = 0; i < l.length; i++) { let s = 0, n = 0; for (let k = Math.max(0, i - w >> 0); k <= Math.min(l.length - 1, i + w); k++) if (l[k][2] != null) { s += l[k][2]; n++; } if (n) el.push(s / n); } }
-  const t = all.map(p => p[3]).filter(Boolean);
+  const on = all.filter(p => p[3]), t = on.map(p => p[3]);
   return { km: Math.round(dist / 10) / 100, climb: el.length > all.length / 2 ? climbOf(el) : null,
-    seconds: t.length > 1 ? Math.max(0, Math.round((t.at(-1) - t[0] - nights(lines)) / 1000)) : null, date: t.length ? clockAt(t[0], all.find(p => p[3])[0]).slice(0, 10) : null };
+    seconds: t.length > 1 ? Math.max(0, Math.round((t.at(-1) - t[0] - nights(lines)) / 1000)) : null, ...t.length ? dates(dayAt(on[0]), lastDay(on)) : dates() };
 }
 /**
  * What a clock at the place showed, like 2026-07-04T19:30. Run files only know world time, so it is the time of this computer, except for a run on another side
@@ -205,8 +216,24 @@ export function clockAt(ms, lon) { const own = -new Date(ms).getTimezoneOffset()
 export const parseTime = (s, km = 0) => { const t = String(s).trim().toLowerCase(); if (!t) return null; let m = /^(\d+)\s*h\s*(\d{1,2})?\s*(?:m|min)?\s*(?:(\d{1,2})\s*s?)?$/.exec(t); if (m) return +m[1] * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0); m = /^(?:(\d+)[:.])?(\d{1,2})[:.](\d{2})$/.exec(t); if (!m) return undefined; const v = +m[2] * 60 + +m[3]; return m[1] ? +m[1] * 3600 + v : v < km * 40 ? v * 60 : v; };
 export const fmtTime = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60; const p = v => String(v).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(r)}` : `${m}:${p(r)}`; };
 export const MONTHS = 'JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split(' ');
-/** 5 APR 2026, or with `comma` the way most of Europe writes it: 5. 4. 2026 */
-export const fmtDate = (iso, comma = false) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return !m ? '' : comma ? `${+m[3]}. ${+m[2]}. ${m[1]}` : `${+m[3]} ${MONTHS[m[2] - 1]} ${m[1]}`; };
+/**
+ * 5 APR 2026, or with `comma` the way most of Europe writes it: 5. 4. 2026. until: the last day of what took several, then nothing is said twice:
+ * 3–8 AUG 2026, 28 JUL – 3 AUG 2026, 28 DEC 2026 – 3 JAN 2027, or 3. – 8. 8. 2026, 28. 7. – 3. 8. 2026, 28. 12. 2026 – 3. 1. 2027
+ */
+export const fmtDate = (iso, comma = false, until = '') => {
+  const [a, b] = [iso, until > iso ? until : ''].map(s => /^(\d{4})-(\d{2})-(\d{2})/.exec(s || '')); if (!a) return ''; const say = (m, n) => (comma ? [`${+m[3]}.`, `${+m[2]}.`, m[1]] : [+m[3], MONTHS[m[2] - 1], m[1]]).slice(0, n).join(' ');
+  if (!b) return say(a, 3); const n = a[1] !== b[1] ? 3 : a[2] !== b[2] ? 2 : 1; return say(a, n) + (comma || n > 1 ? ' \u2013 ' : '\u2013') + say(b, 3);
+};
+/** The day n days later, and how many days a run took, the first and the last one counted. */
+export const dayAfter = (iso, n = 1) => new Date(Date.parse(iso) + n * 864e5).toISOString().slice(0, 10), daysOf = ({ date, until }) => date && until ? Math.round((Date.parse(until) - Date.parse(date)) / 864e5) + 1 : date ? 1 : 0;
+/**
+ * Both days of a run once somebody has written the first or the last of them anew: {date, until}. v: what was written, '' = nothing. It stays as it is; the other day only gives way when it has to. Then the run
+ * keeps its length, or, when there was just one day so far, the two change places. was: both days before the field was touched, because a date that is being typed runs through other ones.
+ */
+export function moveDay(was, last, v) {
+  const { date, until } = was, other = last ? date : until, set = o => last ? { date: o, until: v } : { date: v, until: o }; if (!v || !other) return set(other);
+  return (last ? v >= other : v <= other) ? set(other) : date && until ? set(dayAfter(v, (daysOf(was) - 1) * (last ? -1 : 1))) : { date: last ? v : other, until: last ? other : v };
+}
 
 /** The compact route kept in a design: a few hundred to a few thousand points, small enough for a link. */
 export function packRoute(lines, extra = {}) {
@@ -256,7 +283,7 @@ export function factText(design) {
   if (r.climb != null) out.climb = `↑ ${nice(mi ? r.climb * 3.28084 : r.climb)} ${mi ? 'FT' : 'M'}`;
   if (r.seconds) out.time = fmtTime(r.seconds);
   if (r.seconds && dist) out.pace = `${fmtTime(Math.round(r.seconds / dist))} /${mi ? 'MI' : 'KM'}`;
-  if (r.date) out.date = fmtDate(r.date, comma);
+  if (r.date) out.date = fmtDate(r.date, comma, r.until);
   if (!design.route && design.area) { const [lon, lat] = design.area.center, deg = (v, s) => `${point(Math.abs(v).toFixed(4), comma)}\u00b0 ${s}`; out.coords = `${deg(lat, lat < 0 ? 'S' : 'N')}   ${deg(lon, lon < 0 ? 'W' : 'E')}`; }      // a map without a run has no other numbers
   return out;
 }
