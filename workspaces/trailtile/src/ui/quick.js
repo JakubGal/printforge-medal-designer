@@ -2,7 +2,7 @@
 import { el, icon } from './dom.js';
 import { tx, said } from './lang.js';
 import { Controls } from './controls.js';
-import { isBlock } from '../core/layout.js';
+import { isBlock, isSplit } from '../core/layout.js';
 import { WRITE, rename, tickName, aboutName } from './parts.js';
 
 const row = (ico, text, onclick) => el('button', { type: 'button', onclick }, icon(ico, 21), el('span', el('b', text)), icon('right', 18));
@@ -24,7 +24,7 @@ export function nameCard(app, it) {
 
 /** A text on the frame. t: as the 3D view knows it. */
 export function textCard(app, t) {
-  const { store, card } = app, c = new Controls(store), own = store.d.frame.text[t.slot] !== undefined, slot = { left: isBlock(store.d) || store.d.shape === 'poster' ? tx('Line below the name') : tx('Lower left'), right: tx('Lower right'), upperLeft: tx('Upper left'), upperRight: tx('Upper right'), top: tx('Around the top') }[t.slot], values = el('button.link', { type: 'button', onclick: () => app.show('route', 'km-field') }, tx('Change the values'));
+  const { store, card } = app, c = new Controls(store), own = store.d.frame.text[t.slot] !== undefined, slot = { left: isSplit(store.d) ? tx('Line below the map') : isBlock(store.d) || store.d.shape === 'poster' ? tx('Line below the name') : tx('Lower left'), right: tx('Lower right'), upperLeft: tx('Upper left'), upperRight: tx('Upper right'), top: tx('Around the top') }[t.slot], values = el('button.link', { type: 'button', onclick: () => app.show('route', 'km-field') }, tx('Change the values'));
   if (t.slot === 'runs') { app.show('text', () => document.querySelectorAll('#runs .run')[t.row || 0] || document.getElementById('runs')); return null; }
   const [title, ...body] = t.slot === 'title' || t.slot === 'subtitle' ? [tx('Text on the frame'), WRITE.title(c), WRITE.subtitle(c)] : t.slot === 'flag' ? [tx('Flag'), WRITE.flag(c)] : [slot || tx('Numbers on the frame'), !own && WRITE.facts(c, app), store.d.route && !own && values, slot && WRITE.side(c, t.slot, own ? slot : tx('Or your own words here'))];
   card.thing({ at: [t.x, t.y, app.state.layout.levels.rim + 1], ring: corners(t), title, c, body: [...body.filter(Boolean), el('div.rows', row('text', tx('Letters'), () => app.show('text', 'letters')), row('drop', tx('Colour of the text'), () => app.pickColour(['label'], card.box)), row('frame', tx('Everything about the text'), () => app.show('text')))] });

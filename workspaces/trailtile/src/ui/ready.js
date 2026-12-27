@@ -13,15 +13,15 @@ import { CONFIG } from '../../config.js';
 
 /** The name of every country and the heading of its maps. */
 const SAY = { sk: [tx('Slovakia'), tx('Loved in Slovakia')], cz: [tx('Czechia'), tx('Loved in Czechia')], pl: [tx('Poland'), tx('Loved in Poland')], hu: [tx('Hungary'), tx('Loved in Hungary')], at: [tx('Austria'), tx('Loved in Austria')], de: [tx('Germany'), tx('Loved in Germany')], world: [tx('Whole world'), tx('Famous around the world')] };
-const KINDS = [['race', tx('Races')], ['hike', tx('Hikes')], ['walk', tx('Easy walks')], ['long', tx('Long trails')], ['building', tx('Buildings#ready')]];
+const KINDS = [['race', tx('Runs')], ['hike', tx('Hikes')], ['walk', tx('Easy walks')], ['long', tx('Long trails')], ['building', tx('Buildings#ready')]];
 const FIRST = 12, own = lang === 'sk' ? 1 : 0, home = CONFIG.site && new URL('assets/ready/', CONFIG.site.replace(/\/?$/, '/')).href; let from = new URL('../../assets/ready/', import.meta.url).href;
 /** A list of ready maps. The copy of the page that comes with the Claude server has none, so it gets them, and their pictures, from the public site. */
 async function grab(f) { const r = await fetch(from + f).catch(() => null); if (r?.ok) return r.json(); if (!home || from === home) throw new Error(f); const q = await fetch(home + f); if (!q.ok) throw new Error(f); from = home; return q.json(); }
 const files = new Map(), load = f => { if (!files.has(f)) { const p = grab(f); files.set(f, p); p.catch(() => files.delete(f)); } return files.get(f); };
 /** The maps of a country as the cards show them, the best known first: {id, kind, title, name, place, note, km, up, hours, grams, colours, land}. */
 export const listed = async land => (await load(`${land}.json`)).map(([id, kind, title, names, places, notes, km, up, hours, grams, colours]) => ({ id, kind, title, name: names[own] || names[0], place: places[own] || places[0], note: notes[own] || notes[0], km, up, hours, grams, colours, land }));
-const landOf = id => LANDS[id.split('-')[0]] ? id.split('-')[0] : 'world';
-/** One ready map with its design: {...card, code}, or null. */
+export const landOf = id => LANDS[id.split('-')[0]] ? id.split('-')[0] : 'world';
+/** One ready map with its design: {...card, code}. Null when there is none of this name (any more); without a connection it throws. */
 export async function readyMap(id) { const land = landOf(id), [l, maps] = await Promise.all([listed(land), load(`${land}-maps.json`)]), t = l.find(q => q.id === id); return t && maps[id] ? { ...t, code: maps[id] } : null; }
 export const priceOf = t => cost(t, CONFIG);
 /** What stands under the name of a map: 21 km, 1 350 m up. */
@@ -37,7 +37,7 @@ const card = (app, t) => el('a.ready-card', { href: `#ready=${t.id}`, title: t.n
 export function readyShelf(app) {
   let land = '', kind = '', all = false, list = [], touched = false;
   const title = el('h2', { id: 'ready-title' }, tx('Ready maps')), lands = el('div.lands', { role: 'group', 'aria-label': tx('Country') }), kinds = el('div.kinds', { role: 'group', 'aria-label': tx('Kind of map') }), grid = el('div.ready-grid'), more = el('button.btn', { type: 'button', hidden: true, onclick: () => { all = true; draw(); } }), other = el('button.link', { type: 'button', onclick: () => app.toSearch?.() }, tx('Yours is not here? Type any place or put in your own run'));
-  const box = el('section.shelf.ready', { id: 'ready', 'aria-labelledby': 'ready-title' }, el('div.ready-head', el('div', title, el('p', tx('Finished maps of famous runs, hikes and buildings. Open one, write your name and time, and it is ready to order.'))), lands), kinds, grid, el('p.ready-foot', more, other));
+  const box = el('section.shelf.ready', { id: 'ready', 'aria-labelledby': 'ready-title' }, el('div.ready-head', el('div', title, el('p', tx('Finished maps of famous runs, hikes and buildings. Open one, write your name and time, and it is ready to order.'))), lands), kinds, grid, el('p.ready-foot', more, other), el('p.hint.ready-free', tx('All maps here are independent products, not connected with or approved by any organiser or owner.')));
   const chip = (text, n, on, f) => el('button.chip', { type: 'button', 'aria-pressed': String(on), onclick: f }, text, n === undefined ? '' : el('small', num(n)));
   for (const l of Object.keys(LANDS)) lands.append(el('button.chip.land', { type: 'button', 'data-land': l, onclick: () => { touched = true; chooseLand(l); show(l); } }, flag(l), SAY[l][0]));
   function draw() {
@@ -60,7 +60,8 @@ export function readyShelf(app) {
 export const readyFor = async (q, here) => matching(await load('names.json').catch(() => []), q, here).slice(0, 3).map(o => ({ id: o.id, name: o.names[own] || o.names[0] }));
 
 // ------------------------------------------------------------------ the first part of the settings of a ready map
-const RACE = tx('The name of a race belongs to its organiser. This is no official souvenir, and the course can change from year to year.');
+// The name of a race belongs to its organiser, so a ready map is named after its town and its way. Whoever ran there writes on the own piece what they like.
+const RACE = tx('This is an independent product, not connected with or approved by the organiser of any race. What stands on the frame is up to you: your race, your name, your time.');
 /** All that is missing on a ready map, in one place: the name on the frame, whose it is, the time and the date, or the own recording. Everything else can be changed too, one click away. */
 export function readyRoom(p) {
   const { c, app } = p, { store } = app, now = () => app.readyOf(), says = el('p.says'), right = el('p.hint', RACE), title = WRITE.title(c, 'ready-name');

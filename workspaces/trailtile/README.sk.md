@@ -18,7 +18,7 @@ Je to statická stránka: nepotrebuje program na serveri, databázu, účet ani 
 - **Trasa:** nahrajte beh (GPX, FIT, TCX, KML, KMZ, GeoJSON alebo ZIP s takým súborom), nakreslite trasu po skutočných cestách, vyberte značenú trasu alebo ukážte miesto bez trasy. Vzdialenosť, prevýšenie, čas a dátum sú zo súboru a dajú sa prepísať, napríklad na oficiálnych 42,195 km maratónu. Štart a cieľ sa dajú skryť, na mape aj v každom odkaze na ňu.
 - **Hotové mapy:** okolo 500 dokončených máp známych behov, túr, ľahkých výletov, diaľkových trás a stavieb na Slovensku, v Česku, Poľsku, Maďarsku, Rakúsku, Nemecku a vo svete. Úvodná stránka ukáže najprv tie z krajiny návštevníka, na polohu sa nepýta, a ostatné krajiny sú na jedno kliknutie. Otvorte si jednu, dopíšte meno, čas a dátum a môžete ju objednať. Namiesto nakreslenej čiary sa dá vložiť aj vlastný záznam toho istého behu.
 - **Nemáte súbor?** Vyberte svoju aplikáciu alebo hodinky. Stránka otvorí správne miesto na ich webe a ukáže, kam kliknúť. Pozná ich 21, napríklad Strava, Garmin Connect, Polar, Suunto, COROS, Apple Watch a Samsung Health. Prihlasujete sa priamo u nich, táto stránka vaše heslo nikdy nevidí.
-- **Vzhľad:** 16 hotových vzhľadov a 30 paliet, ktoré vidíte priamo na svojej mape, päť spôsobov, ako nakresliť krajinu (hory, mesto, vrstvy, origami, iba čiara), a každá farba aj samostatne. V prírodných farbách sú vrcholy biele iba tam, kde býva sneh, a púšť začína v červených skalách a piesku.
+- **Vzhľad:** 16 hotových vzhľadov a 28 paliet, ktoré vidíte priamo na svojej mape, päť spôsobov, ako nakresliť krajinu (hory, mesto, vrstvy, origami, iba čiara), a každá farba aj samostatne. V prírodných farbách sú vrcholy biele iba tam, kde býva sneh, a púšť začína v červených skalách a piesku.
 - **Budovy:** kliknite na ktorúkoľvek budovu alebo si ju nájdite podľa názvu či adresy a dajte jej vlastnú farbu a názov, zväčšite ju alebo ju vynechajte. Mapa pamiatok to pri známych stavbách urobí sama. Mapa môže ukázať aj jediný dom, najmenej 10 metrov na šírku; domy majú vtedy strechy, okná a komíny a okolo nich sú stromy, schody a múry.
 - **Známe stavby tak, ako naozaj vyzerajú:** ak niekto vytvoril voľný 3D model budovy, stránka ho nájde sama, postaví ho na jej pôdorys a pripraví na tlač. Veľké kostoly a hrady v Bratislave a Prahe a ďalšie hrady na západnom Slovensku sú z oficiálnych 3D skenov a domy na Slovensku a v Česku majú zmerané výšky. Všetky ostatné budovy vznikajú z mapy: majú skutočný pôdorys a, ak ich mapa pozná, aj skutočnú výšku a strechu. Okná nepozná ani sken, ani mapa, preto sú dokreslené tam, kde okná zvyčajne bývajú.
 - **Štáty, regióny a národné parky:** stránka pozná ich obrys. Z rovného podkladu sa dvíha len samotné územie, alebo je hranica vystúpená čiara a okolo nej vidno aj susedov. Názvy dostanú najprv jeho vlastné mestá a vrchy. Zmestia sa aj najväčšie krajiny, na jeden diel alebo na viac dielov.
@@ -99,7 +99,7 @@ So serverom vie Claude čítať súbory s behmi, hľadať miesta a značené tra
 
 Mapy vznikajú z otvorených dát a ich autori žiadajú, aby boli uvedení. OpenStreetMap chce mať [uvedený zdroj na obale, na mieste predaja a podľa možnosti aj na výrobku](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines). Stránka ho vyryje na spodnú stranu, ak je na nej miesto, čo pri malých mapách neplatí vždy. Tento riadok priložte k zásielke a uveďte na stránke výrobku:
 
-> Map by OpenMapTiles, data from OpenStreetMap (openstreetmap.org/copyright), heights from Mapterhorn (mapterhorn.com/attribution).
+> Map by OpenMapTiles, data from OpenStreetMap (openstreetmap.org/copyright) and Overture Maps Foundation, heights from Mapterhorn (mapterhorn.com/attribution).
 
 Ak je budova zo skutočného 3D modelu alebo skenu, jeho autor, licencia a adresa sú pri úprave mapy v časti **Pamiatky** a priamo v súboroch na tlač. Nechajte ich pri výtlačku. Stránka použije len modely, ktorých licencia dovoľuje úpravy aj predaj výtlačkov (CC0, CC BY, CC BY-SA). Výtlačok s modelom CC BY-SA treba šíriť pod rovnakou licenciou.
 
@@ -153,7 +153,9 @@ Sú v priečinku `assets/ready`: pre každú krajinu zoznam s textami na kartác
 
 Odkaz zakončený na `#popular=cz` otvorí mapy jednej krajiny, `#ready=sk-rysy` otvorí jednu mapu.
 
-Turistické trasy sú z OpenStreetMap. Trate pretekov idú ulicu po ulici podľa toho, čo zverejnili organizátori, preto sa môžu v niektorom rohu líšiť, a trať sa môže z roka na rok zmeniť. Názvy pretekov patria ich organizátorom. Skôr než začnete mapy s takým názvom predávať, opýtajte sa organizátora, či ho môžete použiť.
+Turistické trasy sú z OpenStreetMap. Trate pretekov idú ulicu po ulici podľa toho, čo zverejnili organizátori, preto sa môžu v niektorom rohu líšiť, a trať sa môže z roka na rok zmeniť. Názvy pretekov patria ich organizátorom a niektoré značené trasy sú ochrannými známkami. Hotová mapa sa preto volá podľa mesta a trasy, napríklad „Berlín, 42,2 km“, a kto tam bežal, napíše si na svoj kus, čo chce. Ak sa taký názov medzi mapy predsa dostane, nájde ho `node test/ready.mjs`. Skôr než začnete predávať mapy s názvom pretekov, opýtajte sa organizátora.
+
+Aj podoba stavby môže niekomu patriť, napríklad architektovi až do 70 rokov po jeho smrti. Sedem takých stavieb preto medzi hotovými mapami nie je. Skôr než stavbu vytlačíte pre niekoho iného, overte si to.
 
 ## Prehliadky priamo na stránke
 

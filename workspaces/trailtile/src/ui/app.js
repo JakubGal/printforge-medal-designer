@@ -33,7 +33,7 @@ import { inPicture } from '../core/tiles.js';
 import { layout } from '../core/layout.js';
 import { touches } from '../core/border.js';
 import { EXAMPLES } from './examples.js';
-import { readyMap, pictureOf } from './ready.js';
+import { readyMap, pictureOf, landOf } from './ready.js';
 import { CONFIG } from '../../config.js';
 
 const $ = id => document.getElementById(id), store = new Store(), state = { layout: null, land: null, frame: null, names: null, used: null, busy: false, looking: false, prices: new Prices(CONFIG), auto: false };
@@ -197,7 +197,7 @@ app.open = (d, part, ready = null) => { halt(); const was = demo; demo = false; 
 /** The ready map that the open one began as, with what its card says, or null. It stays one when somebody changes its texts, its colours or puts in the own recording. */
 const readies = new WeakMap(), noted = t => { try { if (t) sessionStorage.setItem('trailtile.ready', t.id); else sessionStorage.removeItem('trailtile.ready'); } catch { /* only until the page is loaded anew */ } }; app.readyOf = () => readies.get(store.first) || null;
 /** Opens a ready map: its picture is there at once, and the 3D map takes its place as soon as it is built. */
-app.openReady = async id => { const t = await readyMap(id).catch(() => null); if (!t) { toast(tx('This ready map did not load. Check your connection and try again.'), { bad: true }); return false; } app.open(mine(unpack(t.code)), narrow.matches ? 'ready' : undefined, t); return true; };
+app.openReady = async id => { let t = null, no = false; try { t = await readyMap(id); } catch { no = true; } if (no) { toast(tx('This ready map did not load. Check your connection and try again.'), { bad: true }); return false; } if (!t) { app.home(); app.popular(landOf(id)); toast(tx('This ready map is no longer offered. Here are the others.')); return false; } app.open(mine(unpack(t.code)), narrow.matches ? 'ready' : undefined, t); return true; };
 app.example = id => { const e = EXAMPLES.find(q => q.id === id); if (e) app.open(mine(unpack(e.design))); return !!e; }; app.hung = code => app.open(mine(unpack(code)));
 
 // ------------------------------------------------------------------ working in the 3D view

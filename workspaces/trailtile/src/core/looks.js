@@ -93,7 +93,7 @@ export const LOOKS = [
   { id: 'town', label: 'Old town', hint: 'Terracotta roofs and light walls in a navy frame', set: { palette: 'oldtown' } },
   { id: 'tourist', label: 'Tourist map', hint: 'Castles, churches and towers stand bigger and have their names', set: { palette: 'hiking', font: 'round', tour: 1.7 } },
   { id: 'plaster', label: 'Plaster model', hint: 'All in one white, like the model of an architect', set: { palette: 'plaster', count: 0, frame: 'mat' } },
-  { id: 'grey', label: 'Black, white, grey', hint: 'White on grey in a black frame, with one orange line', set: { palette: 'grey', shape: 'square', frame: 'mat' } },
+  { id: 'petrol', label: 'Blue hour', hint: 'White on petrol blue in a dark round frame, with one orange line', set: { palette: 'petrol', shape: 'circle' } },
   { id: 'lights', label: 'City lights', hint: 'Bright houses on black, like a town at night from a plane', set: { palette: 'night' } },
   { id: 'gold', label: 'Black and gold', hint: 'Gold lines and letters on black', set: { palette: 'gold', font: 'slab', line: 'double' } },
   { id: 'layers', label: 'Wooden layers', hint: 'Stacked plates in four kinds of wood, water like blue resin', set: { palette: 'wood', land: 'steps', font: 'slab', count: 0, show: { forest: false } } },
@@ -107,9 +107,9 @@ export const LOOKS = [
 ];
 /** What suits a kind of map, the best first. The first one is the look of every new map of that kind. */
 const BEST = {
-  building: 'town plaster grey wedding porcelain gold', village: 'town tourist wedding plaster nordic porcelain grey', town: 'town tourist plaster lights wedding grey porcelain gold poster', city: 'town lights grey porcelain poster gold plaster wedding tourist', cityrun: 'town gold poster lights grey porcelain wedding tourist',
-  trail: 'natural granite grey layers hiking gold poster nordic folded', ultra: 'natural gold grey granite poster hiking layers folded nordic', mountain: 'natural layers grey granite nordic folded plaster hiking gold', island: 'natural layers porcelain grey poster nordic folded wedding', lake: 'natural layers nordic grey porcelain folded wedding hiking', region: 'natural layers folded grey porcelain granite nordic poster',
-  desert: 'desert layers gold grey granite poster folded natural',
+  building: 'town plaster petrol wedding porcelain gold', village: 'town tourist wedding plaster nordic porcelain petrol', town: 'town tourist plaster lights wedding petrol porcelain gold poster', city: 'town lights petrol porcelain poster gold plaster wedding tourist', cityrun: 'town gold poster lights petrol porcelain wedding tourist',
+  trail: 'natural granite petrol layers hiking gold poster nordic folded', ultra: 'natural gold petrol granite poster hiking layers folded nordic', mountain: 'natural layers petrol granite nordic folded plaster hiking gold', island: 'natural layers porcelain petrol poster nordic folded wedding', lake: 'natural layers nordic petrol porcelain folded wedding hiking', region: 'natural layers folded petrol porcelain granite nordic poster',
+  desert: 'desert layers gold petrol granite poster folded natural',
 };
 /** The looks for a kind of map, the best first. */
 export const looksFor = kind => (BEST[kind] || BEST.mountain).split(' ').map(id => LOOKS.find(l => l.id === id));
@@ -126,7 +126,8 @@ const FACTS = ['km', 'climb', 'time', 'date', 'coords'], CALM = 0.7;
 /** One building speaks for itself: its frame has only the name, in small letters, until somebody chooses more. */
 const quiet = f => same(f.facts, FACTS) ? { ...f, facts: blank().frame.facts, scale: f.scale ?? false } : f;
 /** The shape that somebody gave a map by hand, '' for the one that came with its look. */
-const ownShape = d => { const l = LOOKS.filter(q => q.set.palette === d.palette).map(q => q.set.shape || 'hexagon'); return (l.length ? l : ['hexagon']).includes(d.shape) ? '' : d.shape; };
+const ownShape = d => { const l = LOOKS.filter(q => q.set.palette === d.palette).map(q => q.set.shape || 'hexagon'); if (d.palette === 'grey') l.push('square');      // the look of this palette is no longer there, but older maps came with its shape
+  return (l.length ? l : ['hexagon']).includes(d.shape) ? '' : d.shape; };
 /** The same map in another look. Several tiles keep their shape, because they were put together by hand, and so does a shape that somebody chose, except in a poster; what the printer can do stays as well. */
 export function wear(design, look, kind = kindOf(design)) {
   const b = blank(), s = look.set, d = structuredClone(design), few = kind === 'building' || kind === 'village' || kind === 'town';

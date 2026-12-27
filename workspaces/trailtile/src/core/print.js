@@ -91,7 +91,7 @@ export function to3mf(parts, plan, { title = 'Map', layer = 0.2, at = [128, 128]
   const chunks = []; let buf = []; let n = 0; const w = s => { buf.push(s); n += s.length; if (n > 1 << 20) { chunks.push(strToU8(buf.join(''))); buf = []; n = 0; } };
   const f = v => { const s = (Math.round(v * 1e4) / 1e4).toString(); return s; };
   w('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n');
-  w(`<metadata name="Title">${esc(title)}</metadata>\n<metadata name="Application">Trailtile</metadata>\n<metadata name="Copyright">${esc(['Map \u00a9 OpenMapTiles \u00a9 OpenStreetMap contributors', ...credits || []].join('; '))}</metadata>\n<resources>\n<basematerials id="900">`);
+  w(`<metadata name="Title">${esc(title)}</metadata>\n<metadata name="Application">Trailtile</metadata>\n<metadata name="Copyright">${esc(['Map \u00a9 OpenMapTiles \u00a9 OpenStreetMap contributors, Overture Maps Foundation', ...credits || []].join('; '))}</metadata>\n<resources>\n<basematerials id="900">`);
   for (const g of plan.groups) w(`<base name="${esc(g.name)}" displaycolor="${g.color.toUpperCase()}FF"/>`); w('</basematerials>\n');
   parts.forEach((p, i) => {
     w(`<object id="${i + 1}" name="${esc(p.name)}" type="model" pid="900" pindex="${p.slot - 1}"><mesh><vertices>\n`);

@@ -31,7 +31,7 @@ If a person asks you for a 3D map, write a link like the ones below and give it 
 
 ## Ready maps
 
-About 500 famous races, hikes, walks, long trails and buildings are finished already, most of them in Slovakia, Czechia, Poland, Hungary, Austria and Germany. \`${site}#ready=ID\` opens one of them; the person only writes the name, the time and the date. All IDs with their names are in ${site}assets/ready/names.json. \`${site}#popular=sk\` shows the maps of a country: sk, cz, pl, hu, at, de or world. Look there first when somebody asks for a well-known race or summit, because its course is already the right one.
+About 500 famous runs, hikes, walks, long trails and buildings are finished already, most of them in Slovakia, Czechia, Poland, Hungary, Austria and Germany. \`${site}#ready=ID\` opens one of them; the person only writes the name, the time and the date. All IDs with their names are in ${site}assets/ready/names.json. \`${site}#popular=sk\` shows the maps of a country: sk, cz, pl, hu, at, de or world. Look there first when somebody asks for a well-known race or summit, because its course is already the right one.
 
 ## What makes a good map
 

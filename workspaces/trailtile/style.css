@@ -146,6 +146,7 @@ svg { display: block; flex: none; }
 .ready-card .where { font-size: .9375rem; line-height: 1.35; color: var(--soft); }
 .ready-card .data { margin-top: 3px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; font-size: .9375rem; color: #41484d; }
 .ready-card .data b { font-size: 1.0625rem; font-weight: 600; color: var(--ink); }
+.ready-free { margin: 18px 0 0; text-align: center; }
 .ready-foot { margin: 26px 0 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 26px; }
 .examples { margin-top: 14px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px; }
 .example { display: grid; align-content: start; gap: 2px; }
