@@ -11,6 +11,7 @@ If a person asks you for a 3D map, write a link like the ones below and give it 
 - A hike there and back: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#via=%C5%A0trbsk%C3%A9%20Pleso|Rysy&way=return&title=Rysy&palette=meadow
 - A loop on a poster: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#via=Rifugio%20Auronzo|Rifugio%20Lavaredo|Rifugio%20Locatelli|Malga%20Langalm&way=loop&near=Tre%20Cime%20di%20Lavaredo&title=Tre%20Cime&shape=poster&palette=riso
 - A marathon, with the official distance and the runner's time: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#via=Brandenburger%20Tor|Alexanderplatz|Potsdamer%20Platz|Brandenburger%20Tor&near=Berlin&title=Berlin&km=42.2&time=3:58:12&date=2026-09-27&style=city&detail=fine
+- A hike of several days, with the first and the last one: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#via=%C5%A0trbsk%C3%A9%20Pleso|Popradsk%C3%A9%20pleso|Sliezsky%20dom|Zamkovsk%C3%A9ho%20chata&title=Tatransk%C3%A1%20magistr%C3%A1la&date=2026-08-03&until=2026-08-05&palette=meadow
 - A city without a route: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#place=Starom%C4%9Bstsk%C3%A9%20n%C3%A1m%C4%9Bst%C3%AD,%20Praha&width=2.2&title=Praha&style=city&detail=fine&palette=oldtown
 - An old town for a resin printer, with single windows: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#place=Starom%C4%9Bstsk%C3%A9%20n%C3%A1m%C4%9Bst%C3%AD,%20Praha&width=1.1&title=Praha&style=city&detail=resin&size=160
 - A country, whose land rises out of a flat plate: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#place=Slovensko
@@ -52,7 +53,8 @@ About 500 famous runs, hikes, walks, long trails and buildings are finished alre
 - `km`: Distance to print, if it should differ from the measured one, for example the official 42.195.
 - `climb`: Metres climbed to print, if they should differ from the measured ones.
 - `time`: Finish time, like 4:05:30.
-- `date`: Date, like 2026-05-17.
+- `date`: Date, like 2026-05-17. The first day of something that took several.
+- `until`: Last day of something that took several, like 2026-08-08: with date=2026-08-03 the frame says 3–8 AUG 2026. Left out: it took one day.
 - `runs` (several, separated by |): Several runs on the same route, each with a label and a time: "2024 4:12:07". They are all listed on the one frame.
 - `frame`: text = name, distance, climb, time and date; plate = a slim frame with all the text under the map; mat = a wide, quiet frame with small letters, like the mat around a picture; slim = a narrow border; none = only the map. Default: text
 - `font`: Letters on the frame: clear, sign (like trail signs), round, slab, bib (like race numbers). Default: clear

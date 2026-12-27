@@ -46,7 +46,7 @@ export const secondOf = (w, big, cap = big) => { const all = w.sub.toLocaleUpper
  */
 export function wordsOf(design, min, like) {
   const f = design.frame, S = design.size, name = (f.text.title ?? design.title).trim(), facts = factText(design), need = s => measure(f.font, s, min).cap, caps = !small(f);
-  const year = /\d{4}$/.exec(facts.date || '')?.[0]; if (year && `${name} ${design.subtitle}`.includes(year)) facts.date = facts.date.replace(/\s*\d{4}$/, '');      // the name of a race often says it already
+  const [year, other] = facts.date?.match(/\d{4}/g) || []; if (year && !other && `${name} ${design.subtitle}`.includes(year)) facts.date = facts.date.replace(/\s*\d{4}$/, '');      // the name of a race often says it already
   const runs = f.runs.map(r => r.map(t => t.trim()).filter(Boolean).map(t => caps ? t.toLocaleUpperCase() : t)).filter(r => r.length), on = f.facts.filter(k => facts[k] && (!runs.length || k === 'km' || k === 'climb'));
   const low = leastFigures([...on.flatMap(k => facts[k].split('   ')), ...runs.flat()], need), bare = design.shape === 'poster' && !design.subtitle.trim() && !runs.length && !(f.profile && design.route?.ele?.length > 8), least = Math.max(need(name.toLocaleUpperCase()) * 1.25, low / CLOSEST), sized = h => f.size < 1 ? Math.max(h * f.size, Math.min(h, least)) : h * f.size, big = Math.max(like || sized(S * NAME[design.shape] * (bare ? 1.25 : 1)), low / CLOSEST), first = worded(f, name, big, min);
   return { titles: [...new Set([first, ...(f.caps === null ? [first.toLocaleUpperCase()] : [])])].filter(Boolean), sub: worded(f, design.subtitle, big * 0.8, min, f.caps !== true), runs, on, facts, big, low, need, sized, wide: s => { const q = measure(f.font, s, min); return q.cap * q.w; } };
@@ -60,8 +60,8 @@ function partsOf(text) {
 }
 /** The unit behind figures N mm high: {t, cap}. Its letters are as small as they print, but not smaller than 0.64 of the figures. */
 const unitOf = (font, low, unit, N, need) => { const s = unit.toLowerCase(); if (low && !/[NSEW]/.test(unit) && need(s) <= N) return { t: s, cap: Math.max(N * 0.84, need(s)) }; return { t: unit, cap: Math.min(N, Math.max(N * 0.64, need(unit))) }; };
-/** A month as it was written, where small letters print. */
-const monthOf = (low, t, N, need) => low && /^\d+ [A-Z]{3}( \d{4})?$/.test(t) ? (s => need(s) <= N ? s : t)(t.replace(/[A-Z]{3}/, q => q[0] + q.slice(1).toLowerCase())) : t;
+/** A month as it was written, where small letters print: 5 Apr 2026, 3–8 Aug, 28 Jul – 3 Aug 2026. */
+const monthOf = (low, t, N, need) => low && /^(\d+\u2013)?\d+ [A-Z]{3}( \d{4})?( \u2013 \d+ [A-Z]{3}( \d{4})?)?$/.test(t) ? (s => need(s) <= N ? s : t)(t.replace(/[A-Z]{3}/g, q => q[0] + q.slice(1).toLowerCase())) : t;
 /** The smallest height of figures at which all these numbers still print. */
 export const leastFigures = (items, need) => Math.max(0, ...items.flatMap(partsOf).map(p => need(p.t || p.unit || p.say || '')));
 /** The air on both sides of the thin line between two numbers, in heights of the figures: as it looks best, and where it is tight. */
@@ -167,8 +167,8 @@ export function figures(font, f, items, N, min, { gap = GAPS[0], bar = true } = 
       if (p.say) add(setLine(font, p.say, N, min, set.air * N), 0);
       else if (p.up) { const t = Math.max(min, set.stem * N), a = headOf(N); add(solid([arrow(N, t, set.soft).map(q => [q[0] + a, q[1]])], 2 * a), 0); }
       else if (p.unit) { const u = unitOf(font, low, p.unit, N, need); add(line(u.t, u.cap), SPACE.unit * N); }
-      else monthOf(low, p.t, N, need).split(/\s+/).forEach((t, k, all) => {      // the colon of a time stands at half the height of the figures
-        const l = line(t); if (/\d:\d/.test(t)) for (const q of l.letters) if (q.ch === ':') { const b = boxOf(q.rings), dy = (N - b[1] - b[3]) / 2; q.rings = q.rings.map(r => r.map(v => [v[0], v[1] + dy])); } add(l, (k ? spaced(t, all[k - 1]) : p.gap ?? SPACE.arrow) * N);
+      else monthOf(low, p.t, N, need).split(/\s+/).forEach((t, k, all) => {      // the colon of a time and the dash between two days stand at half the height of the figures
+        const l = line(t); if (/\d:\d|\u2013/.test(t)) for (const q of l.letters) if (q.ch === ':' || q.ch === '\u2013') { const b = boxOf(q.rings), dy = (N - b[1] - b[3]) / 2; q.rings = q.rings.map(r => r.map(v => [v[0], v[1] + dy])); } add(l, (k ? spaced(t, all[k - 1]) : p.gap ?? SPACE.arrow) * N);
       });
     }
   });

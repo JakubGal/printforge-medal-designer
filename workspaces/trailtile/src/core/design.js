@@ -3,6 +3,7 @@ import { deflateSync, inflateSync, strToU8, strFromU8 } from '../../vendor/fflat
 import { colorsAgo } from './ago.js';
 import { FLAGS, FLAG_ROLES, flagColors } from './flags.js';
 import { lonIn } from './geo.js';
+import { dates } from './route.js';
 import { ROLES, ROLE_IDS, PALETTES, palette, lab, looks, filamentNames, oneColour } from './palettes.js';
 import { FAMILY, apart, need as needOf, never, inOwn } from './spools.js';
 
@@ -137,7 +138,7 @@ export const roofIsEnough = (d, p, scale) => d.style === 'city' && d.detail !== 
 export const choiceKey = d => [d.marks.map(m => [m.id, m.at, m.color, m.big, m.model, m.hide, m.label, m.name, !!m.roof, !!m.tour]), d.tour.on ? d.tour : 0];
 export const blank = () => ({
   v: 2, title: '', subtitle: '',
-  route: null,                                  // {lines: [encoded...], km, climb, seconds, date, ele: [...]}
+  route: null,                                  // {lines: [encoded...], km, climb, seconds, date, until: the last day, only there when it took several, ele: [...]}
   trim: 0,                                      // the line is hidden so many metres around the start and the finish
   area: null,                                   // {center: [lon, lat], width: metres across the map}; null = fit the route
   zoom: 1, turn: 0,                             // used when area is null
@@ -181,7 +182,7 @@ export function clean(x) {
     v: 2, title: str(x.title, 60), subtitle: str(x.subtitle, 80),
     route: way.length ? {
       lines: way, km: clamp(r.km, 0, 50000, null), climb: r.climb == null ? null : clamp(r.climb, 0, 200000, null),
-      seconds: r.seconds == null ? null : clamp(r.seconds, 0, 1e8, null), date: fits(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, r.date) ? r.date : null, ele: Array.isArray(r.ele) ? r.ele.slice(0, 400).map(v => clamp(v, -500, 9000, 0)) : null } : null,
+      seconds: r.seconds == null ? null : clamp(r.seconds, 0, 1e8, null), ...dates(...[r.date, r.until].map(v => fits(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, v) && v)), ele: Array.isArray(r.ele) ? r.ele.slice(0, 400).map(v => clamp(v, -500, 9000, 0)) : null } : null,
     trim: clamp(x.trim, 0, 5000, 0),
     area: Array.isArray(x.area?.center) ? { center: lonLat(x.area.center), width: clamp(x.area.width, LEAST_WIDTH, MOST_WIDTH, 10000) } : null,
     zoom: clamp(x.zoom, 0.2, 1.6, 1), turn: clamp(x.turn, -180, 180, 0),

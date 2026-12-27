@@ -22,7 +22,7 @@ import { startPage, aboutPage } from './start.js';
 import { blank, clean, pack, unpack, colorsOf, filaments, ROLE_IDS, DETAIL, SHAPES } from '../core/design.js';
 import { guideBox, startWalk, howMade, newcomer } from './guide.js';
 import { findRun, found, readRuns, arrivals } from './findrun.js';
-import { packRoute, unpackRoute, lineLength } from '../core/route.js';
+import { packRoute, unpackRoute, lineLength, dates } from '../core/route.js';
 import { fromRuns, titleIdeas } from '../core/begin.js';
 import { airy, borderFor, firstDesign, framed, kindOf, onLand, under } from '../core/looks.js';
 import { busiest } from '../core/spot.js';
@@ -157,7 +157,7 @@ const middle = r => { const l = unpackRoute(r).flat(), xs = l.map(p => p[0]), ys
 async function front() { await app.see('three'); if (document.querySelector('dialog.bk')) await (await import('./basketpage.js')).leaveBasket(); for (const d of [...document.querySelectorAll('dialog[open]')].reverse()) d.close(); }
 async function openFiles(files) {
   const runs = await readRuns(app, files, which); if (!runs.length) return; found(); await front();
-  const r = fromRuns(runs, demo ? comma : store.d.comma); const t = !demo && app.readyOf(), old = store.d.route, same = t && old && distM(middle(old), middle(r.route)) < Math.max(3000, (state.layout?.width || 9000) * 0.6); if (same) { store.change(d => { lay(d, { ...r.route, ...Math.abs(r.route.km / old.km - 1) < 0.06 && { km: old.km }, date: r.route.date || old.date }); d.frame.runs = r.runs; }); edit(); lookAt({ style: false }); toast(tx('Your recording is on the map now.')); } else if (joins(r.route)) { store.change(d => { lay(d, r.route); d.frame.runs = r.runs; }); edit(); lookAt(); } else { state.fileTitle = r.title; if (!await begin({ route: r.route, title: r.title, runs: r.runs })) return; }
+  const r = fromRuns(runs, demo ? comma : store.d.comma); const t = !demo && app.readyOf(), old = store.d.route, same = t && old && distM(middle(old), middle(r.route)) < Math.max(3000, (state.layout?.width || 9000) * 0.6); if (same) { store.change(d => { lay(d, { ...r.route, ...Math.abs(r.route.km / old.km - 1) < 0.06 && { km: old.km }, ...!r.route.date && dates(old.date, old.until) }); d.frame.runs = r.runs; }); edit(); lookAt({ style: false }); toast(tx('Your recording is on the map now.')); } else if (joins(r.route)) { store.change(d => { lay(d, r.route); d.frame.runs = r.runs; }); edit(); lookAt(); } else { state.fileTitle = r.title; if (!await begin({ route: r.route, title: r.title, runs: r.runs })) return; }
   if (r.runs.length) toast(tx('The same route {n} times: the frame lists every run.', { n: r.runs.length }), { action: tx('Change'), onaction: () => edit('text', 'runs') });
 }
 app.openFiles = openFiles; arrivals(app); app.measure = () => lookAt({ style: false });
@@ -187,7 +187,7 @@ app.fromMap = async ({ lines, changed, anew = false, area, turn, place, name = '
   // the outline of a country comes along when somebody has looked for it, and goes when the map shows another place; so do the words on the frame that nobody has written by hand
   const line = !isNew && area && place ? await borderFor(place, area, store.d, { wait: 1500 }).catch(() => null) : null, from = store.d.area?.center || state.layout?.center, other = !isNew && area && place && from && distM(from, area.center) > area.width / 2, was = store.first, land = d => { if (line) Object.assign(d, framed(d, { border: line, ...area })); else if (d.border && (area && place || !touches(d.border, d.area || layout(d)))) d.border = null; if (other && d.title === was.title) d.title = place.name; if (other && d.subtitle && d.subtitle === was.subtitle) d.subtitle = under(place, { kind: kindOf(d) }); };
   if (isNew) { if (!await begin({ route, area, turn, place: route ? null : place, name })) return; }
-  else if (changed) store.change(d => { if (route && d.route) { route.seconds = d.route.seconds; route.date = d.route.date; } if (joined) lay(d, route, area); else { d.route = route; d.area = area; d.names.move = {}; if (!area) { d.area = null; d.zoom = 1; } } if (one) d.style = 'city'; if (turn !== null) d.turn = turn; land(d); });
+  else if (changed) store.change(d => { if (route && d.route) Object.assign(route, { seconds: d.route.seconds }, dates(d.route.date, d.route.until)); if (joined) lay(d, route, area); else { d.route = route; d.area = area; d.names.move = {}; if (!area) { d.area = null; d.zoom = 1; } } if (one) d.style = 'city'; if (turn !== null) d.turn = turn; land(d); });
   else store.change(d => { if (area) { d.area = area; d.turn = turn; if (one) d.style = 'city'; land(d); } });
   if (one) state.focus = { at: [place.lon, place.lat], size: spanOf(place) || 40 }; if (isNew) return; edit();
   // only other land asks for another way of drawing it, and only when nobody has chosen one by hand
