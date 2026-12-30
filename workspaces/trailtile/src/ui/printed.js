@@ -1,6 +1,6 @@
 // The view "As printed": the print file of the map is really cut into layers and lines, and photographed as if it lay on a table.
 //   const p = await openPrinted(app); await p.ready;        for films and tests (window.trailtile.printed is the open one)
-//   p.layers, p.at(60)                                      shows the print up to layer 60, at once
+//   p.layers, p.at(60)                                      shows the print up to layer 60, at once; a painted map goes on after its last layer: p.at(p.layers + 2) is the second step of the painting, p.at(p.all) the finished piece
 //   p.look({ az, tilt, at, dist, fov, aperture })           puts the camera somewhere, see Studio.camera(); await p.rest(32) waits until 32 pictures are added up
 //   await p.picture(1080, 1920, { view, samples, layer })   a finished picture as a canvas, up to 3840 x 2160 and 2160 x 3840
 import * as T from '../../vendor/three.js';
@@ -10,6 +10,8 @@ import { slug } from '../core/files.js';
 import { Studio, Still, settled } from './studio.js';
 import { pickTile } from './tiles.js';
 import { tilesOf } from '../core/tiles.js';
+import { ownStrokes, painted } from '../core/handmade.js';
+import { stepName } from './painter.js';
 
 const few = () => (navigator.deviceMemory || 8) <= 4 || /Android|iPhone|iPad/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)), calm = matchMedia('(prefers-reduced-motion: reduce)'), rad = Math.PI / 180;
 const FOV = 24, ease = f => f * f * (3 - 2 * f), keep = (v, a, b) => Math.max(a, Math.min(b, v)), nap = ms => new Promise(ok => setTimeout(ok, ms));
@@ -36,15 +38,15 @@ const copy = l => ({ ...l, data: l.data.slice() });
 export async function openPrinted(app) { const p = new Printed(app); (window.trailtile ||= {}).printed = p; p.open(); return p; }
 
 class Printed {
-  constructor(app) { Object.assign(this, { app, d: structuredClone(app.store.d), few: few(), end: new AbortController(), view: {}, still: null, per: 1, scale: 1, lag: 0, brisk: 0, since: 0 }); this.goal = this.few ? 64 : 160; this.ready = new Promise((ok, bad) => { this.fine = ok; this.bad = bad; }); this.ready.catch(() => {}); }
+  constructor(app) { Object.assign(this, { app, d: structuredClone(app.store.d), few: few(), end: new AbortController(), view: {}, still: null, per: 1, scale: 1, lag: 0, brisk: 0, since: 0, steps: [], coat: 0, has: 0, hand: painted(app.store.d) }); this.goal = this.few ? 64 : 160; this.ready = new Promise((ok, bad) => { this.fine = ok; this.bad = bad; }); this.ready.catch(() => {}); }
 
   // ---------------------------------------------------------------- the panel
   open() {
     const b = (i, t, f) => el('button', { type: 'button', title: t, 'aria-label': t, onclick: f }, icon(i)); this.canvas = el('canvas', { tabIndex: 0, role: 'img', 'aria-label': tx('Your map as a photo of the finished print. Drag to turn it, scroll or pinch to come closer, double-click to look at a spot.') });
     this.bar = el('i'); this.what = el('span'); this.busy = el('div.shot-busy', { role: 'status' }, this.what, el('div', this.bar)); this.info = el('p');
-    this.range = el('input', { type: 'range', id: 'shot-layer', min: 1, max: 1, value: 1, oninput: () => { this.playing = false; this.at(+this.range.value); } }); this.out = el('output', { for: 'shot-layer' }); this.play = b('play', tx('Watch it being printed'), () => this.grow()); this.shoot = el('button.sign', { type: 'button', onclick: () => this.keep() }, el('span', tx('Save picture')));
-    this.tools = el('div.shot-tools', { hidden: true }, el('div.views', { role: 'group', 'aria-label': tx('View') }, b('whole', tx('Whole piece'), () => this.fly('whole')), b('above', tx('From above'), () => this.fly('above')), b('close_up', tx('Close-up'), () => this.fly('close'))), el('div.shot-layer', this.play, el('div', el('div', el('label', { for: 'shot-layer' }, tx('Layer')), this.out), this.range)), this.shoot);
-    this.box = el('dialog.shot', { 'aria-label': tx('As printed'), oncancel: e => { e.preventDefault(); this.close(); } }, this.canvas, el('div.shot-top', el('div', el('h2', tx('As printed')), this.info), this.app.ways?.('printed'), el('button.icon.solid', { type: 'button', title: tx('Close'), 'aria-label': tx('Close'), onclick: () => this.close() }, icon('close'))), this.busy, this.tools);
+    this.range = el('input', { type: 'range', id: 'shot-layer', min: 1, max: 1, value: 1, oninput: () => { this.playing = false; this.at(+this.range.value); } }); this.out = el('output', { for: 'shot-layer' }); this.play = b('play', this.hand ? tx('Watch it being printed and painted') : tx('Watch it being printed'), () => this.grow()); this.name = el('label', { for: 'shot-layer' }, tx('Layer')); this.shoot = el('button.sign', { type: 'button', onclick: () => this.keep() }, el('span', tx('Save picture')));
+    this.tools = el('div.shot-tools', { hidden: true }, el('div.views', { role: 'group', 'aria-label': tx('View') }, b('whole', tx('Whole piece'), () => this.fly('whole')), b('above', tx('From above'), () => this.fly('above')), b('close_up', tx('Close-up'), () => this.fly('close'))), el('div.shot-layer', this.play, el('div', el('div', this.name, this.out), this.range)), this.shoot);
+    this.box = el('dialog.shot', { 'aria-label': tx('As printed'), oncancel: e => { e.preventDefault(); this.close(); } }, this.canvas, el('div.shot-top', el('div', el('h2', this.hand ? tx('Printed and painted') : tx('As printed')), this.info), this.app.ways?.('printed'), el('button.icon.solid', { type: 'button', title: tx('Close'), 'aria-label': tx('Close'), onclick: () => this.close() }, icon('close'))), this.busy, this.tools);
     this.app.viewer?.picture(Math.min(1600, innerWidth * 1.5 | 0), Math.min(1600, innerWidth * 1.5 | 0) * innerHeight / innerWidth | 0, 'start', 'image/jpeg').then(b => { if (this.closed || !b) return; this.was = URL.createObjectURL(b); this.box.style.setProperty('--was', `url(${this.was})`); }).catch(() => {});      // the map as it was, out of focus, until there is something to photograph
     document.body.append(this.box); this.box.showModal(); this.canvas.focus({ preventScroll: true }); history.pushState({ ...history.state, shot: true }, ''); this.left = () => { if (!history.state?.shot) this.close(); }; addEventListener('popstate', this.left);      // "back" on a phone leaves this view, not the page
     this.start().then(() => this.fine(this), e => { this.bad(e); if (this.closed) return; if (e.name !== 'AbortError') { console.error(e); toast(e.text || tx('This view could not be opened. Reload the page and try again.'), { bad: true }); } this.close(); });
@@ -66,12 +68,12 @@ class Printed {
   async load() {
     this.turn?.abort(); const { signal } = this.turn = new AbortController(), check = () => { signal.throwIfAborted(); if (this.gone) throw this.gone; }, S = this.studio, { tile } = this, key = JSON.stringify([this.d, tile]); check(); this.say(tx('Preparing the print file'), 0.02);
     const again = last?.key === key ? last : null, p = again?.p || (await this.app.engine.ask('pieces', { design: this.d, tile }, (t, f) => { if (!signal.aborted) this.say(t, f * 0.4); }).catch(e => { throw Object.assign(e, { text: e.message }); })).print; check();
-    this.p = p; S.load(p); this.range.max = p.levels.length; const n = p.levels.length, h = num(p.layer, 2); this.info.textContent = p.resin ? tx('{n} layers of {h} mm in resin, coloured parts in lines', { n, h }) : tx('{n} layers of {h} mm, {w} mm nozzle', { n, h, w: num(p.nozzle, 1) }); if (this.cam) { this.free = false; this.view = {}; this.fit(); } else { this.move(); this.fit(); this.watch = new ResizeObserver(() => this.fit()); this.watch.observe(this.canvas); this.tick = this.tick.bind(this); this.loop = requestAnimationFrame(this.tick); }
+    this.p = p; S.load(p); this.has = -1; this.own = p.paint ? ownStrokes(this.d, this.app.placement()) : []; this.steps = p.paint ? [...p.paint.plan.hand.layers.map(l => [stepName(l.name), l.at + 1]), ...(this.own.length ? [[tx('Your own strokes')]] : [])] : []; const n = p.levels.length, h = num(p.layer, 2); this.info.textContent = p.resin ? tx('{n} layers of {h} mm in resin, coloured parts in lines', { n, h }) : tx('{n} layers of {h} mm, {w} mm nozzle', { n, h, w: num(p.nozzle, 1) }); this.range.max = this.all; if (this.cam) { this.free = false; this.view = {}; this.fit(); } else { this.move(); this.fit(); this.watch = new ResizeObserver(() => this.fit()); this.watch.observe(this.canvas); this.tick = this.tick.bind(this); this.loop = requestAnimationFrame(this.tick); }
     if (again) S.lines(copy(again.lines)); else {
-      this.at(n); const on = f => { if (!signal.aborted) this.say(tx('Slicing it into layers and lines'), 0.4 + f * 0.57); }; on(0);      // the finished piece stands there from the beginning
+      this.at(this.all); const on = f => { if (!signal.aborted) this.say(tx('Slicing it into layers and lines'), 0.4 + f * 0.57); }; on(0);      // the finished piece stands there from the beginning
       const lines = await cut(p, on, signal); check(); last = this.few ? null : { key, p, lines: copy(lines) }; S.lines(lines);
     }
-    this.at(n); this.say(null); this.tools.hidden = false; this.fit();
+    this.at(this.all); this.say(null); this.tools.hidden = false; this.fit();
   }
 
   // ---------------------------------------------------------------- the camera
@@ -103,18 +105,22 @@ class Printed {
 
   // ---------------------------------------------------------------- pictures on the screen
   fit() { const c = this.canvas, w = Math.max(1, c.clientWidth), h = Math.max(1, c.clientHeight), k = Math.min(devicePixelRatio || 1, 2, Math.sqrt((this.few ? 1.3e6 : 3.8e6) / (w * h))); this.W = Math.round(w * k); this.H = Math.round(h * k); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); const all = this.room({}); this.ctl.maxDistance = 2 * all.eye.distanceTo(all.goal); if (!this.free) this.look(this.view); this.dirty = true; }
-  get layers() { return this.studio?.layers || 0; }
-  /** Shows the print up to a layer, from 0 (an empty table) to p.layers. */
-  at(layer) { const S = this.studio, n = S.layer = keep(Math.round(layer), 0, S.layers), t = tx('{n} of {all}, {h} mm', { n, all: S.layers, h: num(S.high, 1) }); this.range.value = n; this.range.style.setProperty('--at', `${(n - 1) / Math.max(1, S.layers - 1) * 100}%`); this.out.textContent = t; this.range.setAttribute('aria-valuetext', t); this.dirty = true; return this; }
+  get layers() { return this.studio?.layers || 0; } get all() { return this.layers + this.steps.length; }
+  /** Shows the print up to a layer, from 0 (an empty table) to p.layers. A painted map goes on from there with the steps of its painting. */
+  at(layer) {
+    const S = this.studio, N = S.layers, n = keep(Math.round(layer), 0, this.all), j = this.coat = Math.max(0, n - N), step = this.steps[j - 1]; S.layer = Math.min(n, N); const t = step ? tx('{n} of {all}, {what}', { n: j, all: this.steps.length, what: step[0] }) : tx('{n} of {all}, {h} mm', { n, all: N, h: num(S.high, 1) }); this.name.textContent = step ? tx('Painting') : tx('Layer'); this.range.value = n; this.range.style.setProperty('--at', `${(n - 1) / Math.max(1, this.all - 1) * 100}%`); this.out.textContent = this.out.title = t; this.range.setAttribute('aria-valuetext', t); this.dirty = true; return this;
+  }
+  /** Puts the paint on that belongs to where the slider stands. It is only done when a picture is taken, because the slider may be on its way. */
+  paint() { const j = this.coat, q = this.p?.paint; if (j === this.has || !this.p) return; this.has = j; const step = this.steps[j - 1]; this.studio.dress(step ? q.plan : null, step && step[1] === undefined ? this.own : [], step?.[1]); }
   /** Lets the print grow, from where the slider stands or from the first layer. */
   async grow(seconds = 8) {
-    if (this.playing) { this.playing = false; return; } this.playing = true; this.play.setAttribute('aria-pressed', 'true'); this.play.replaceChildren(pause()); const N = this.layers, from = this.studio.layer >= N ? 0 : this.studio.layer, t0 = performance.now(), ms = seconds * 1000 * (1 - from / N);
-    while (this.playing && !this.closed) { const f = Math.min(1, (performance.now() - t0) / ms); this.at(Math.max(1, from + (N - from) * f)); if (f >= 1) break; await frame(); } this.playing = false; this.play.removeAttribute('aria-pressed'); this.play.replaceChildren(icon('play'));
+    if (this.playing) { this.playing = false; return; } this.playing = true; this.play.setAttribute('aria-pressed', 'true'); this.play.replaceChildren(pause()); const N = this.layers, { all } = this, a = N / seconds, b = 1.4, now = this.studio.layer + this.coat, from = now >= all ? 0 : now, t0 = performance.now() / 1000 - (from <= N ? from / a : seconds + (from - N) / b);      // so many layers, and so many steps of the painting, in a second
+    while (this.playing && !this.closed) { const t = performance.now() / 1000 - t0, k = t <= seconds ? t * a : N + Math.floor((t - seconds) * b); this.at(Math.max(1, k)); if (k >= all) break; await frame(); } this.playing = false; this.play.removeAttribute('aria-pressed'); this.play.replaceChildren(icon('play'));
   }
   /** One step of the screen: a quick picture while something moves; as soon as all is still, a photo that gets better with every moment. */
   async tick(t) {
     try {
-      this.path?.(t); this.ctl.update(); const S = this.studio, { W, H } = this, t0 = performance.now(); if (this.dirty) { this.dirty = false; this.still?.free(); this.still = null; this.focus = 0; this.since = t; S.quick(this.camera(), Math.round(W * this.scale), Math.round(H * this.scale), !this.slow); S.show(null, 1, W, H); await settled(S.gl); this.box.classList.add('on'); this.pace(performance.now() - t0); }
+      this.path?.(t); this.ctl.update(); this.paint(); const S = this.studio, { W, H } = this, t0 = performance.now(); if (this.dirty) { this.dirty = false; this.still?.free(); this.still = null; this.focus = 0; this.since = t; S.quick(this.camera(), Math.round(W * this.scale), Math.round(H * this.scale), !this.slow); S.show(null, 1, W, H); await settled(S.gl); this.box.classList.add('on'); this.pace(performance.now() - t0); }
       else if (!this.held && t - this.since > 160 && (this.still?.n || 0) < this.goal) {
         if (!this.still) { if (!this.lens) this.focus = S.sharp(this.camera()); this.still = new Still(S, this.camera(), W, H); } const s = this.still; for (let i = 0; i < this.per && s.n < this.goal; i++) s.add(); S.show(s, 1 - ease(keep((s.n - 2) / 14, 0, 1)), W, H); await settled(S.gl); this.per = keep(Math.round(this.per * 22 / Math.max(performance.now() - t0, 1)), 1, 8);
       }
@@ -129,7 +135,7 @@ class Printed {
   /** A finished picture as a canvas: of what the screen shows, or of a view (see Studio.camera()), of the print as it stands or up to a layer. */
   async picture(w, h, { view, samples = 160, layer = this.studio.layer, on } = {}) {
     let C = view; if (!view) { C = this.camera(); const a = w / h; C = this.studio.seenFrom(C.eye, C.goal, C.f * Math.max(1, C.aspect / a), a, C.aperture, this.lens ? C.focus : this.studio.sharp(C)); }
-    this.held = true; this.still?.free(); this.still = null; try { return await this.studio.picture(w, h, { view: C, samples, layer, on }); } finally { this.held = false; this.dirty = true; }
+    this.held = true; this.still?.free(); this.still = null; this.paint(); try { return await this.studio.picture(w, h, { view: C, samples, layer, on }); } finally { this.held = false; this.dirty = true; }
   }
   async keep() {
     if (this.shoot.disabled) return; this.shoot.disabled = true; this.playing = false; const k = this.few ? 0.5 : 1, [w, h] = (this.H > this.W ? [2160, 3840] : [3840, 2160]).map(v => v * k), say = (f = 0) => this.say(tx('Taking the picture'), f); say(); this.box.classList.add('taking');

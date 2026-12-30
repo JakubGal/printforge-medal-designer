@@ -21,7 +21,7 @@ ephemeral `?qa=` fixtures for repeatable interaction tests.
 - [ ] The PrintForge hub loads without console errors at `/`.
 - [ ] Medal Studio is visibly marked **Ready now** and opens
   `/workspaces/medals/`.
-- [ ] Trailtile is marked **Ready now** and opens `/workspaces/trailtile/`, in
+- [ ] Zdoláno is marked **Ready now** and opens `/workspaces/trailtile/`, in
   Slovak when Slovak or Czech is chosen in the gallery and in English otherwise.
 - [ ] Skådis Organizer Studio and Custom Product Studio are clearly marked as
   planned and cannot be mistaken for working links.
@@ -167,7 +167,7 @@ ephemeral `?qa=` fixtures for repeatable interaction tests.
 - [ ] 3MF/STL are manifold and use aligned origins; STEP imports as exact solids;
   all formats match the on-screen front and back.
 
-## Trailtile
+## Zdoláno
 
 - [ ] `npm test` in `workspaces/trailtile` completes with no failures. It builds
   real maps and needs the internet.
@@ -184,6 +184,12 @@ ephemeral `?qa=` fixtures for repeatable interaction tests.
   without a route works.
 - [ ] Style, colors, frame, names, size, and detail change the 3D view, the
   price, and the print time; Undo and Redo restore them.
+- [ ] **Painting** offers twelve styles. One of them paints the map stroke by
+  stroke, **Quick** and **Detailed** differ, **Watch it being painted** shows the
+  layers, a stroke of one's own can be undone, and the price, the print time, and
+  the painting time change.
+- [ ] The painting plan names every paint and brush, shows the map after each step,
+  and prints on white pages.
 - [ ] The search opens a town, a mountain, and a single building, each in a
   fitting first look. A click on a building marks, names, enlarges, or hides it,
   and the tourist map does so for landmarks.

@@ -2,7 +2,7 @@
 import { setLine, minCap, ringsOf, place, bend, printable, missing } from './text.js';
 import { rect, inset, bounds, disc, hexagon, linesOf, isBlock, isSplit, halves, placeOf, airOf } from './layout.js';
 import { SECOND, CLOSEST, lineOf, secondOf, GAPS, RUN, CALM, AIR, ONE, oneRow, small, worded, wordsOf, balance, splits, block, stacked, textLine, figures, figuresWide } from './lettering.js';
-import { colorsOf, contrast, hasScale } from './design.js';
+import { colorsOf, contrast, hasScale, onOne } from './design.js';
 import { FLAGS, flagWidth } from './flags.js';
 import { MONTHS } from './route.js';
 import { lineAlong } from './tiles.js';
@@ -288,8 +288,8 @@ function onPoster(c) {
     }
     if (runs) { const at = low > foot ? low + N * 0.9 : foot, room = y - at - air, g = keep.runs && room >= w.low ? manyRuns(c, W, e ? Math.max(w.low, room * 0.6) : room, N) : null; if (keep.runs && !g) return null; const less = g ? g.lost : runs; lost += less; if (g) { draw.push(() => drawRuns(c, g, at, 0, x)); low = at + g.high; } draw.push(() => c.lost(less)); }
     if (low > foot && y - low < air) return null; if (y < foot) return null;
-    // the climb as a raised line in the colour of the route
-    if (e) { const side = Math.max(big * 0.34, 3.4), h = Math.min(y - low - 2 * side, S * 0.15); if (h > 5) { const at = low + (y - low - h) / 2, t = Math.max(lay.F.wall, S * 0.0056), n = 160, lo = Math.min(...e), hi = Math.max(...e), rg = Math.max(hi - lo, 30), P = []; for (let i = 0; i <= n; i++) { const u = i / n * (e.length - 1), k = Math.min(e.length - 2, u | 0); P.push([x + W * i / n, at + t / 2 + (e[k] + (e[k + 1] - e[k]) * (u - k) - lo) / rg * (h - t)]); } draw.push(() => { c.raise('route', [ribbon(P, t)]); c.out.profile = [x, at, W, h]; }); } }
+    // the climb as a raised line in the colour of the route; below a painting the route has the colour of the plate, so the line takes that of the thin line around the map
+    if (e) { const side = Math.max(big * 0.34, 3.4), h = Math.min(y - low - 2 * side, S * 0.15); if (h > 5) { const at = low + (y - low - h) / 2, t = Math.max(lay.F.wall, S * 0.0056), n = 160, lo = Math.min(...e), hi = Math.max(...e), rg = Math.max(hi - lo, 30), P = []; for (let i = 0; i <= n; i++) { const u = i / n * (e.length - 1), k = Math.min(e.length - 2, u | 0); P.push([x + W * i / n, at + t / 2 + (e[k] + (e[k + 1] - e[k]) * (u - k) - lo) / rg * (h - t)]); } draw.push(() => { c.raise(onOne(design) ? 'accent' : 'route', [ribbon(P, t)]); c.out.profile = [x, at, W, h]; }); } }
     return { draw, cost: lost * 0.15 + (n ? 1 - n.cap / full + (n.cap < N * 1.05 ? 0.3 : 0) : 1 - k) };
   };
   let last = null; for (const keep of [{ sub: 1, numbers: 1, runs: 1 }, ...(runs ? [{ sub: 1, runs: 1 }] : []), { sub: 1 }, { numbers: 1, runs: 1 }, ...(runs ? [{ runs: 1 }] : []), {}]) {

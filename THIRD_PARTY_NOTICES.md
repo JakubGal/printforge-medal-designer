@@ -13,9 +13,9 @@ The WebAssembly and JavaScript runtime are lazy-loaded only when exact STEP
 generation needs them. Preserve the packaged license and comply with the LGPL's
 source/relinking requirements when distributing the site.
 
-## Trailtile
+## Zdoláno
 
-Trailtile packages these parts in `public/workspaces/trailtile/vendor/`, each
+Zdoláno packages these parts in `public/workspaces/trailtile/vendor/`, each
 with its license next to it:
 
 | Part | License | Packaged license |

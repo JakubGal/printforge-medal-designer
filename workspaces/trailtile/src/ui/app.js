@@ -19,7 +19,7 @@ import { around } from './marks.js';
 import { claudeBox, printedBox, logo, whole } from './pages.js';
 import { shareBox } from './share.js';
 import { startPage, aboutPage } from './start.js';
-import { blank, clean, pack, unpack, colorsOf, filaments, ROLE_IDS, DETAIL, SHAPES } from '../core/design.js';
+import { blank, clean, pack, unpack, colorsOf, codeOf, filaments, ROLE_IDS, DETAIL, SHAPES } from '../core/design.js';
 import { guideBox, startWalk, howMade, newcomer } from './guide.js';
 import { findRun, found, readRuns, arrivals } from './findrun.js';
 import { packRoute, unpackRoute, lineLength, dates } from '../core/route.js';
@@ -28,6 +28,8 @@ import { airy, borderFor, firstDesign, framed, kindOf, onLand, under } from '../
 import { busiest } from '../core/spot.js';
 import { fileName } from '../core/files.js';
 import { Placement, distM } from '../core/geo.js';
+import { onOne, ownStrokes, painted } from '../core/handmade.js';
+import { handText, paintText } from '../core/basket.js';
 import { isBuilding, spanOf, atDoor } from '../core/data.js';
 import { inPicture } from '../core/tiles.js';
 import { layout } from '../core/layout.js';
@@ -42,8 +44,21 @@ let viewer, engine, panel, map, card, demo = true;
 
 // ------------------------------------------------------------------ colours and prices
 app.plan = () => state.used && filaments(colorsOf(store.d), state.used, store.d.maxColors || 99);
+/** Lays the painting over the map. A new kind comes about layer by layer. */
+const coatOf = q => [q.kind, q.level, q.base].join();
+function coat() { const on = app.brush?.on, v = on || painted(store.d) ? state.painting : null, k = v && coatOf(v); if (v) recolour(); viewer.setting = viewer.setPaint(v, v ? ownStrokes(store.d, placement()) : [], { slowly: !!v?.kind && !on && k !== state.coat }); state.coat = k; panel?.fresh(); if (on) app.brush.ready(); }
+/** The own brush, which is loaded when somebody takes it. laid(): the map is painted like this now. */
+app.takeBrush = async () => { try { app.brush ||= new (await import('./handbrush.js')).HandBrush(app); } catch (e) { console.error(e); toast(tx('This did not work. Please try again.'), { bad: true }); return; } return app.brush.open(); };
+app.laid = plan => { state.painting = plan; coat(); }; app.placement = () => placement();
+/** Whether two designs differ only in the strokes of the own brush: then the map stays as it is. */
+const unlined = ({ paint: { own, from, ...p }, ...q }) => JSON.stringify([q, p]); let lined = '';
 function recolour() { const p = app.plan(), c = colorsOf(store.d); viewer.setColors(Object.fromEntries(ROLE_IDS.map(r => [r, p ? p.colorOf(r) : c[r]]))); }
 app.estimate = k => state.prices.of(store.d, k);
+/** The painting from its first stroke to the last one, or only its first steps. */
+/** The plan for painting, as a page to print. */
+app.paintPlan = () => import('./paintplan.js').then(m => m.openPlan(app)).catch(e => { console.error(e); toast(tx('This view could not be opened. Reload the page and try again.'), { bad: true }); });
+app.watchPainting = () => { if (state.painting) { app.watched = (app.watched || 0) + 1; if (viewer.below) viewer.view('start'); viewer.setPaint(state.painting, ownStrokes(store.d, placement()), { slowly: true }); } };
+app.paintUpTo = n => { const v = state.painting; if (!v) return; const last = v.hand.layers.length, at = n >= last ? undefined : n ? v.hand.layers[n - 1].at + 1 : 0; viewer.setPaint(v, at === undefined ? ownStrokes(store.d, placement()) : [], { upto: at }); };
 /** Whether prices, hours and filaments are those of the finished map. Until then everything of the class "tally" is grey, see foot() in panels.js. */
 app.counted = () => state.prices.sure(store.d);
 
@@ -51,7 +66,7 @@ app.counted = () => state.prices.sure(store.d);
 const quality = () => Math.min(2200, Math.max(1100, Math.round(Math.max(innerWidth, 900) * Math.min(devicePixelRatio || 1, 2) * 0.9)));
 app.small = small; app.tryAgain = () => tryAgain();
 /** state.placed: the list of buildings (state.places) belongs to the map on the screen. A map without its single houses may be there long before them. state.there: the map on the screen is that of this design, even when something is still on its way. */
-const build = debounce(() => { if (state.failed) { state.failed = ''; tooLong(); } state.busy = true; state.placed = state.there = false; if (viewer.waiting(store.d)) engine.forget(); state.prices.ask(store.d); engine.build(store.d, state.paint ||= quality(), small, state.again); state.again = false; wait(); }, 90), tryAgain = () => { state.again = true; build.now(); };
+const build = debounce(() => { if (state.failed) { state.failed = ''; tooLong(); } state.busy = true; state.placed = state.there = false; if (viewer.waiting(store.d)) engine.forget(); state.prices.ask(store.d); engine.build(store.d, state.paint ||= quality(), small, state.again, !!app.brush?.on); state.again = false; wait(); }, 90), tryAgain = () => { state.again = true; build.now(); };
 let slow; function wait() { clearTimeout(slow); slow = setTimeout(() => { if (state.busy) $('progress').hidden = false; }, 350); }
 function progress(text, v) { const p = $('progress'); p.querySelector('span').textContent = text || tx('Almost ready'); p.querySelector('i').style.transform = `scaleX(${Math.max(0.03, Math.min(1, v || 0))})`; }
 const calm = () => { state.busy = false; state.placed = true; clearTimeout(slow); $('progress').hidden = true; };
@@ -61,6 +76,7 @@ const shut = () => document.getElementById('picker')?.hidePopover(), leave = () 
 function altogether(v, tile) { state.casts = v && tile ? { ...state.casts, [tile]: v } : null; if (!state.casts) return v; const l = state.layout.tiles.flatMap(t => state.casts[t.id] || []), all = k => l.length < state.layout.tiles.length ? 0 : l.reduce((s, q) => s + (q[k] || 0), 0); return { ...v, houses: all('houses'), windows: all('windows') }; }
 /** One part of the map is ready. tile: which one of several tiles it belongs to. How it takes the place of the old one is the matter of the view, see change.js. */
 function part(name, v, now = true, tile = undefined) {
+  if (name === 'paint') { state.painting = v; if (v?.kind && state.prices.asked) state.prices.counted(state.prices.asked, v.hand); coat(); return; }
   if (name === 'layout') { state.layout = v; viewer.setLayout(v); panel?.c.sync(); return; }
   if (name === 'frame') { state.frame = v; panel?.fresh(); tooLong(); viewer.setFrame(v); return; }
   if (name === 'back') { state.back = v; panel?.fresh(); viewer.setBack(v); return; }
@@ -92,7 +108,12 @@ app.compare = async () => {
     if (!state.layout.tiles) state.prices.add(d, o, m.estimate); put({ shots: state.shots });
   } catch (e) { if (state.both?.key === key) state.both = null; if (e.name !== 'AbortError') { console.error(e); put({ failed: true }); } }
 };
-const spot = (w, h) => busiest(state.layout, state.land.paint, store.d.route ? unpackRoute(store.d.route).flat().map(p => placement().toMm(p[0], p[1])) : [], w, h);
+const spot = (w, h, worth) => busiest(state.layout, state.land.paint, store.d.route ? unpackRoute(store.d.route).flat().map(p => placement().toMm(p[0], p[1])) : [], w, h, worth);
+/** The place where most is to be seen, w times h mm, rather in the middle of the map and not where a name stands in front: [x, y, z]. */
+app.busiest = (w, h) => {
+  const [x0, y0, x1, y1] = state.layout.box, names = (state.names?.items || []).filter(i => i.on), over = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
+  const p = spot(w, h, ([x, y]) => (1 - 0.6 * Math.hypot((x - (x0 + x1) / 2) / (x1 - x0), (y - (y0 + y1) / 2) / (y1 - y0)) * 2) * Math.max(0.1, 1 - 4 * names.reduce((s, i) => s + over(x - w / 2, x + w / 2, i.x, i.x + i.w) * over(y - h * 0.8, y + h / 2, i.y, i.y + i.h), 0) / w / h)); return [...p, groundAt(p)];
+};
 
 // ------------------------------------------------------------------ names for the frame
 app.titleIdeas = () => demo ? [] : titleIdeas(store.d, state.names?.list || [], state.fileTitle || '').filter(t => t.toLowerCase() !== store.d.title.toLowerCase()).slice(0, 4);
@@ -198,7 +219,7 @@ app.open = (d, part, ready = null) => { halt(); const was = demo; demo = false; 
 const readies = new WeakMap(), noted = t => { try { if (t) sessionStorage.setItem('trailtile.ready', t.id); else sessionStorage.removeItem('trailtile.ready'); } catch { /* only until the page is loaded anew */ } }; app.readyOf = () => readies.get(store.first) || null;
 /** Opens a ready map: its picture is there at once, and the 3D map takes its place as soon as it is built. */
 app.openReady = async id => { let t = null, no = false; try { t = await readyMap(id); } catch { no = true; } if (no) { toast(tx('This ready map did not load. Check your connection and try again.'), { bad: true }); return false; } if (!t) { app.home(); app.popular(landOf(id)); toast(tx('This ready map is no longer offered. Here are the others.')); return false; } app.open(mine(unpack(t.code)), narrow.matches ? 'ready' : undefined, t); return true; };
-app.example = id => { const e = EXAMPLES.find(q => q.id === id); if (e) app.open(mine(unpack(e.design))); return !!e; }; app.hung = code => app.open(mine(unpack(code)));
+app.example = (id, f) => { const e = EXAMPLES.find(q => q.id === id), d = e && mine(unpack(e.design)); if (e) { f?.(d); app.open(d); } return !!e; }; app.hung = code => app.open(mine(unpack(code)));
 
 // ------------------------------------------------------------------ working in the 3D view
 function hint(text, cancel) {
@@ -237,7 +258,7 @@ app.download = async (what, tile) => {
   try { const r = await engine.ask('make', { design: d, what, tile, title: d.title || tx('Map') }, show); const name = fileName(d, what, tile); save(new Blob([r.file], { type: name.endsWith('.zip') ? 'application/zip' : 'model/3mf' }), name); if (what === '3mf') printedBox(app, { d, tile, raw: r.grams, plan: filaments(colorsOf(d), r.used, d.maxColors || 99) }); }
   catch (e) { toast(e.message, { bad: true }); } app.making = false; if (!state.busy) $('progress').hidden = true;
 };
-app.summary = (link = true) => { const d = store.d, e = app.estimate(d.detail), p = app.plan(); return [tx('Map: {title}', { title: (d.title || tx('untitled')) + (d.subtitle ? ', ' + d.subtitle : '') }), state.layout?.tiles ? tx('Size: {size}, {shape}', { size: togetherText(d), shape: tx(SHAPES[d.shape].label).toLowerCase() }) : tx('Size: {size} mm, {shape}', { size: d.size, shape: tx(SHAPES[d.shape].label).toLowerCase() }), DETAIL[d.detail].resin ? tx('Detail: resin, with coloured parts from a {n} mm nozzle', { n: num(DETAIL[d.resin.nozzle].nozzle, 1) }) : tx('Detail: {detail} ({n} mm nozzle)', { detail: tx(DETAIL[d.detail].label), n: num(DETAIL[d.detail].nozzle, 1) }), e && tx('Estimate: about {price}, {hours}, {g} g', { price: money(e.price), hours: hoursText(e.hours), g: num(e.grams) }), p && tx('Colours: {list}', { list: p.groups.map(g => filament(g.name)).join(', ') }), ...(link ? ['', app.link()] : [])].filter(v => v !== undefined && v !== null).join('\n'); };
+app.summary = (link = true) => { const d = store.d, e = app.estimate(d.detail), p = app.plan(); return [tx('Map: {title}', { title: (d.title || tx('untitled')) + (d.subtitle ? ', ' + d.subtitle : '') }), state.layout?.tiles ? tx('Size: {size}, {shape}', { size: togetherText(d), shape: tx(SHAPES[d.shape].label).toLowerCase() }) : tx('Size: {size} mm, {shape}', { size: d.size, shape: tx(SHAPES[d.shape].label).toLowerCase() }), DETAIL[d.detail].resin ? tx('Detail: resin, with coloured parts from a {n} mm nozzle', { n: num(DETAIL[d.resin.nozzle].nozzle, 1) }) : tx('Detail: {detail} ({n} mm nozzle)', { detail: tx(DETAIL[d.detail].label), n: num(DETAIL[d.detail].nozzle, 1) }), e && tx('Estimate: about {price}, {hours}, {g} g', { price: money(e.price), hours: hoursText(e.hours), g: num(e.grams) }), painted(d) && paintText(d, { tx }), e?.paint && handText(e.paint.hours, { tx, number: v => num(v, 1) }), p && ((list, one) => one ? tx('Printed in: {list}', { list }) : tx('Colours: {list}', { list }))(p.groups.map(g => filament(g.name) + (codeOf(g.color) && ` (${codeOf(g.color)})`)).join(', '), onOne(d)), ...(link ? ['', app.link()] : [])].filter(v => v || v === '').join('\n'); };
 app.order = async () => { const all = app.summary(), subject = tx('{site} order: {title}', { site: CONFIG.name, title: store.d.title || tx('map') }); let body = all; if (encodeURIComponent(all).length > 1700) { await copy(all); body = tx('I would like to order this map. (Please paste here: the order was copied for you.)') + '\n\n'; toast(tx('The order is copied. Paste it into the email.')); } location.href = `mailto:${CONFIG.orderEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`; };
 
 // ------------------------------------------------------------------ the page around it
@@ -250,7 +271,7 @@ function bar() {
   $('bar').replaceChildren(el('div.brand', up && el('a.whole', { href: whole.href, title: up, 'aria-label': up }, el('i', whole.name[0]), el('b', whole.name)), el('button.logo', { type: 'button', onclick: away, 'aria-label': tx('{name}, start page', { name: CONFIG.name }) }, logo(), el('b', CONFIG.name)), e && el('button.newmap', { type: 'button', title: tx('New map'), 'aria-label': tx('New map'), onclick: () => { away(); document.querySelector('.hello .search input')?.focus({ preventScroll: true }); } }, icon('plus', 20), el('span', tx('New map')))), el('nav', ...e ? steps = [b('undo', tx('Undo'), () => store.undo(), !store.past.length), b('redo', tx('Redo'), () => store.redo(), !store.future.length)] : [], b('play', tx('How it works'), () => guideBox(app, e ? panel?.part : ''), false, 'withtext always'), e && b('link', tx('Share'), () => app.share(), false, 'withtext'), !e && b('plug', tx('Use with Claude'), () => claudeBox(app), false, 'withtext claude'), basketButton(app),
     el('button.lang', { type: 'button', lang: other, title: LANGS[other], 'aria-label': LANGS[other], onclick: () => speak(other, e ? `#d=${pack(store.d)}&tab=${panel.part}` : '') }, el('abbr', other.toUpperCase()))));
 }
-app.mine = mine; app.howMade = e => howMade(app, e); const start = startPage(app, EXAMPLES); app.last = lastDesign; if (chosen) amendLast(mine); $('start').append(start.box); $('about').append(aboutPage(app));
+app.mine = mine; app.howMade = e => howMade(app, e); app.lead = id => startWalk(app, id); const start = startPage(app, EXAMPLES); app.last = lastDesign; if (chosen) amendLast(mine); $('start').append(start.box); $('about').append(aboutPage(app));
 /** Three ways to see the piece: the 3D view, a photo of the finished print, and in a room. The same buttons stand in all three, so one click leads from each to the others. */
 app.ways = now => el('div.ways', { role: 'group', 'aria-label': tx('Ways to see it') }, [['three', 'cube', tx('3D view'), ''], ['printed', 'camera', tx('As printed'), tx('See your map as a photo of the finished print')], ['home', 'sofa', tx('At home'), tx('See your map on a wall, a shelf or a desk')]].map(([id, i, t, more]) => el('button', { type: 'button', id: now === 'three' ? 'way-' + id : null, 'aria-pressed': String(id === now), title: more, onclick: () => app.see(id) }, icon(i, 20), el('span', t))));
 let scene = null, coming = false;
@@ -277,16 +298,16 @@ function apart() { const on = !!state.layout?.resin && !!state.resin, b = $('apa
 app.takeApart = on => { const v = viewer.open(on); setTimeout(apart, 950); return v; };
 const groundAt = app.groundAt = p => viewer.ground({ origin: { x: p[0], y: p[1], z: 900 }, direction: { x: 0, y: 0, z: -1 } })?.[2] ?? 6;
 
-try { viewer = app.viewer = new Viewer($('view'), { touch: () => { if ($('hint').dataset.kind === 'tip') $('hint').hidden = true; }, pickName: it => { if (document.body.dataset.screen === 'edit') nameCard(app, it); }, pickBack: () => { edit('back', 'message-field'); }, turned: () => backSign(), pickText: t => { if (document.body.dataset.screen === 'edit') textCard(app, t)?.focus({ preventScroll: true }); else fieldOf(t); }, canPick: () => document.body.dataset.screen === 'edit' && !!(state.places || state.busy), pickPlace: (hit, e) => card.pick(hit, e), pickRole: (r, e) => { card.close(); if (document.body.dataset.screen === 'edit') setTimeout(() => app.pickColour([r], { x: e.clientX, y: e.clientY }), 20); }, margin: (w, h) => document.body.dataset.screen === 'edit' ? { t: w > 600 ? 66 : 46, r: w > 600 ? 0 : 50, b: (w > 600 ? 74 : 52) + (!state.hinted || !$('hint').hidden && $('hint').dataset.kind === 'tip' ? 48 : 0), l: 0 } : { t: w > 600 ? 40 : 50, r: 10, b: 14, l: 0 }, lost: on => { state.gone = on; tooLong(); } }); }
+try { viewer = app.viewer = new Viewer($('view'), { touch: () => { if ($('hint').dataset.kind === 'tip') $('hint').hidden = true; }, pickName: it => { if (document.body.dataset.screen === 'edit') nameCard(app, it); }, pickBack: () => { edit('back', 'message-field'); }, turned: () => backSign(), pickText: t => { if (document.body.dataset.screen === 'edit') textCard(app, t)?.focus({ preventScroll: true }); else fieldOf(t); }, canPick: () => document.body.dataset.screen === 'edit' && !!(state.places || state.busy), pickPlace: (hit, e) => card.pick(hit, e), pickRole: (r, e) => { card.close(); if (document.body.dataset.screen === 'edit') setTimeout(() => app.pickColour([r], { x: e.clientX, y: e.clientY }), 20); }, margin: (w, h) => document.body.dataset.screen === 'edit' ? document.body.dataset.hand ? { t: w > 600 ? 70 : 56, r: 0, b: ($('brushbar')?.offsetHeight || 130) + 66, l: 0 } : { t: w > 600 ? 66 : 46, r: w > 600 ? 0 : 50, b: (w > 600 ? 74 : 52) + (!state.hinted || !$('hint').hidden && $('hint').dataset.kind === 'tip' ? 48 : 0), l: 0 } : { t: w > 600 ? 40 : 50, r: 10, b: 14, l: 0 }, lost: on => { state.gone = on; tooLong(); } }); }
 catch (e) { console.error(e); $('view').replaceChildren(el('p.nogl', tx('Your browser cannot show 3D here. Turn on hardware acceleration or try another browser.'))); throw e; }
 engine = app.engine = new Engine({ part, progress, done, error: failed }); card = app.card = new Card(app); plusSigns(app);
 /** Which part of the settings a value belongs to: said after "Undo", so that nobody has to look for what has changed. */
-const PLACE = { title: 'text', subtitle: 'text', frame: 'text', units: 'text', route: 'route', trim: 'route', routeWidth: 'route', area: 'area', zoom: 'area', turn: 'area', border: 'area', shape: 'shape', size: 'shape', style: 'style', height: 'style', show: 'style', detail: 'detail', resin: 'detail', tiles: 'tiles', join: 'tiles', keys: 'tiles', palette: 'colours', colors: 'colours', maxColors: 'colours', only: 'colours', names: 'names', marks: 'places', tour: 'places', back: 'back', message: 'back' };
+const PLACE = { title: 'text', subtitle: 'text', paint: 'paint', frame: 'text', units: 'text', route: 'route', trim: 'route', routeWidth: 'route', area: 'area', zoom: 'area', turn: 'area', border: 'area', shape: 'shape', size: 'shape', style: 'style', height: 'style', show: 'style', detail: 'detail', resin: 'detail', tiles: 'tiles', join: 'tiles', keys: 'tiles', palette: 'colours', colors: 'colours', maxColors: 'colours', only: 'colours', names: 'names', marks: 'places', tour: 'places', back: 'back', message: 'back' };
 const turned = (d, why) => { const was = why === 'undo' ? store.future.at(-1) : store.past.at(-1); if (!was || document.body.dataset.screen !== 'edit') return; const what = [...new Set(Object.keys(PLACE).filter(k => JSON.stringify(d[k]) !== JSON.stringify(was[k])).map(k => PLACE[k]))].map(id => PARTS.find(p => p[0] === id)?.[1]).filter(Boolean), list = what.length > 3 ? tx('several settings') : what.join(', '); if (list) toast(why === 'undo' ? tx('Taken back: {what}', { what: list }) : tx('Done again: {what}', { what: list }), { ms: 2200 }); };
 /** What the page knows about a map beside its design: what kind of land it is, and words for its frame. It comes back when "Undo" leads to the map before. */
 const known = new WeakMap(), ABOUT = ['kind', 'plain', 'second', 'fileTitle', 'auto', 'focus']; let mapNow = null;
 function about(why) { const { first } = store, back = why === 'undo' || why === 'redo'; if (back && first !== mapNow && known.has(first)) Object.assign(state, known.get(first)); else known.set(first, Object.fromEntries(ABOUT.map(k => [k, state[k]]))); mapNow = first; }
-store.on((d, why) => { about(why); recolour(); panel?.sync(); bar(); backSign(); if (why === 'undo' || why === 'redo') turned(d, why); if (why === 'open' || why === 'undo' || why === 'redo') build.now(); else build(); });
+store.on((d, why) => { about(why); if (state.coat && state.coat !== coatOf(d.paint)) { viewer.strip(); state.coat = ''; } recolour(); panel?.sync(); bar(); backSign(); if (why === 'undo' || why === 'redo') turned(d, why); const k = unlined(d), same = k === lined && why !== 'open' && (state.painting || !painted(d)); lined = k; if (same) { if (state.savings && !state.busy) state.savings.key = JSON.stringify(d); if (!/^stroke/.test(why)) coat(); return; } if (why === 'open' || why === 'undo' || why === 'redo') build.now(); else build(); });
 
 for (const t of ['dragover', 'dragenter']) addEventListener(t, e => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); document.body.classList.add('drop'); } });
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); }); addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); const f = [...(e.dataTransfer?.files || [])]; if (f.length && !card.takes(f)) openFiles(f); });

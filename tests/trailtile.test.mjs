@@ -14,7 +14,7 @@ const root = new URL('../', import.meta.url);
 const read = file => readFile(new URL(file, root), 'utf8');
 const runTrailtile = (script, ...args) => promisify(execFile)(process.execPath, [fileURLToPath(new URL(`workspaces/trailtile/${script}`, root)), ...args]);
 
-test('the gallery offers Trailtile as a ready studio in every interface language', async () => {
+test('the gallery offers Zdoláno as a ready studio in every interface language', async () => {
   const workspace = workspaceById('trailtile');
   assert.equal(workspace?.status, 'ready');
   assert.equal(workspace.href, './workspaces/trailtile/');
@@ -25,7 +25,7 @@ test('the gallery offers Trailtile as a ready studio in every interface language
   assert.match(await read('sync-static.mjs'), /'workspace-trailtile\.webp'/u);
 });
 
-test('Trailtile leads back to the gallery and starts in the language chosen there', async () => {
+test('Zdoláno leads back to the gallery and starts in the language chosen there', async () => {
   const languageKey = (await read('localization-runtime.js')).match(/const STORAGE_KEY = '([^']+)'/u)?.[1];
   assert.ok(languageKey);
   assert.equal(CONFIG.partOf.name, 'PrintForge');
@@ -33,16 +33,16 @@ test('Trailtile leads back to the gallery and starts in the language chosen ther
   assert.equal(new URL(CONFIG.partOf.href, CONFIG.site).href, 'https://jakubgal.github.io/printforge-medal-designer/');
 });
 
-test('the guide for assistants matches the address and the words of Trailtile', async () => {
+test('the guide for assistants matches the address and the words of Zdoláno', async () => {
   // When this fails: run `node scripts/llms.mjs` in workspaces/trailtile.
   await runTrailtile('scripts/llms.mjs', '--check');
 });
 
-test('the security policy lets Trailtile ask its map services and nothing else', async () => {
+test('the security policy lets Zdoláno ask its map services and nothing else', async () => {
   const files = ['data', 'osm', 'overture', 'surface', 'models'].map(name => `src/core/${name}.js`).concat('src/ui/map.js');
   const sources = (await Promise.all(files.map(file => read(`workspaces/trailtile/${file}`)))).join('\n');
   const asked = new Set([...sources.matchAll(/https:\/\/[a-z0-9.-]+/gu)].map(match => match[0]));
-  // Pages about the data and the models: people open them, Trailtile itself never asks them.
+  // Pages about the data and the models: people open them, Zdoláno itself never asks them.
   for (const page of ['https://sketchfab.com', 'https://www.skgeodesy.sk', 'https://www.cuzk.gov.cz', 'https://geoportalpraha.cz']) assert.ok(asked.delete(page), `${page} is not in use any more`);
   asked.add('https://*.hf.co'); // Hugging Face sends its files from there
   assert.deepEqual([...asked].sort(), TRAILTILE_SERVICES.map(service => service.includes('*') ? service : new URL(service).origin).sort());
@@ -53,7 +53,7 @@ test('the security policy lets Trailtile ask its map services and nothing else',
   assert.ok(policy.includes(`img-src 'self' data: blob: ${TRAILTILE_PICTURES.join(' ')};`), '_headers and server.mjs must name the same pictures');
 });
 
-test('Trailtile reads run files, keeps a hidden start and finish out of links, and has no untranslated text', async () => {
+test('Zdoláno reads run files, keeps a hidden start and finish out of links, and has no untranslated text', async () => {
   // Its other tests build real maps from the internet: run `npm test` in workspaces/trailtile.
   await Promise.all([runTrailtile('test/offline.mjs', 'files'), runTrailtile('test/private.mjs'), runTrailtile('test/lang.mjs')]);
 });

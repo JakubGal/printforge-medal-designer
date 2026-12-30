@@ -8,6 +8,7 @@ import { Viewer } from './viewer.js';
 import { LOOKS, looksFor, lookOf, wear, rewear, kindOf, another, KINDS } from '../core/looks.js';
 import { blank, colorsOf, filaments, filamentNames, PALETTES, GROUPS, ROLE_IDS } from '../core/design.js';
 import { palette, oneColour } from '../core/palettes.js';
+import { PAINTED, isTown, onOne, paintAs, paintedFor } from '../core/handmade.js';
 import { timesWider } from '../core/tiles.js';
 
 document.head.append(el('link', { rel: 'stylesheet', href: new URL('./looks.css', import.meta.url).href }));
@@ -34,9 +35,9 @@ function lookArt(l, built, run) {
 // ------------------------------------------------------------------ pictures of the map itself
 let hand = 0; for (const k of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(k, e => { if (k !== 'pointermove' || e.buttons) hand = performance.now(); }, { capture: true, passive: true });
 /** Whether the map of this design is on the screen, so that it can be shown in other colours. Real 3D models may still be on their way. */
-const there = ({ ready, viewer, state }) => ready && viewer.land && state.there && !state.looking && !document.hidden && document.body.dataset.screen === 'edit';
+export const there = ({ ready, viewer, state }) => ready && viewer.land && state.there && !state.looking && !document.hidden && document.body.dataset.screen === 'edit' && !document.body.dataset.plan;
 /** Whether the page has nothing better to do: a map on the side never holds up a map, a price or a turn of the 3D view. */
-const free = (app, rest = 0) => there(app) && !app.state.busy && !app.engine.busy && !app.engine.jobs.size && performance.now() - hand > rest;
+export const free = (app, rest = 0) => there(app) && !app.state.busy && !app.engine.busy && !app.engine.jobs.size && performance.now() - hand > rest;
 /** The map on the screen in other colours. The picture stays as it is when the map changes. */
 const recoloured = async (v, colors, w, h, how) => { const c = v.thumb(colors, w, h, how); await c.ready; v.small.live.delete(c); return c; };
 /** A second view that nobody sees. With the big one the light on the map would blink at every small picture. */
@@ -46,8 +47,8 @@ async function built(app, design, plans, w, h) {
   dark(); const m = await app.engine.ask('other', { design, paintSize: 720, rough: design.size / 800 }), v = dark(), k = Math.min(2, devicePixelRatio || 1), inks = c => { const f = filaments(c, m.used, design.maxColors || 99); return Object.fromEntries(ROLE_IDS.map(r => [r, f.colorOf(r)])); };
   v.setColors(inks(plans[0])); v.facets = ['facets', 'steps'].includes(design.style); return Promise.all(v.lend(m.parts, () => { const cam = new T.PerspectiveCamera(v.cam.fov, w / h, 1, 6000), q = v.place('start', { size: [w, h], margin: null, spin: false, fill: 0.97 }); cam.up.set(0, 0, 1); cam.position.copy(q.pos); cam.lookAt(q.goal); v.lens(cam, q.dist); return plans.map(c => { v.setColors(inks(c)); return v.shoot(Math.round(w * k), Math.round(h * k), { camera: cam, n: 12 }); }); }));
 }
-/** What a small picture shows of a design: neither its quality nor its back can be seen in it. */
-const seen = d => { const b = blank(); return { ...d, detail: 'standard', tiles: b.tiles, join: b.join, keys: b.keys, back: 'plain', message: '', resin: b.resin }; }, place = d => JSON.stringify([d.route?.lines, d.area, d.zoom, d.turn]), form = d => JSON.stringify({ ...seen(d), palette: '', colors: {} });
+/** What a small picture of a look shows of a design: neither its quality nor its back can be seen in it, and nobody paints it. */
+const seen = d => { const b = blank(); return { ...d, detail: 'standard', tiles: b.tiles, join: b.join, keys: b.keys, back: 'plain', message: '', resin: b.resin, paint: b.paint }; }, place = d => JSON.stringify([d.route?.lines, d.area, d.zoom, d.turn]), form = d => JSON.stringify({ ...seen(d), palette: '', colors: {} });
 /** What makes one small picture look different from another at first sight, and what the engine can use again for the next one: the outline, the frame and how the land is drawn. */
 const cast = d => JSON.stringify([d.shape, d.size, d.frame.style, d.style, d.show, d.height]);
 
@@ -58,12 +59,12 @@ export function looksBox(panel) {
   let all = false, worn = '', shown = [], row = '', of = '', changed = 0, timer, going = false, tired = 0, map = null, last = '', size = null;      // size: what the last look made of it, see rewear()
   const soon = ms => { clearTimeout(timer); timer = setTimeout(work, ms); }, width = d => (d.area?.width || 1) * timesWider(d), kind = d => { const f = store.first, k = width(d) / width(f); return state.kind && !d.route === !f.route && k > 0.4 && k < 2.5 ? state.kind : kindOf(d); };      // the page knows an island from a mountain, the design alone does not
   function arrange(d) {
-    const k = kind(d), l = looksFor(k).map(q => q.id); worn = lookOf(d, k); const at = l.indexOf(worn); if (!all && at >= FEW) l.splice(FEW - 1, 0, ...l.splice(at, 1)); shown = all || narrow.matches ? l : l.slice(0, FEW);
+    const k = kind(d), l = looksFor(k).map(q => q.id); worn = onOne(d) ? '' : lookOf(d, k); const at = l.indexOf(worn); if (!all && at >= FEW) l.splice(FEW - 1, 0, ...l.splice(at, 1)); shown = all || narrow.matches ? l : l.slice(0, FEW);
     if (map && another(map, d)) { of = ''; for (const t of tiles) t.key = t.place = ''; } map = d; const what = `${!!KINDS[k].built} ${!!d.route}`; if (what !== of) { of = what; for (const t of tiles) if (!t.place) t.art.replaceChildren(lookArt(t.l, KINDS[k].built, d.route)); }
     if (choice && l.join() !== row) { row = l.join(); choice.append(...l.map(id => by[id].e)); } more.hidden = narrow.matches || l.length <= FEW; more.textContent = all ? tx('Show fewer looks') : tx('All {n} looks', { n: l.length }); says.textContent = worn ? tx(by[worn].l.hint) + '.' : tx('Each one changes colours, letters and frame at once. What you wrote stays, and so does a shape you chose.'); changed = performance.now(); soon(300); return worn;
   }
   const more = el('button.link', { type: 'button', onclick: () => { all = !all; c.sync(); } }), says = el('p.hint'); let choice = null;
-  choice = c.choice(tx('Ready looks'), { kind: 'looks', options: tiles.map(t => ({ id: t.id, label: tx(t.l.label), title: tx(t.l.hint), find: tx(t.l.hint), art: t.art })), get: arrange, set: (d, v) => { const r = rewear(d, by[v].l, kind(d), size); size = r.kept; Object.assign(d, r.design); }, hide: o => !shown.includes(o.id) });
+  choice = c.choice(tx('Ready looks'), { kind: 'looks', options: tiles.map(t => ({ id: t.id, label: tx(t.l.label), title: tx(t.l.hint), find: tx(t.l.hint), art: t.art })), get: arrange, set: (d, v) => { const r = rewear(d, by[v].l, kind(d), size); size = r.kept; Object.assign(d, r.design); if (onOne(d)) paintAs(d, ''); }, hide: o => !shown.includes(o.id) });
   for (const q of choice.items) by[q.o.id].e = q.e; const eye = new IntersectionObserver(l => { for (const e of l) by[e.target.dataset.look].near = e.isIntersecting; soon(60); }); for (const t of tiles) { t.art.dataset.look = t.id; eye.observe(t.art); } narrow.addEventListener('change', () => c.sync()); arrange(store.d);
 
   const show = (t, pic, key, at) => { t.key = key; t.place = at; t.art.replaceChildren(pic, ...(t.l.set.tour && !key ? [el('span.look-sign', icon('tower', 20))] : [])); }, keep = (key, pic) => { kept.set(key, pic); if (kept.size > KEEP) kept.delete(kept.keys().next().value); };
@@ -81,17 +82,23 @@ export function looksBox(panel) {
       const t0 = performance.now(); try { const pics = await built(app, next[0].want, next.map(q => q.colors), W, H); if (performance.now() - t0 > LONG) tired = performance.now() + 60000; last = next[0].cast; next.forEach((q, i) => { keep(q.key, pics[i]); if (store.d === d) show(q.t, pics[i], q.key, at); }); } catch (e) { if (e.name !== 'AbortError') { failed.add(at + next[0].f); console.error(e); } } soon(80);
     } finally { going = false; if (store.d !== d) soon(300); }
   }
-  panel.when(() => soon(120)); return c.group(tx('Ready looks'), choice, says, more);
+  panel.when(() => soon(120)); return c.group(tx('Ready looks'), choice, says, more, byHand(panel));
+}
+
+/** The way to the paintings: three of them, as they come out on a map like this. */
+function byHand({ c, app }) {
+  const b = el('button.by-hand', { type: 'button', onclick: () => app.panel.show('paint') }, el('span', icon('brush', 24), el('span', el('b', tx('Or painted by hand')), el('small', tx('{n} ways, from first snow to golden lines', { n: Object.keys(PAINTED).length }))))); let was = null;
+  c.follow(d => { const t = isTown(d); if (t === was) return; was = t; for (const i of b.querySelectorAll('img')) i.remove(); b.prepend(...paintedFor(d).slice(0, 3).map(id => el('img', { src: new URL(`../../assets/paint/${t ? 'town' : 'land'}-${id}.webp`, import.meta.url).href, alt: '', loading: 'lazy', decoding: 'async' }))); }); return b;
 }
 
 // ------------------------------------------------------------------ the palettes
 /** All palettes, one group at a time, so that nobody scrolls through all of them. They show the map on the screen as soon as it is there. */
 export function palettesBox({ c, app, news }) {
-  const own = d => Object.keys(d.colors).length > 0, W = 100, TALL = { hexagon: 88, circle: 100, square: 100, poster: 126 }, groups = {}, items = [], last = {}; let was = '', going = false, timer;
+  const own = d => Object.keys(d.colors).length > 0 || onOne(d), bare = d => { if (!onOne(d)) return; if (PAINTED[d.paint.kind].on.includes('own')) d.paint.base = 'own'; else paintAs(d, ''); }, W = 100, TALL = { hexagon: 88, circle: 100, square: 100, poster: 126 }, groups = {}, items = [], last = {}; let was = '', going = false, timer;
   const soon = ms => { clearTimeout(timer); timer = setTimeout(work, ms); }, open = id => { for (const g in groups) { groups[g].box.open = groups[g].chip.checked = g === id; } soon(0); };
   for (const [id, name] of Object.entries(GROUPS)) {
-    const tiles = c.choice(tx(name), { kind: 'tiles.pals', find: GREYS(id), options: PALETTES.filter(q => q.group === id).map(q => { const what = filamentNames([...new Set(Object.values(q.colors))]).map(filament).join(', '); return { id: q.id, label: tx(q.label), title: what, find: what, art: paletteArt(q.colors) }; }), get: d => own(d) ? '' : d.palette, set: (d, v) => { d.palette = v; d.colors = {}; }, hide: (o, d) => palette(o.id).old && (own(d) || d.palette !== o.id) });
-    const box = el('details.pals-of', { ontoggle: () => { if (box.open) open(id); } }, el('summary', tx(name)), tiles), chip = el('input', { type: 'radio', name: 'pals', value: id, onchange: () => { open(id); if (palette(app.store.d.palette).group !== id) app.store.change(d => { Object.assign(d, structuredClone(last[id]) || { palette: PALETTES.find(q => q.group === id && !q.old).id, colors: {} }); }); } }); groups[id] = { box, chip }; items.push(...tiles.items);      // the search opens a closed group by itself
+    const tiles = c.choice(tx(name), { kind: 'tiles.pals', find: GREYS(id), options: PALETTES.filter(q => q.group === id).map(q => { const what = filamentNames([...new Set(Object.values(q.colors))]).map(filament).join(', '); return { id: q.id, label: tx(q.label), title: what, find: what, art: paletteArt(q.colors) }; }), get: d => own(d) ? '' : d.palette, set: (d, v) => { d.palette = v; d.colors = {}; bare(d); }, hide: (o, d) => palette(o.id).old && (own(d) || d.palette !== o.id) });
+    const box = el('details.pals-of', { ontoggle: () => { if (box.open) open(id); } }, el('summary', tx(name)), tiles), chip = el('input', { type: 'radio', name: 'pals', value: id, onchange: () => { open(id); if (palette(app.store.d.palette).group !== id) app.store.change(d => { Object.assign(d, structuredClone(last[id]) || { palette: PALETTES.find(q => q.group === id && !q.old).id, colors: {} }); bare(d); }); } }); groups[id] = { box, chip }; items.push(...tiles.items);      // the search opens a closed group by itself
   }
   const chips = el('div.choice.chips.pals-chips', { role: 'radiogroup', 'aria-label': tx('Kinds of colours') }, Object.keys(groups).map(g => el('label.opt', groups[g].chip, el('span.t', el('b', tx(GROUPS[g]))))));
   c.follow(d => { last[palette(d.palette).group] = { palette: d.palette, colors: d.colors }; const now = own(d) ? '' : d.palette; if (now === was) return; was = now; open(palette(d.palette).group); });

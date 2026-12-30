@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Trailtile" xmlns="http://www.topografix.com/GPX/1/1">
-<metadata><desc>A sample run for trying out Trailtile. Source and licence: README.md beside this file</desc><time>2015-08-29T10:36:00Z</time></metadata>
+<gpx version="1.1" creator="Zdoláno" xmlns="http://www.topografix.com/GPX/1/1">
+<metadata><desc>A sample run for trying out Zdoláno. Source and licence: README.md beside this file</desc><time>2015-08-29T10:36:00Z</time></metadata>
 <trk><name>Lysefjorden Running</name><type>running</type><trkseg>
 <trkpt lat="59.01482" lon="6.43028"><ele>-13.0</ele><time>2015-08-29T10:36:00Z</time></trkpt>
 <trkpt lat="59.01475" lon="6.43028"><ele>-11.6</ele><time>2015-08-29T10:36:09Z</time></trkpt>

@@ -46,11 +46,11 @@ try {
 
   const trailtile = await request('/workspaces/trailtile/');
   assert.equal(trailtile.status, 200);
-  assert.match(await trailtile.text(), /Trailtile/u);
+  assert.match(await trailtile.text(), /Zdoláno/u);
   const trailtilePolicy = trailtile.headers.get('content-security-policy') || '';
   assert.match(trailtilePolicy, /connect-src 'self' https:\/\/tiles\.openfreemap\.org /u);
   assert.doesNotMatch(trailtilePolicy, /(?:^|\s)'unsafe-eval'(?:;|\s|$)/u);
-  for (const other of [hub, studio, voronoi]) assert.match(other.headers.get('content-security-policy') || '', /connect-src 'self';/u, 'only Trailtile may ask outside services');
+  for (const other of [hub, studio, voronoi]) assert.match(other.headers.get('content-security-policy') || '', /connect-src 'self';/u, 'only Zdoláno may ask outside services');
   const trailtileCanonical = await request('/workspaces/trailtile?lang=sk');
   assert.equal(trailtileCanonical.status, 308);
   assert.equal(trailtileCanonical.headers.get('location'), '/workspaces/trailtile/?lang=sk');
@@ -71,7 +71,7 @@ try {
   assert.match(filmPart.headers.get('content-range') || '', /^bytes 100-199\/\d{6,}$/u);
   assert.equal((await filmPart.arrayBuffer()).byteLength, 100);
   assert.equal((await request('/assets/medals/guides/01-overview.mp4', { headers: { Range: 'bytes=99999999999-' } })).status, 416);
-  for (const unpublished of ['package.json', 'README.md', 'mcp/server.mjs', 'test/all.mjs']) assert.equal((await request(`/workspaces/trailtile/${unpublished}`)).status, 404, `${unpublished} of Trailtile must stay in the repository`);
+  for (const unpublished of ['package.json', 'README.md', 'mcp/server.mjs', 'test/all.mjs']) assert.equal((await request(`/workspaces/trailtile/${unpublished}`)).status, 404, `${unpublished} of Zdoláno must stay in the repository`);
 
   const canonical = await request('/workspaces/medals?qa=workflow&runtime=static');
   assert.equal(canonical.status, 308);

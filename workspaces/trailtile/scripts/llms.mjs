@@ -6,7 +6,7 @@ import { CONFIG } from '../config.js';
 
 const args = process.argv.slice(2), online = args.find(a => !a.startsWith('--')) || CONFIG.site, site = (online || 'http://localhost:8321/').replace(/\/?$/, '/'), link = o => `${site}#${Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v).replace(/%7C/g, '|').replace(/%2C/g, ',').replace(/%3A/g, ':')}`).join('&')}`;
 const row = ([k, w]) => `- \`${k}\`${w.list ? ' (several, separated by |)' : ''}: ${w.say}${w.of && !w.of.every(o => w.say.includes(o)) ? ` One of: ${w.of.join(', ')}.` : ''}`, pick = (...ks) => ks.map(k => row([k, WORDS[k]])).join('\n');
-const used = [['via', 'way', 'trail', 'near', 'line', 'place', 'width', 'border', 'neighbours'], ['title', 'subtitle', 'km', 'climb', 'time', 'date', 'until', 'runs', 'frame', 'font', 'caps', 'facts', 'units', 'format', 'flag'], ['style', 'palette', 'colors', 'filaments', 'height', 'turn'], ['shape', 'size', 'tiles', 'detail', 'gap', 'printer', 'back', 'message'], ['names', 'count', 'hide', 'signs', 'lang'], ['trim'], ['mark', 'tourist']], left = Object.keys(WORDS).filter(k => !used.flat().includes(k)); if (left.length) throw new Error(`llms.mjs does not mention: ${left.join(', ')}`);
+const used = [['via', 'way', 'trail', 'near', 'line', 'place', 'width', 'border', 'neighbours'], ['title', 'subtitle', 'km', 'climb', 'time', 'date', 'until', 'runs', 'frame', 'font', 'caps', 'facts', 'units', 'format', 'flag'], ['style', 'palette', 'colors', 'filaments', 'height', 'turn'], ['shape', 'size', 'tiles', 'detail', 'gap', 'printer', 'back', 'message'], ['names', 'count', 'hide', 'signs', 'lang'], ['trim'], ['mark', 'tourist'], ['paint', 'paint_detail', 'paint_base']], left = Object.keys(WORDS).filter(k => !used.flat().includes(k)); if (left.length) throw new Error(`llms.mjs does not mention: ${left.join(', ')}`);
 
 const text = `# ${CONFIG.name}
 
@@ -29,6 +29,8 @@ If a person asks you for a 3D map, write a link like the ones below and give it 
 - A tourist map, with the sights bigger than they are and their names: ${link({ place: 'Staroměstské náměstí, Praha', width: '2', title: 'Praha', style: 'city', detail: 'fine', tourist: '1.6' })}
 - A mountain range as one large picture of seven hexagons that are printed one by one: ${link({ place: 'Gerlachovský štít', width: '20', title: 'Vysoké Tatry', tiles: 'flower7', size: '150' })}
 - A city run with one building in its own colour: ${link({ via: 'Brandenburger Tor|Reichstag|Siegessäule', near: 'Berlin', title: 'Berlin', style: 'city', detail: 'fine', mark: 'Brandenburger Tor x2' })}
+- A summit that is printed in one dark colour and then painted by hand, with white peaks: ${link({ via: 'Štrbské Pleso|Rysy', way: 'return', title: 'Rysy', paint: 'snow' })}
+- An old town, painted by hand in detail, every house in another colour: ${link({ place: 'Český Krumlov', width: '1.6', title: 'Český Krumlov', style: 'city', paint: 'story', paint_detail: 'fine' })}
 
 ## Ready maps
 
@@ -42,6 +44,7 @@ About 500 famous runs, hikes, walks, long trails and buildings are finished alre
 - Mountains: \`style=relief\` with \`detail=standard\`. Cities: \`style=city\` with \`detail=fine\` and 1.5 to 4 km across, so houses stay visible. For a resin (SLA) printer: \`style=city\` with \`detail=resin\` and 1 to 2 km across, so that windows show.
 - A country, a region or a national park: \`place\` alone is enough, the width, the border and the names of its towns come by themselves. With \`border=line\` the land around it is there as well, and the borders of the neighbouring countries.
 - One building: \`place\` with its name and town, \`style=city\`, \`detail=fine\` or \`resin\`, and a \`width\` of about twice the building. The roofs, towers, trees and stairs around it come by themselves, and for many famous buildings a real 3D model.
+- For a present or a special race: \`paint\` has the print painted by hand afterwards. That costs the hours of a person, and every piece is a little different. The person can also take a brush on the page and paint on the map.
 - You can't see the result from a link, so tell the person what you chose and offer to change it. To change it, write the link again with other values.
 
 ## Words
@@ -54,6 +57,9 @@ ${pick(...used[1])}
 
 ### Look
 ${pick(...used[2])}
+
+### Painted by hand
+${pick(...used[7])}
 
 ### Piece
 ${pick(...used[3])}
@@ -83,7 +89,7 @@ Open ${site} and run this on the page. Both functions wait until the map is read
 
 An MCP server makes maps from words or from run files, shows you pictures of them and saves files for the printer. It runs on the person's computer and needs Node.js 20 or newer.
 
-- Claude Code: \`claude mcp add --scope user trailtile -- ${online ? `npx -y ${site}mcp/trailtile.tgz` : 'node path/to/trailtile/mcp/server.mjs'}\`
+- Claude Code: \`claude mcp add --scope user zdolano -- ${online ? `npx -y ${site}mcp/trailtile.tgz` : 'node path/to/trailtile/mcp/server.mjs'}\`
 - Claude Desktop: download ${site}mcp/trailtile.mcpb and open it.
 `;
 const file = new URL('../llms.txt', import.meta.url);

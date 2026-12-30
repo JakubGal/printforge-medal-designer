@@ -11,7 +11,7 @@ import { candidates, dig, outlines, placeNames, rim, suggested } from './names.j
 import { layoutsOf, toSeam, wider } from './tiles.js';
 import { buildFrame, unseen } from './frame.js';
 import { backText, backMeshes } from './back.js';
-import { anyChosen, choiceKey, colorsOf, glued, hasScale, inResin, readable, sizesOf } from './design.js';
+import { anyChosen, choiceKey, colorsOf, glued, hasScale, inResin, onOne, readable, sizesOf } from './design.js';
 import { flagPrisms } from './flags.js';
 
 /** Which 3D model a building wants: the building and what was chosen for it. */
@@ -79,7 +79,7 @@ export class Builder {
     const { env } = this, { K } = env, shape = [d.shape, d.size, d.frame.style, d.detail, d.detail === 'resin' ? d.resin.nozzle : 0, d.frame.style === 'none' ? d.back : 0, outline(d).border, outline(d).caption, outline(d).head, ...(T ? [T.form] : [])], where = T ? [T.where] : [d.route?.lines, d.trim, d.area, d.zoom, d.turn];
     const lay = await this.step('layout', [shape, where], () => { const l = T ? T.lay : layout(d); return env.rough ? { ...l, D: { ...l.D, rough: env.rough } } : l; }), font = await loadFont(d.frame.font, env.readAsset); lay.back = d.back; const lv = levels(lay); if (T) Object.assign(lay.tile, { after: T.after, tall: T.tall });
     emit('layout', { outer: lay.outer, inner: lay.inner, box: lay.box, full: lay.full, center: lay.center, scale: lay.scale, turn: d.turn, width: lay.width, levels: lv, layer: lay.F.layer, shape: lay.shape, resin: lay.D.parts ? { glue: glued(d) } : null });
-    const frame = await this.step('frame', [shape, d.frame, d.title, d.subtitle, d.units, d.comma, d.route ? [d.route.km, d.route.climb, d.route.seconds, d.route.date, d.route.until, d.route.ele] : d.area?.center, hasScale(d) && lay.scale, unseen(d)], async () => { const f = buildFrame(d, lay, font, lv); if (f.flag) f.prisms.push(...flagPrisms(K, f.flag, lay.F.patch, lv.rim - 0.2, lv.rim + lv.text)); f.meshes = prismMeshes(K, f.prisms.filter(p => !p.plate)); f.other = f.missing && missing(await loadFont('clear', env.readAsset), f.missing).length < f.missing.length ? 'clear' : ''; return f; });
+    const frame = await this.step('frame', [shape, d.frame, d.title, d.subtitle, d.units, d.comma, d.route ? [d.route.km, d.route.climb, d.route.seconds, d.route.date, d.route.until, d.route.ele] : d.area?.center, hasScale(d) && lay.scale, unseen(d), onOne(d)], async () => { const f = buildFrame(d, lay, font, lv); if (f.flag) f.prisms.push(...flagPrisms(K, f.flag, lay.F.patch, lv.rim - 0.2, lv.rim + lv.text)); f.meshes = prismMeshes(K, f.prisms.filter(p => !p.plate)); f.other = f.missing && missing(await loadFont('clear', env.readAsset), f.missing).length < f.missing.length ? 'clear' : ''; return f; });
     emit('frame', frame); return { shape, where, lay, lv, font, frame };
   }
   /** The same with the back. */

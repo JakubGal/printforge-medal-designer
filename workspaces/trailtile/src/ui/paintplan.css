@@ -1,0 +1,69 @@
+/* The painting plan (paintplan.js): a page over the editor, and the same page on paper. */
+#plan { position: fixed; inset: 0; z-index: 60; overflow: auto; background: #dfe3e5; outline: 0; }
+.pp-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: var(--paper); box-shadow: 0 1px 0 var(--rule); }
+.pp-bar b { font: 700 1.25rem/1.2 var(--head); }
+.pp-bar span[role=status] { flex: 1; color: var(--soft); font-size: .9375rem; }
+.pp-bar .sign[disabled] { opacity: .45; }
+#plan article { width: min(794px, 100%); margin: 24px auto; padding: 45px; background: #fff; box-shadow: 0 2px 14px rgba(22, 24, 26, .14); display: grid; gap: 26px; }
+#plan article > header { display: grid; grid-template-columns: 1fr 300px; gap: 24px; align-items: center; }
+#plan h1 { font-size: 2.5rem; margin: 2px 0 10px; }
+#plan h2 { font-size: 1.375rem; margin-bottom: 12px; padding-top: 14px; border-top: 2px solid var(--ink); }
+#plan h3 { font-size: 1.0625rem; margin-bottom: 6px; }
+#plan header small { color: var(--mark); font-weight: 600; }
+#plan .soft { color: var(--soft); font-size: .9375rem; line-height: 1.4; }
+#plan ul, #plan ol { list-style: none; margin: 0; padding: 0; }
+#plan li > i, #plan h3 > i { flex: none; border-radius: 50%; font-style: normal; }
+.pp-need { display: grid; grid-template-columns: 160px 1fr 200px; gap: 24px; }
+.pp-need ul { display: grid; gap: 7px; margin-bottom: 10px !important; align-content: start; }
+.pp-need ul.two { grid-template-columns: 1fr 1fr; gap: 7px 14px; }
+.pp-need li { display: flex; gap: 9px; align-items: center; line-height: 1.25; font-size: .9375rem; }
+.pp-need li > i { width: 22px; height: 22px; box-shadow: inset 0 0 0 1px rgba(22, 24, 26, .25); }
+.pp-need li b { display: block; font-weight: 500; }
+.pp-need small { color: var(--soft); }
+.pp-need ul.plain li { display: block; padding-left: 14px; position: relative; }
+.pp-need ul.plain li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
+#plan .pp-first { counter-reset: a; display: grid; gap: 6px; }
+.pp-first li { counter-increment: a; padding-left: 26px; position: relative; }
+.pp-first li, #plan section.keep { break-inside: avoid; }
+.pp-first li::before { content: counter(a); position: absolute; left: 0; font: 700 1rem/1.5 var(--head); }
+.pp-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 22px; }
+.pp-steps > li { display: grid; gap: 10px; align-content: start; break-inside: avoid; }
+.pp-steps h3 { display: flex; gap: 9px; align-items: center; }
+.pp-steps h3 > i { width: 27px; height: 27px; display: grid; place-items: center; background: var(--ink); color: #fff; font-size: 1rem; }
+.pp-pots { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 !important; }
+.pp-pots li { display: flex; gap: 6px; align-items: center; font-size: .875rem; line-height: 1.25; }
+.pp-pots li > i { width: 16px; height: 16px; box-shadow: inset 0 0 0 1px rgba(22, 24, 26, .25); }
+.pp-pots small { color: var(--soft); }
+.pp-steps .tip { font-size: .9375rem; line-height: 1.4; border-left: 3px solid var(--sign); padding-left: 10px; }
+.pp-pic { aspect-ratio: 5 / 3; border-radius: 6px; overflow: hidden; background: #e4ded5; }
+header .pp-pic { aspect-ratio: 4 / 3; }
+.pp-pic canvas { display: block; width: 100%; height: 100%; }
+.pp-big { display: grid; justify-items: center; padding-top: 12px; }
+.pp-big canvas { display: block; max-width: 100%; }
+body[data-plan] { overflow: hidden; }
+@media (max-width: 860px) {
+  #plan article { margin: 0; padding: 20px 16px; box-shadow: none; }
+  #plan article > header, .pp-need, .pp-steps { grid-template-columns: minmax(0, 1fr); }
+  #plan article > header .pp-pic { order: -1; }
+  .pp-bar { gap: 10px; padding: 8px 10px 8px 16px; }
+  .pp-bar b { display: none; }
+}
+@media (max-width: 460px) { .pp-need ul.two { grid-template-columns: 1fr; } }
+@page { size: A4; margin: 12mm; }
+@media print {
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  body[data-plan] > :not(#plan) { display: none !important; }
+  #plan { position: static; overflow: visible; background: none; }
+  .pp-bar { display: none; }
+  #plan article { width: auto; margin: 0; padding: 0; box-shadow: none; display: block; }
+  #plan article > * + * { margin-top: 7mm; }
+  #plan article > header { grid-template-columns: 1fr 78mm; }
+  .pp-need { grid-template-columns: 38mm 1fr 48mm; }
+  .pp-steps { grid-template-columns: 1fr 1fr; gap: 5mm 6mm; }
+  .pp-steps > li { gap: 2mm; }
+  .pp-steps .tip, #plan .soft { font-size: .875rem; line-height: 1.3; }
+  .pp-pots { margin: 3px 0 !important; }
+  #plan h2 { break-after: avoid; }
+  .pp-above { break-before: page; }
+  .pp-pic, .pp-big canvas, #plan i { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

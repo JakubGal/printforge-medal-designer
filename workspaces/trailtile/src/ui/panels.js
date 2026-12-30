@@ -6,6 +6,7 @@ import { Controls } from './controls.js';
 import { putButton } from './basket.js';
 import { PARTS, MAKE, NOW, hoursText, money, sizeText, level } from './parts.js';
 import { oneTile } from './tiles.js';
+import { workText } from './painter.js';
 
 const fold = s => (s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), calm = matchMedia('(prefers-reduced-motion: reduce)');
 /** What the search looks through inside a part, and how such a thing is called. */
@@ -92,6 +93,6 @@ export class Panel {
   }
   foot() {
     const { store, state } = this.app, d = store.d, e = this.app.estimate(d.detail); document.body.toggleAttribute('data-counting', !this.app.counted()); for (const [id, a, b] of this.values) { const t = String(NOW[id](d, state) ?? ''); a.textContent = b.textContent = t; }
-    if (e) this.compare(d, e.price); this.price.replaceChildren(...(e ? [el('b', tx('about {price}', { price: money(e.price) }), this.by), ...(oneTile(d) === d ? [el('span', tx('{size}, {hours} to print', { size: sizeText(d), hours: hoursText(e.hours) }))] : [el('span', sizeText(d)), el('span', tx('{hours} to print', { hours: hoursText(e.hours) }))])] : [el('b', sizeText(d)), el('span', state.busy ? tx('Working out the price') : level(d.detail))]));
+    if (e) this.compare(d, e.price); this.price.replaceChildren(...(e ? [el('b', tx('about {price}', { price: money(e.price) }), this.by), ...(oneTile(d) === d ? e.paint ? [el('span', sizeText(d)), el('span', tx('{hours} to print, {time} to paint', { hours: hoursText(e.hours), time: workText(e.paint.hours) }))] : [el('span', tx('{size}, {hours} to print', { size: sizeText(d), hours: hoursText(e.hours) }))] : [el('span', sizeText(d)), el('span', e.paint ? tx('{hours} to print, {time} to paint', { hours: hoursText(e.hours), time: workText(e.paint.hours) }) : tx('{hours} to print', { hours: hoursText(e.hours) }))])] : [el('b', sizeText(d)), el('span', state.busy ? tx('Working out the price') : level(d.detail))]));
   }
 }

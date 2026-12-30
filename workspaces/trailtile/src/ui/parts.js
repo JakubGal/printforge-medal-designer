@@ -2,7 +2,8 @@
 import { el, icon, debounce, toast, undoable, Tap } from './dom.js';
 import { tx, said, num, number, kind, filament, lang, far } from './lang.js';
 import { styleArt, shapeArt, frameArt, borderArt, sizeArt, letters, profileArt } from './art.js';
-import { STYLES, SHAPES, SMALLEST, LARGEST, sizesOf, FRAMES, FONTS, SIGNS, DETAIL, GLUED, RESIN_PRINTERS, setDetail, detailOf, colorsOf, glued, hasScale, signOf, palette, LEAST_WIDTH, MOST_WIDTH } from '../core/design.js';
+import { onOne, painted } from '../core/handmade.js';
+import { STYLES, SHAPES, SMALLEST, LARGEST, sizesOf, FRAMES, FONTS, SIGNS, DETAIL, GLUED, RESIN_PRINTERS, setDetail, detailOf, colorsOf, spoolOf, rollOf, glued, hasScale, signOf, palette, LEAST_WIDTH, MOST_WIDTH } from '../core/design.js';
 import { hasAround, hasOthers, partOf } from '../core/border.js';
 import { FLAGS } from '../core/flags.js';
 import { findRun } from './findrun.js';
@@ -23,6 +24,7 @@ import { mine, printerLines, ownSwitch, fitsHere, onMine } from './myprinter.js'
 import { putButton } from './basket.js';
 import { looksBox, palettesBox } from './looks.js';
 import { readyRoom } from './ready.js';
+import { paintPart, paintWord, workText } from './painter.js';
 import { clashNote } from './clash.js';
 import { CONFIG } from '../../config.js';
 
@@ -30,6 +32,7 @@ import { CONFIG } from '../../config.js';
 export const PARTS = [
   ['ready', tx('Your map'), 'star', tx('ready map, name, time, date, own recording')],      // only for a map that began as a ready one
   ['style', tx('Look'), 'look', tx('style, mountains, city, buildings, terrain, layers, height, steep, forest, water, roads')],
+  ['paint', tx('Painting'), 'brush', tx('hand-painted, paint, brush, acrylic, watercolour, drawing, by hand, artist, strokes')],
   ['colours', tx('Colours'), 'drop', tx('palette, black, white, grey, gold, filament')],
   ['text', tx('Text'), 'text', tx('name, title, second line, flag, distance, time, date, letters, font, years')],
   ['shape', tx('Shape, size'), 'hexa', tx('hexagon, circle, square, poster, frame, border, big, small, width, centimetres')],
@@ -51,7 +54,8 @@ const RACES = [[5, 4.9, 5.2, ''], [10, 9.8, 10.4, ''], [21.1, 20.8, 21.9, tx(', 
 /** Whether nothing of a resin map comes from the filament printer: no frame, no coloured parts. */
 const onlyResin = e => e?.detail === 'resin' && !Math.round(e.grams);
 /** What a print takes: hours, material, colours. */
-const needsText = e => { if (!e) return ''; const v = { hours: hoursText(e.hours), g: num(e.grams), n: e.colours, ml: num(e.ml || 0) }; return e.detail === 'resin' ? onlyResin(e) ? tx('{hours} to print, {ml} ml of resin', v) : tx('{hours} to print, {ml} ml of resin, {g} g of filament', v) : e.colours > 1 ? tx('{hours} to print, {g} g, {n} colours', v) : tx('{hours} to print, {g} g, {n} colour', v); };
+const needsText = e => { if (!e) return ''; const t = printText(e); return e.paint ? tx('{facts}, {time} to paint', { facts: t, time: workText(e.paint.hours) }) : t; };
+const printText = e => { const v = { hours: hoursText(e.hours), g: num(e.grams), n: e.colours, ml: num(e.ml || 0) }; return e.detail === 'resin' ? onlyResin(e) ? tx('{hours} to print, {ml} ml of resin', v) : tx('{hours} to print, {ml} ml of resin, {g} g of filament', v) : e.colours > 1 ? tx('{hours} to print, {g} g, {n} colours', v) : tx('{hours} to print, {g} g, {n} colour', v); };
 /** How long printing takes; what runs for more than two days is told in days. */
 export const hoursText = h => h < 1 ? tx('under 1 h') : h > 48 ? tx('{n} days', { n: Math.round(h / 24) }) : `${Math.round(h)} h`;
 export const money = v => tx('{currency}{amount}', { currency: CONFIG.currency, amount: num(v) });
@@ -75,7 +79,7 @@ const LANGS = [['', tx('As on local maps')], ['en', 'English'], ['cs', '\u010ce\
 /** What stands beside the heading of every part: its present value. */
 export const NOW = {
   ready: () => '',
-  style: d => tx(STYLES[d.style].label), colours: d => Object.keys(d.colors).length ? tx('your own') : tx(palette(d.palette).label), text: d => d.title || tx('no name yet'), shape: d => sizeText(oneTile(d)), tiles: d => togetherText(d),
+  style: d => tx(STYLES[d.style].label), paint: d => paintWord(d), colours: d => onOne(d) ? tx('one, below the paint') : Object.keys(d.colors).length ? tx('your own') : tx(palette(d.palette).label), text: d => d.title || tx('no name yet'), shape: d => sizeText(oneTile(d)), tiles: d => togetherText(d),
   area: (d, s) => s.layout ? tx('{far} across', { far: far((d.area?.width || s.layout.width) * timesWider(d), d.units === 'mi') }) : '', route: d => d.route ? d.route.km ? `${num(d.units === 'mi' ? d.route.km / KM : d.route.km, 1)} ${d.units === 'mi' ? 'mi' : 'km'}` : tx('drawn') : tx('none'),
   names: (d, s) => s.names ? num(s.names.items.filter(i => i.cap).length) : '', places: d => d.tour.on ? tx('tourist map') : d.marks.length ? num(d.marks.length) : tx('as they are'), detail: d => level(d.detail), back: d => d.message.trim() ? tx('with a message') : { nail: tx('for a nail'), magnets: tx('magnets'), stand: tx('stand'), plain: tx('flat') }[d.back], get: () => '',
 };
@@ -108,6 +112,9 @@ export const MAKE = {
     return [looksBox(p), styles, says, high, more];
   },
 
+  // ---------------------------------------------------------------- painted by hand
+  paint: p => paintPart(p),
+
   // ---------------------------------------------------------------- colours
   colours(p) {
     const { c, app } = p, { store } = app;
@@ -115,11 +122,12 @@ export const MAKE = {
     const show = () => {
       const plan = app.plan(); if (!plan) { list.replaceChildren(el('p.hint', tx('The colours appear here once the map is ready.'))); was = ''; return; }
       const all = DETAIL[store.d.detail].resin ? [{ color: colorsOf(store.d).resin, roles: ['resin'], name: '' }, ...plan.groups] : plan.groups, key = JSON.stringify([all.map(g => [g.color, g.roles]), partOf(store.d, 'route'), partOf(store.d, 'frame')]); if (key === was) return; was = key;
-      list.replaceChildren(...all.map(g => { const b = el('button.colour', { type: 'button', onclick: () => app.pickColour(g.roles, b), onmouseenter: () => app.viewer.highlight(g.roles[0]), onmouseleave: () => app.viewer.highlight(null) }, el('i', { style: { background: g.color } }), el('span', el('b', g.name ? g.roles.slice(0, 3).map(r => tx(partOf(store.d, r))).join(', ') + (g.roles.length > 3 ? ' \u2026' : '') : tx('The map itself')), el('small', g.name ? filament(g.name) : tx('Resin')))); b.title = g.roles.map(r => tx(partOf(store.d, r))).join(', '); return b; }));
+      list.replaceChildren(...all.map(g => { const b = el('button.colour', { type: 'button', onclick: () => app.pickColour(g.roles, b), onmouseenter: () => app.viewer.highlight(g.roles[0]), onmouseleave: () => app.viewer.highlight(null) }, el('i', { style: { background: g.color } }), el('span', el('b', g.name ? g.roles.slice(0, 3).map(r => tx(partOf(store.d, r))).join(', ') + (g.roles.length > 3 ? ' \u2026' : '') : tx('The map itself')), el('small', g.name ? [filament(g.name), rollOf(g.color)].filter(Boolean).join(' \u00b7 ') : tx('Resin')))); b.title = [g.roles.map(r => tx(partOf(store.d, r))).join(', '), g.name && spoolOf(g.color)].filter(Boolean).join('\n'); return b; }));
     };
     c.follow(show); p.when(show); const note = clashNote(app, c); p.when(note.look);
     const max = c.choice(tx('Number of filaments'), { options: [{ id: 0, label: tx('No limit') }, { id: 8, label: '8' }, { id: 6, label: '6' }, { id: 4, label: '4' }, { id: 2, label: '2' }], get: d => d.maxColors, set: (d, v) => { d.maxColors = +v; } });
-    return [...palettesBox(p), c.group(tx('The colours of your map'), el('p.hint', tx('{Tap} a colour here, or any part of the 3D map, to change it.', { Tap })), note, list), c.group(tx('Filaments'), ownSwitch(p), el('div.stack', el('b', tx('At most')), max), el('p.hint', tx('With a limit, colours that look alike are joined.')))];
+    const over = el('p.hint', tx('This map is printed in one colour and then painted by hand. Choose colours here, and it is printed in them instead.'), ' ', el('button.link', { type: 'button', onclick: () => p.show('paint') }, tx('To the painting'))); c.follow(d => { over.hidden = !onOne(d); });
+    return [over, ...palettesBox(p), c.group(tx('The colours of your map'), el('p.hint', tx('{Tap} a colour here, or any part of the 3D map, to change it.', { Tap })), note, list), c.group(tx('Filaments'), ownSwitch(p), el('div.stack', el('b', tx('At most')), max), el('p.hint', tx('With a limit, colours that look alike are joined.')), el('p.hint', tx('All colours to choose from are real filaments: PLA by Bambu Lab.')))];
   },
 
   // ---------------------------------------------------------------- texts on the frame
@@ -194,7 +202,7 @@ export const MAKE = {
       card.replaceChildren(...(r ? [r.ele?.length > 8 ? profileArt(r.ele) : el('div.profile'), values,
         el('div.btns', c.button(tx('Edit on the map'), () => app.openMap('draw'), 'draw'), c.button(tx('Other file'), () => app.chooseFile(), 'upload'))] : [el('p', tx('This map has no route yet.')), el('div.btns', c.button(tx('Upload a run'), () => app.chooseFile(), 'upload'), c.button(tx('Bring your run'), () => findRun(app), 'search'), c.button(tx('Draw a route'), () => app.openMap('draw'), 'draw'))]));
     });
-    const hide = c.switch(tx('Hide where I live'), { get: d => d.trim > 0, set: (d, v) => { d.trim = v ? 300 : 0; }, hint: tx('Leaves out the start and the finish of the line, so nobody sees your street, not even in a link you share.'), find: tx('home, privacy, start, finish') }), ends = c.slider(tx('How much to hide'), { min: 50, max: 1500, step: 50, nudge: 50, get: d => Math.max(50, d.trim), set: (d, v) => { d.trim = v; }, show: v => `${num(v)} m`, read: t => parseNumber(t, 300), key: 'trim' }), nothing = el('p.hint', { role: 'status' }), thick = lineThickness(c, store);
+    const hide = c.switch(tx('Hide where I live'), { id: 'trim-field', get: d => d.trim > 0, set: (d, v) => { d.trim = v ? 300 : 0; }, hint: tx('Leaves out the start and the finish of the line, so nobody sees your street, not even in a link you share.'), find: tx('home, privacy, start, finish') }), ends = c.slider(tx('How much to hide'), { min: 50, max: 1500, step: 50, nudge: 50, get: d => Math.max(50, d.trim), set: (d, v) => { d.trim = v; }, show: v => `${num(v)} m`, read: t => parseNumber(t, 300), key: 'trim' }), nothing = el('p.hint', { role: 'status' }), thick = lineThickness(c, store);
     const ink = c.button(tx('Colour of the route'), () => app.pickColour(['route'], ink), 'drop'), lost = clashNote(app, c, q => q.what === 'route'), line = el('div.stack', hide, ends, nothing, thick, ink, lost); p.when(lost.look);
     c.follow(d => { line.hidden = !d.route; ends.hidden = !d.trim; nothing.textContent = d.route && d.trim && !trimEnds(unpackRoute(d.route), d.trim).length ? tx('The whole line is that close, so nothing of it is left.') : ''; nothing.hidden = !nothing.textContent; });
     return [card, line];
@@ -267,6 +275,7 @@ export const MAKE = {
     const zip = el('div.stack', el('div.btns', c.button(tx('All files (ZIP)'), () => app.download('3mf'), 'download'), stand()), inside), needs = el('h4'); c.follow(d => { zip.hidden = !resin(d); flat.hidden = resin(d); needs.textContent = resin(d) ? tx('Resin and filaments') : tx('Filaments'); });
     const several = tileFiles(p), free = el('p.hint', FREE); c.follow(d => { free.hidden = !d.route; }); const order = el('div.way-to', el('div.row', el('h4', tx('Have it printed')), cost), el('p', tx('Put it in the basket. From there you order it, alone or together with other maps, and see how they look on a wall.')), putButton(app), why, free);
     const self = el('div.way-to', el('div.row', el('h4', tx('Print it yourself')), el('b', tx('free'))), el('p', tx('For your own 3D printer, or for a friend who has one.')), printerLines(p), flat, zip, several, needs, need); self.id = 'files';
+    const paint = el('div.stack', el('h4', tx('Then paint it')), el('p', tx('The painting plan has the paints, the brushes and every step with a picture.')), el('div.btns', c.button(tx('Painting plan'), () => app.paintPlan(), 'brush'))); c.follow(d => { paint.hidden = !painted(d); }); self.append(paint);
     const share = c.group(tx('Show it to someone'), el('div.btns', c.button(tx('Share the link'), () => app.share(), 'link'), c.button(tx('Save a picture'), () => app.download('png'), 'camera'), c.button(tx('Use with Claude'), () => claudeBox(app), 'plug')), el('p.hint', tx('The link opens exactly this map. Whoever gets it can print it or change it.')));
     return [order, self, share];
   },
@@ -294,7 +303,7 @@ function sizeGroup(p) {
   let shownFor = ''; c.follow(d => { if (!wide.hidden && !shownFor.endsWith(JSON.stringify(d) + ']')) wide.hidden = true; });
   const show = () => {
     const d = store.d, plan = app.plan(), e = app.estimate(d.detail), most = onLargest(d, e); fit.replaceChildren(stepsOf(d).length > 1 ? tx('Each tile: {size}, {like}.', { size: sizeText(oneTile(d)), like: likeText(d.size) }) + ' ' : `${sizeText(oneTile(d))}, ${likeText(d.size)}. `, el('span.tally', onlyResin(e) ? '' : fitsHere(app) || (most.fits ? said(printersFor(d, e)) : [tx('With so many colours it is a little too wide for the largest printer, because their colour tower needs room beside it.'), ' ', el('button.link', { type: 'button', onclick: () => store.change(o => { o.size = most.size; }) }, tx('Make it {size} cm wide', { size: num(most.size / 10, 1) }))])));
-    const s = state.savings?.key === JSON.stringify(d) ? state.savings.list : state.savings && state.busy ? null : []; if (s) { cheaper.hidden = !s.length; cheaper.replaceChildren(el('h4', tx('Make it cheaper')), ...s.map(o => el('button', { type: 'button', onclick: () => { const was = structuredClone(store.d); store.change(q => { Object.assign(q, o.set); }); toast(o.size ? tx('Now {size} cm wide.', { size: num(o.size / 10, 1) }) : o.roofs ? tx('Roofs and walls have one colour now.') : tx('Now with {n} filaments.', { n: o.colours }), { action: tx('Undo'), onaction: () => store.change(q => { for (const k in o.set) q[k] = was[k]; }) }); } }, el('b', o.size ? stepsOf(d).length > 1 ? tx('Tiles of {a} cm instead of {b}', { a: num(o.size / 10, 1), b: num(d.size / 10, 1) }) : tx('{a} cm instead of {b}', { a: num(o.size / 10, 1), b: num(d.size / 10, 1) }) : o.roofs ? tx('Roofs in the colour of the walls') : tx('{n} filaments instead of {m}', { n: o.colours, m: plan?.groups.length })), el('span', tx('about {price}', { price: money(o.price) }))))); }
+    const s = state.savings?.key === JSON.stringify(d) ? state.savings.list : state.savings && state.busy ? null : []; if (s) { cheaper.hidden = !s.length; cheaper.replaceChildren(el('h4', tx('Make it cheaper')), ...s.map(o => el('button', { type: 'button', onclick: () => { const was = structuredClone(store.d); store.change(q => { Object.assign(q, o.set); }); toast(o.size ? tx('Now {size} cm wide.', { size: num(o.size / 10, 1) }) : o.roofs ? tx('Roofs and walls have one colour now.') : tx('Now with {n} filaments.', { n: o.colours }), { action: tx('Undo'), onaction: () => store.change(q => { for (const k in o.set) q[k] = was[k]; }) }); } }, el('b', o.size ? stepsOf(d).length > 1 ? tx('Tiles of {a} cm instead of {b}', { a: num(o.size / 10, 1), b: num(d.size / 10, 1) }) : tx('{a} cm instead of {b}', { a: num(o.size / 10, 1), b: num(d.size / 10, 1) }) : o.roofs ? tx('Roofs in the colour of the walls') : tx('{n} filaments instead of {m}', { n: o.colours, m: plan?.groups.length })), el('span', tx('about {price}', { price: money(state.prices.whole({ ...d, ...o.set }, o).price) }))))); }
   }; c.follow(show); p.when(show); onMine(show);
   return [el('p.hint', tx('The dashed line is a sheet of A4 paper.')), sizes, wide, fit, cheaper];
 }

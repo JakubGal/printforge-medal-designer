@@ -10,6 +10,7 @@ import { LISTS } from './addresses.js';
 import { claudeBox, whole } from './pages.js';
 import { WALL } from './wall.js';
 import { readyShelf, readyFor } from './ready.js';
+import { PAINTED, LEVELS, paintAs } from '../core/handmade.js';
 
 const pic = (name, w, h, alt = '') => el('img', { src: `assets/${name}.webp`, alt, width: w, height: h, loading: 'lazy', decoding: 'async' });
 /** Places to try, as the search would find them. */
@@ -34,11 +35,13 @@ const CAN = [
   ['back', 'tatry', tx('A message on the back'), tx('For a present, with a slot for one nail')],
 ];
 
+/** Examples that are painted by hand once they are printed: which one, the way it is painted, and how finely. The pictures are assets/home/painted-<example>.webp, and one with a comma where numbers stand on the frame. */
+const PAINT = [['tatry', 'snow', 'quick'], ['krumlov', 'story', 'fine'], ['dom', 'nature', 'fine'], ['trecime', 'glow', 'quick']];
 /** What people ask before they order, with short answers. */
 const ASK = [
   [tx('How does it hang?'), tx('On one nail: the back has a hidden slot. You can also choose magnets, or a stand for the desk.')],
   [tx('How long does it take?'), tx('Next to the price you see how long your map prints, from a few hours to several days. You agree the day of delivery with the maker.')],
-  [tx('What is it made of?'), tx('Usually of PLA, a hard plastic. The colours go all the way through, nothing is painted. The finest level is made of resin.')],
+  [tx('What is it made of?'), tx('Usually of PLA, a hard plastic. The colours go all the way through. If you like, somebody paints the map by hand on top of that, with acrylic paint. The finest level is made of resin.')],
   [tx('What if a tile breaks?'), tx('Every tile of a large picture is a piece of its own, with a letter and a number. Only that one is printed again, the others stay on the wall.')],
   [tx('Sun, dust and water?'), tx('It is made for indoors. A soft brush takes the dust off. Do not leave it in a hot car, from about 50 \u00b0C it can bend.')],
   [tx('Can I come back to it later?'), tx('Yes. This browser remembers your last map and your basket, and the link you copy opens the map on any device.')],
@@ -62,7 +65,8 @@ export function startPage(app, examples) {
   const hero = el('div.hero', el('div.hello', el('h1', tx('Your town, your run, your mountain')), el('p.lead', tx('As a 3D printed map for the wall or the desk. Design it here in a few minutes, then order it or print it yourself.')),
     find.box, tries, el('div.post', sign('upload', tx('Upload a run'), tx('GPX, FIT or TCX'), () => app.chooseFile()), plate, sign('draw', tx('Draw a route'), tx('along real paths'), () => app.openMap('draw', { fresh: true })), sign('map', tx('Choose on the map'), tx('any place on Earth'), () => app.openMap('area', { fresh: true }))), again), el('div.wall', photo, hung('wide', 2400, 1350, 1728, 540, 150, 'xMaxYMin slice'), hung('tall', 1000, 1291, 500, 549, 150, 'xMidYMin slice'), tag));
   const cards = el('div.examples', examples.map(e => el('div.example', el('button', { type: 'button', onclick: () => app.example(e.id) }, pic(`examples/${e.id}${comma ? '-comma' : ''}`, 320, 240), el('b', tx(e.title)), el('small', tx(e.note))), app.howMade?.(e))));
-  const box = el('div.start', hero, shelf.box, el('section.shelf.variety', el('h2', tx('Every map can look different')), el('p', tx('The same tools, eight other looks. Open one and change it, or see how it was made.')), cards));
+  const box = el('div.start', hero, shelf.box, el('section.shelf.variety', el('h2', tx('Every map can look different')), el('p', tx('The same tools, eight other looks. Open one and change it, or see how it was made.')), cards),
+    el('section.shelf.by-brush', el('h2', tx('Or painted by hand')), el('p', tx('Printed first, then painted with a real brush. Take one of twelve ways, with a few fast strokes or down to every window, or paint on the map yourself.')), el('div.brushed', PAINT.map(([id, kind, level]) => el('button', { type: 'button', onclick: () => app.example(id, d => { paintAs(d, kind); d.paint.level = level; }) }, pic(`home/painted-${id}${id === 'tatry' && comma ? '-comma' : ''}`, 720, 480), el('b', tx(PAINTED[kind].label)), el('small', `${tx(examples.find(e => e.id === id).title)}, ${tx(LEVELS[level].label).toLowerCase()}`)))), el('button.link.how', { type: 'button', onclick: () => app.lead('paint') }, tx('Show me how it works'))));
   return { box, again: show, shelf };
 }
 

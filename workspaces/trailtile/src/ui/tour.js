@@ -10,7 +10,7 @@
 //   act, doit    async (app, hand, walk): does it with the real controls; doit: other words for "Do it for me"
 //   after        async (app, walk, state): small things that belong to the step, once it is 'done' or somebody chose something 'other'
 //   field        a text field (a selector, or a function that gives one) that gets the cursor
-//   when         (app, walk): whether this step exists at all
+//   when         (app, walk): whether this step exists at all. likely: it is counted already while the first step is open
 //   early        it is about finding a map: once there is one, the walk goes on at once
 //   floor        "Back" does not lead before this step, and never before the first one that was shown
 //   foot         it is about the price and the yellow button below the settings, which phones leave out otherwise
@@ -97,7 +97,7 @@ export class Walk {
   typed(yes) { this.box.toggleAttribute('data-keys', yes); }
 
   // ---------------------------------------------------------------- from step to step
-  exists(s) { return s.shown || !s.gone && (!s.when || !!s.when(this.app, this)); }
+  exists(s) { return s.shown || !s.gone && (!s.when || s.likely && !this.i || !!s.when(this.app, this)); }
   /** Goes to a step. way 1: forward, and what is done already is left out; -1: back. */
   async go(i, way = 1) {
     const { app, steps } = this; let s, was; for (;; i += way) { if (i < this.floor) return; s = steps[i]; if (!s) break; if (s.when && !s.when(app, this)) continue; was = s.was?.(app, this); if (way < 0 || s.done?.(app, this, was) !== true) break; s.gone = !this.step; }      // what is done before the first step does not count, what is done later keeps its number

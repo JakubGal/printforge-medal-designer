@@ -1,7 +1,7 @@
 // Several tiles side by side as one large picture: the plan with its + signs in the settings, and the same signs beside the piece in the 3D view.
 import { el, svg, icon, undoable, Tap } from './dom.js';
 import { tx, num, number, filament } from './lang.js';
-import { dialog } from './pages.js';
+import { dialog, paintStep } from './pages.js';
 import { sizeText, hoursText, money } from './parts.js';
 import { stepsOf, tilesOf, freeSides, whyNoMore, addTile, dropTile, arrangements, arrange, setShape, wholeOf, keysFit, keysFrom } from '../core/tiles.js';
 import { onLargest } from '../core/printers.js';
@@ -73,10 +73,11 @@ export function tileFiles(p) {
   }); box.append(what, el('p', tx('{Tap} a tile to save only this one:', { Tap })), plan); return box;
 }
 /** After the download of several tiles: from the ZIP to the picture on the wall. */
-export function joinBox(d, plan) {
+export function joinBox(app, d, plan) {
   const D = DETAIL[d.detail], F = D.parts ? DETAIL[d.resin.nozzle] : D, g = plan?.groups || [], keys = d.keys && keysFit(d), step = (a, ...b) => el('li', el('b', a), el('span', ...b));
   dialog(tx('Your files are ready'), el('ol.steps', step(tx('Unpack the ZIP'), D.resin ? tx('Every tile has a folder of its own, named like in the plan: A1, A2 and so on.') : tx('Every tile is one file, named like in the plan: A1, A2 and so on.')),
     step(tx('Print one tile after the other'), D.resin ? tx('First try the fit with the small print in the ZIP. The guide in every folder says the rest.') : [tx('All tiles use the same filaments with the same numbers. Nozzle {n} mm, layers {l} mm, lying flat, without supports.', { n: number(F.nozzle), l: number(F.layer) }), ' ', el('span.need', g.map(q => el('span', el('i', { style: { background: q.color } }), `${q.slot} ${filament(q.name)}`)))]),
+    paintStep(app, d),
     step(keys ? tx('Press in the bow ties') : tx('Hang them edge to edge'), tx('Open the page "{name}" in the ZIP. It shows how the tiles lie and where everything goes.', { name: tx('How to put it together') }))));
 }
 /** Two tiles with one frame around both, or with a frame each. */

@@ -2,6 +2,7 @@
 import { el, icon, copy, save, touch } from './dom.js';
 import { tx } from './lang.js';
 import { basket } from './basket.js';
+import { painted } from '../core/handmade.js';
 import { words, here, copiedBy } from './basketpage.js';
 import { designOf, titleOf, orderText, orderMail, ownModels, readyText, tomorrow, fileOf, sheet, zipName } from '../core/basket.js';
 import { fileName } from '../core/files.js';
@@ -63,7 +64,7 @@ export async function filesBox(page) {
     }
     if (stopped) return; page.busy = false; delete d.dataset.stay; stop.hidden = true; const ok = done.filter(q => q.blob).length; again.hidden = ok === n; get.hidden = !ok; if (!ok) { head.textContent = tx('No file could be made. Look at the reason below and try again.'); return; }
     const facts = list.map(p => page.pieces().find(q => q.id === p.id) || p); zip = await pack(done, sheet(facts, done, words)); if (stopped) return; head.textContent = n === 1 ? tx('The file is ready, {size}.', { size: size(zip) }) : ok === n ? tx('All files are ready, {size} together.', { size: size(zip) }) : tx('{ok} of {n} are ready. The others could not be made.', { ok, n }); if (ok === n) keep();
-    next.hidden = false; next.replaceChildren(el('h3', tx('And now')), el('ol.steps', el('li', el('b', tx('Unpack the ZIP')), el('span', n > 1 ? tx('There is one file for every piece, and a sheet that says how to print it.') : tx('There is the file with your map, and a sheet that says how to print it.'))), el('li', el('b', tx('Open a file in the program of your printer')), el('span', tx('Bambu Studio, OrcaSlicer or PrusaSlicer. If it says that it loads only the geometry, click OK: the colours are kept.'))), el('li', el('b', tx('Give every colour its filament and print')), el('span', tx('The sheet names the colours, the nozzle and the layers. Nothing needs supports.')))));
+    next.hidden = false; next.replaceChildren(el('h3', tx('And now')), el('ol.steps', el('li', el('b', tx('Unpack the ZIP')), el('span', n > 1 ? tx('There is one file for every piece, and a sheet that says how to print it.') : tx('There is the file with your map, and a sheet that says how to print it.'))), el('li', el('b', tx('Open a file in the program of your printer')), el('span', tx('Bambu Studio, OrcaSlicer or PrusaSlicer. If it says that it loads only the geometry, click OK: the colours are kept.'))), el('li', el('b', tx('Give every colour its filament and print')), el('span', tx('The sheet names the colours, the nozzle and the layers. Nothing needs supports.'))), list.some(p => painted(designOf(p))) && el('li', el('b', tx('Paint it by hand')), el('span', tx('Open the map again and choose Painting, then Painting plan: there are the paints, the brushes and every step with a picture.')))));
   };
   run();
 }

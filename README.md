@@ -2,7 +2,7 @@
 
 PrintForge is a local-first platform for focused, parametric 3D-product studios.
 The root page is a workspace gallery with Medal Studio, Voronoi lattice, and
-Trailtile, which turns runs, hikes, and cities into 3D maps.
+Zdoláno, which turns runs, hikes, and cities into 3D maps.
 Future studios can reuse the same browser geometry, materials, image
 cleanup, pricing, validation, storage, and export foundation while exposing only
 the controls that matter for their product.
@@ -131,10 +131,10 @@ Use the displayed resolution and mesh diagnostics to choose suitable settings
 and inspect the exported STL in a slicer. These checks describe the mesh;
 they do not certify structural strength or replace mechanical simulation.
 
-### Trailtile
+### Zdoláno
 
-Trailtile turns a run, a hike, a city, a single building, or any other place
-into a 3D map for a 3D printer. Open **Trailtile** in the gallery, or visit
+Zdoláno turns a run, a hike, a city, a single building, or any other place
+into a 3D map for a 3D printer. Open **Zdoláno** in the gallery, or visit
 [http://127.0.0.1:4173/workspaces/trailtile/](http://127.0.0.1:4173/workspaces/trailtile/).
 It is in English and Slovak, and guided walks lead through the real page, step by
 step. [Its own README](./workspaces/trailtile/README.md) describes it in detail.
@@ -149,6 +149,9 @@ step. [Its own README](./workspaces/trailtile/README.md) describes it in detail.
   a 0.2 mm nozzle, or of a resin printer with colored parts that are glued in.
   The 3D view shows the parts that will be printed, with mountains, water,
   forests, streets, and buildings.
+- Or have the page work out how to paint a one-color print by hand: twelve styles,
+  quick or detailed down to every window, a brush for strokes of your own, and a
+  plan with the paints, the brushes, and a picture after every step.
 - Mark, name, enlarge, or leave out any building, or make a map of just one
   house. Famous buildings use free 3D models and official scans where there are
   any, and a tourist map makes them stand out by itself.

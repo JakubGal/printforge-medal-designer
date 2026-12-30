@@ -9,11 +9,9 @@ import { el, icon, narrow, save, svg, toast } from './dom.js';
 import { num, tx } from './lang.js';
 import { slug } from '../core/files.js';
 import { kindOf } from '../core/looks.js';
-import { CONFIG } from '../../config.js';
 import { colorsOf, sizesOf } from '../core/design.js';
 import { hex, looks } from '../core/palettes.js';
 import { mostTiles, wholeOf } from '../core/tiles.js';
-import { likely } from '../core/estimate.js';
 import { designOf, freeze, keyFor, textOf, titleOf } from '../core/basket.js';
 import { opened, packed, taken } from './bake.js';
 import { basket, current, LOOK } from './basket.js';
@@ -113,7 +111,7 @@ class Room {
   gauge() { const { d } = this.app.store; this.steps = sizesOf(d.shape).map(s => s.mm); this.mm = this.was = d.size; this.form = d.shape; }
   /** The size of the whole picture and about what it costs. After the largest single print come several tiles, and after those more of them: a quiet link leads there. */
   showSize() {
-    const { mm, was, steps } = this, { store: { d } } = this.app, all = wholeOf({ ...d, size: mm }), e = this.app.estimate?.(d.detail), q = e && likely(e, { ...d, size: was }, { ...d, size: mm }, CONFIG), a = `${all.n > 1 ? round_(all.w) : cm(mm)} cm`, b = q ? tx('about {price}', { price: money(q.price) }) : ''; if (this.width.dataset.now === a + b) return; this.width.dataset.now = a + b;
+    const { mm, was, steps } = this, { store: { d } } = this.app, all = wholeOf({ ...d, size: mm }), q = this.app.state?.prices?.sized({ ...d, size: was }, d.detail, mm), a = `${all.n > 1 ? round_(all.w) : cm(mm)} cm`, b = q ? tx('about {price}', { price: money(q.price) }) : ''; if (this.width.dataset.now === a + b) return; this.width.dataset.now = a + b;
     this.width.replaceChildren(el('b', a), b ? el('small.tally', b) : ''); this.less.setAttribute('aria-disabled', String(mm <= steps[0])); this.plus.setAttribute('aria-disabled', String(mm >= steps.at(-1)));
   }
   larger() {

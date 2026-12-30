@@ -1,4 +1,4 @@
-// Takes the files that another app on the phone shares with the installed Trailtile, and does nothing else: it lays them aside and opens the page, which picks them up (src/ui/bring.js).
+// Takes the files that another app on the phone shares with the installed Zdoláno, and does nothing else: it lays them aside and opens the page, which picks them up (src/ui/bring.js).
 // It stands in a folder of its own, so no browser ever asks it for a page or a program of this site, and it cannot bring back an old version of them.
 // The way out: take the line with the manifest out of index.html. Then the page removes this worker at the next visit.
 const BOX = 'trailtile-shared';

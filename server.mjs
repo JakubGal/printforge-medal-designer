@@ -96,7 +96,7 @@ const stepWorkerContentSecurityPolicy = contentSecurityPolicy.replace(
   "script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'",
 );
 
-// Trailtile draws real places, so its page and its workers may also ask these
+// Zdoláno draws real places, so its page and its workers may also ask these
 // public map services. Keep the list in step with `_headers`.
 export const TRAILTILE_SERVICES = Object.freeze([
   'https://tiles.openfreemap.org',
@@ -127,7 +127,7 @@ export const TRAILTILE_SERVICES = Object.freeze([
   'https://commons.wikimedia.org',
   'https://upload.wikimedia.org',
 ]);
-/** Pictures that Trailtile shows from outside: the signs of marked trails, and small pictures of the 3D models it found. */
+/** Pictures that Zdoláno shows from outside: the signs of marked trails, and small pictures of the 3D models it found. */
 export const TRAILTILE_PICTURES = Object.freeze(['https://hiking.waymarkedtrails.org', 'https://media.sketchfab.com', 'https://upload.wikimedia.org']);
 const trailtileContentSecurityPolicy = contentSecurityPolicy.replace(
   "connect-src 'self'",
@@ -934,7 +934,7 @@ function requestedBytes(header, size) {
 function staticCacheControl(file, servedPath) {
   const extension = extname(file).toLocaleLowerCase('en-US');
   if (extension === '.html') return 'no-cache';
-  // Trailtile's modules load each other without a release key, so a new release must not meet old cached files.
+  // Zdoláno's modules load each other without a release key, so a new release must not meet old cached files.
   if (servedPath.startsWith('workspaces/trailtile/') && ['.js', '.css', '.json'].includes(extension)) return 'no-cache';
   if (extension === '.wasm') return 'public, max-age=86400, must-revalidate';
   if (['.js', '.css', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.mp4', '.webm', '.vtt'].includes(extension)) return 'public, max-age=3600';

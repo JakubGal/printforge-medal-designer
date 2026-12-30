@@ -12,7 +12,7 @@
 /workspaces/voronoi/*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'
 
-# Trailtile draws real places: it may also ask these public map services, which want to know the site that asks.
+# Zdoláno draws real places: it may also ask these public map services, which want to know the site that asks.
 /workspaces/trailtile/*
   ! Referrer-Policy
   Referrer-Policy: strict-origin-when-cross-origin

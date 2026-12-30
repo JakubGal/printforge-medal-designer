@@ -1,6 +1,6 @@
-# Trailtile
+# Zdoláno
 
-[English](README.md) | [Otvoriť Trailtile](https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/) | jedno zo štúdií [PrintForge](../../README.md)
+[English](README.md) | [Otvoriť Zdoláno](https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/) | jedno zo štúdií [PrintForge](../../README.md)
 
 Webová stránka, ktorá z behu, túry, mesta, jednej budovy alebo ľubovoľného miesta vytvorí 3D mapu pre 3D tlačiareň. Napíšte miesto, nahrajte beh alebo nakreslite trasu. Prvá mapa je hotová za pár sekúnd. Zmeňte jej vzhľad, farby, texty a veľkosť, pozrite si ju doma na stene a potom si ju objednajte alebo si stiahnite súbor na tlač.
 
@@ -18,7 +18,10 @@ Je to statická stránka: nepotrebuje program na serveri, databázu, účet ani 
 - **Trasa:** nahrajte beh (GPX, FIT, TCX, KML, KMZ, GeoJSON alebo ZIP s takým súborom), nakreslite trasu po skutočných cestách, vyberte značenú trasu alebo ukážte miesto bez trasy. Vzdialenosť, prevýšenie, čas a dátum sú zo súboru a dajú sa prepísať, napríklad na oficiálnych 42,195 km maratónu. Čo trvalo viac dní, má prvý a posledný deň, napríklad 3. – 8. 8. 2026; záznam z viacerých dní alebo samostatný súbor za každý deň ich doplní sám. Štart a cieľ sa dajú skryť, na mape aj v každom odkaze na ňu.
 - **Hotové mapy:** okolo 500 dokončených máp známych behov, túr, ľahkých výletov, diaľkových trás a stavieb na Slovensku, v Česku, Poľsku, Maďarsku, Rakúsku, Nemecku a vo svete. Úvodná stránka ukáže najprv tie z krajiny návštevníka, na polohu sa nepýta, a ostatné krajiny sú na jedno kliknutie. Otvorte si jednu, dopíšte meno, čas a dátum a môžete ju objednať. Namiesto nakreslenej čiary sa dá vložiť aj vlastný záznam toho istého behu.
 - **Nemáte súbor?** Vyberte svoju aplikáciu alebo hodinky. Stránka otvorí správne miesto na ich webe a ukáže, kam kliknúť. Pozná ich 21, napríklad Strava, Garmin Connect, Polar, Suunto, COROS, Apple Watch a Samsung Health. Prihlasujete sa priamo u nich, táto stránka vaše heslo nikdy nevidí.
-- **Vzhľad:** 16 hotových vzhľadov a 28 paliet, ktoré vidíte priamo na svojej mape, päť spôsobov, ako nakresliť krajinu (hory, mesto, vrstvy, origami, iba čiara), a každá farba aj samostatne. V prírodných farbách sú vrcholy biele iba tam, kde býva sneh, a púšť začína v červených skalách a piesku.
+- **Vzhľad:** 16 hotových vzhľadov a 28 paliet, ktoré vidíte priamo na svojej mape, päť spôsobov, ako nakresliť krajinu (hory, mesto, vrstvy, origami, iba čiara), a každá farba aj samostatne. Všetky sú skutočné filamenty, 32 cievok PLA od Bambu Lab, a všade, kde je zoznam farieb, pre vás aj pre toho, kto tlačí, má každá názov a číslo svojej cievky. V prírodných farbách sú vrcholy biele iba tam, kde býva sneh, a púšť začína v červených skalách a piesku.
+- **Ručne maľované:** výtlačok je iba základ, v jednej farbe alebo vo farbách mapy, a zvyšok dokončí skutočný štetec. Stránka vymaľuje vašu mapu sama, ťah po ťahu, dvanástimi spôsobmi, od prvého snehu po starý atlas. Pre beh stačí rýchla maľba: pár ťahov na vrcholoch, výškach a trase. Podrobná je pre mestá: každá strecha a každé okno. Alebo vezmite štetec a maľujte po mape sami. Viac [nižšie](#ručne-maľované).
+
+  ![Český Krumlov ako obrázok z rozprávkovej knihy](assets/home/painted-krumlov.webp)
 - **Budovy:** kliknite na ktorúkoľvek budovu alebo si ju nájdite podľa názvu či adresy a dajte jej vlastnú farbu a názov, zväčšite ju alebo ju vynechajte. Mapa pamiatok to pri známych stavbách urobí sama. Mapa môže ukázať aj jediný dom, najmenej 10 metrov na šírku; domy majú vtedy strechy, okná a komíny a okolo nich sú stromy, schody a múry.
 - **Známe stavby tak, ako naozaj vyzerajú:** ak niekto vytvoril voľný 3D model budovy, stránka ho nájde sama, postaví ho na jej pôdorys a pripraví na tlač. Veľké kostoly a hrady v Bratislave a Prahe a ďalšie hrady na západnom Slovensku sú z oficiálnych 3D skenov a domy na Slovensku a v Česku majú zmerané výšky. Všetky ostatné budovy vznikajú z mapy: majú skutočný pôdorys a, ak ich mapa pozná, aj skutočnú výšku a strechu. Okná nepozná ani sken, ani mapa, preto sú dokreslené tam, kde okná zvyčajne bývajú.
 - **Štáty, regióny a národné parky:** stránka pozná ich obrys. Z rovného podkladu sa dvíha len samotné územie, alebo je hranica vystúpená čiara a okolo nej vidno aj susedov. Názvy dostanú najprv jeho vlastné mestá a vrchy. Zmestia sa aj najväčšie krajiny, na jeden diel alebo na viac dielov.
@@ -32,20 +35,20 @@ Je to statická stránka: nepotrebuje program na serveri, databázu, účet ani 
 - **Hotový výtlačok:** prehliadač mapu rozkrája na vrstvy a ukáže ju ako fotku hotového výtlačku, s každou vrstvou a čiarou. Posúvačom vidíte, ako rastie, a obrázok sa dá uložiť.
 
   ![Mapa dómu ako hotový výtlačok](docs/printed.jpg)
-- **Návod:** „Ako to funguje“ vás prevedie priamo stránkou, krok za krokom: beh v meste, ultra v horách, jedna budova, rodné mesto ako darček, viac dielov. „Ako vznikla“ ukáže to isté pri každej ukážke. Každý krok urobíte sami, alebo ho za vás urobí stránka.
+- **Návod:** „Ako to funguje“ vás prevedie priamo stránkou, krok za krokom: beh v meste, ultra v horách, jedna budova, rodné mesto ako darček, ručne maľovaná mapa, viac dielov. „Ako vznikla“ ukáže to isté pri každej ukážke. Každý krok urobíte sami, alebo ho za vás urobí stránka.
 - **Jazyky:** slovenčina a angličtina. Prepínač je v hornej lište.
 
 ## Spustenie na vlastnom počítači
 
 S celým PrintForge: v hlavnom priečinku spustite `pnpm run dev` a otvorte <http://127.0.0.1:4173/workspaces/trailtile/>.
 
-Samotný Trailtile potrebuje iba [Node.js](https://nodejs.org) 20 alebo novší, nič sa neinštaluje ani nezostavuje: v tomto priečinku spustite `node scripts/serve.mjs` a otvorte <http://localhost:8321/>.
+Samotné Zdoláno potrebuje iba [Node.js](https://nodejs.org) 20 alebo novší, nič sa neinštaluje ani nezostavuje: v tomto priečinku spustite `node scripts/serve.mjs` a otvorte <http://localhost:8321/>.
 
 Pri takomto spustení netreba behy nahrávať. Na úvodnej stránke kliknite na **Strava**, **Garmin** alebo **Iné**: kým je postup na obrazovke, malý server sleduje priečinok Stiahnuté súbory a každý nový súbor s behom otvorí priamo na stránke. Vypnete to príkazom `node scripts/serve.mjs --no-downloads`. Stránka na internete do tohto priečinka vidieť nesmie; tam súbor vyberte alebo ho na stránku potiahnite.
 
 ## Ako sa dostane na internet
 
-Každý `push` do vetvy `main` zverejní PrintForge a s ním aj Trailtile na adrese <https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/>. Skript `sync-static.mjs` v hlavnom priečinku skopíruje stránku, `assets`, `src` a `vendor` do priečinka `public` a zabalí dva súbory pre Claude. Testy, skripty a dokumenty zostávajú tu.
+Každý `push` do vetvy `main` zverejní PrintForge a s ním aj Zdoláno na adrese <https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/>. Skript `sync-static.mjs` v hlavnom priečinku skopíruje stránku, `assets`, `src` a `vendor` do priečinka `public` a zabalí dva súbory pre Claude. Testy, skripty a dokumenty zostávajú tu.
 
 Túto adresu obsahujú `config.js`, `llms.txt` a súbory pre Claude. Ak sa stránka presťahuje, napríklad na vlastnú doménu, spustite v tomto priečinku tieto dva príkazy a zmeny uložte do repozitára:
 
@@ -58,7 +61,7 @@ node scripts/llms.mjs
 
 Všetko, čo možno budete chcieť zmeniť, je v súbore [`config.js`](config.js).
 
-- **Ceny sú iba príklady.** Pred prijímaním objednávok si nastavte vlastné. Cena sa skladá zo základnej sumy, gramov filamentu, hodín tlače a počtu farieb. Štandardné, jemné aj živicové detaily majú vlastné sadzby.
+- **Ceny sú iba príklady.** Pred prijímaním objednávok si nastavte vlastné. Cena sa skladá zo základnej sumy, gramov filamentu, hodín tlače a počtu farieb. Štandardné, jemné aj živicové detaily majú vlastné sadzby. Ručné maľovanie sa pripočíta navyše, za hodinu práce a sumou za farby (`hand`).
 - **Objednávky:** ak vyplníte `orderEmail`, návštevníci uvidia tlačidlo „Objednať e-mailom“. Otvorí im poštu s údajmi o mape a s odkazom, ktorý otvorí presne ich mapu. Adresa je potom verejná. Kým je políčko prázdne, návštevníci si môžu súbory stiahnuť alebo skopírovať odkaz.
 - Stránka neprijíma platby.
 
@@ -83,6 +86,18 @@ Všetko, čo možno budete chcieť zmeniť, je v súbore [`config.js`](config.js
 
 Časy sú odhady pre tlačiarne Bambu Lab (A2L pre štandardné, H2S pre jemné detaily a pre najväčšie kusy) s výplňou 10 %. V 34 porovnaniach s programom Bambu Studio sa líšili najviac o 8 %, väčšinou do 5 %, pozri [`test/README.md`](test/README.md) (po anglicky). Iné tlačiarne potrebujú iný čas.
 
+## Ručne maľované
+
+Maľba vzniká presne pre mapu, ktorá je otvorená: program nájde hrebene, priehlbiny, lesy, strechy a steny a kladie jeden ťah za druhým tak, ako by to robil človek, od prvej riedkej vrstvy po posledné svetlo. Každý ťah má farbu, ktorá sa dá kúpiť, štetec, ktorý existuje, a šírku, ktorú ruka zvládne, a ostáva na tom, k čomu patrí.
+
+- **Základ** sa pri väčšine z dvanástich spôsobov tlačí jednou farbou, čo je rýchlejšie a často lacnejšie než tlač vo viacerých farbách. Päť z nich sa dá použiť aj na mapu v jej vlastných farbách a „Svetlo a tieň“ je na ňu vždy.
+- **Postup maľovania** je pre toho, kto drží štetec. Sú v ňom farby, štetce a všetko ostatné, čo treba, ako výtlačok pripraviť a ako mapa vyzerá po každom kroku. Dá sa vytlačiť a má aj mapu zhora ako predlohu.
+- **Vlastný štetec** má štetec, pero, bodky, výplň pre celé strechy, steny alebo lúky a nástroj, ktorý nechá miesto bez farby. Ťahy sú súčasťou mapy, takže sú v jej odkaze, v košíku aj v postupe.
+- **Hodiny a ceny sú odhad.** Čas maľovania sa počíta z dĺžky ťahov, počtu okien a výmen štetca, s rýchlosťami v súbore [`src/core/effort.js`](src/core/effort.js). Skôr než začnete prijímať objednávky, vymaľujte jednu mapu, pozrite sa na hodiny a opravte ich.
+- **Farieb** je 38, z radu Vallejo Model Color, aj s číslami. Názvy a čísla sú od výrobcu. Farby na obrazovke nie sú zmerané: každá je zmiešaná z farieb filamentov na stránke podľa názvu farby, takže skutočná farba vyzerá trochu inak. Poslúžia aj farby iného výrobcu; zoznam je v súbore [`src/core/paints.js`](src/core/paints.js) a po kliknutí na farbu v editore si vyberiete inú.
+
+Čo robí ktorý spôsob, je v súbore [`src/core/kinds.js`](src/core/kinds.js), pri každom pár riadkov.
+
 ## Použitie s Claude
 
 GitHub Pages iba vydáva súbory, preto na ňom nemôže bežať server MCP. Ten je súčasťou tohto priečinka a beží na počítači toho, kto ho používa. Sú tri možnosti. Text na skopírovanie ukáže tlačidlo **Použiť Claude** na stránke.
@@ -90,7 +105,7 @@ GitHub Pages iba vydáva súbory, preto na ňom nemôže bežať server MCP. Ten
 | Kde | Ako |
 | --- | --- |
 | Ľubovoľný chat s Claude, ktorý vie otvárať webové stránky | „Prečítaj si `https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/llms.txt` a vytvor mi 3D mapu: …“ Claude odpovie odkazom, ktorý otvorí hotovú mapu. |
-| Claude Code | `claude mcp add --scope user trailtile -- npx -y https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/mcp/trailtile.tgz` alebo z vlastnej kópie tohto priečinka `claude mcp add --scope user trailtile -- node "CELA/CESTA/K/mcp/server.mjs"` |
+| Claude Code | `claude mcp add --scope user zdolano -- npx -y https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/mcp/trailtile.tgz` alebo z vlastnej kópie tohto priečinka `claude mcp add --scope user zdolano -- node "CELA/CESTA/K/mcp/server.mjs"` |
 | Claude Desktop | Stiahnite si zo stránky rozšírenie (`mcp/trailtile.mcpb`), otvorte ho a zvoľte **Install**. |
 
 So serverom vie Claude čítať súbory s behmi, hľadať miesta a značené trasy, vytvoriť a meniť mapu, pozrieť si jej obrázky a uložiť súbor na tlač. Server potrebuje iba Node.js. Návod pre Claude ([`llms.txt`](llms.txt)) je po anglicky, písať mu však môžete po slovensky.
@@ -176,7 +191,9 @@ Prehliadky sú v súbore [`src/ui/tours.js`](src/ui/tours.js). S ukážkami nie 
 | `scripts` | miestny server, skripty, ktoré vytvárajú `llms.txt`, súbory pre Claude, písma a zoznam slovenských názvov |
 | `test` | testy a súbory s behmi na skúšku |
 
-Po zmene spustite v tomto priečinku `npm test` (asi päť minút, potrebuje internet). Ak ste menili `config.js` alebo slová pre Claude, spustite aj `node scripts/llms.mjs`. Ak na to zabudnete, upozornia vás testy PrintForge. Súbory pre Claude sa balia nanovo pri každom zostavení PrintForge. Pre samotný Trailtile ich tu vytvorí `npm run build`.
+Priečinky, príkazy a uložené nastavenia si zámerne nechávajú pracovný názov `trailtile`: závisia od neho uložené mapy, zdieľané odkazy aj pripojenie k programu Claude.
+
+Po zmene spustite v tomto priečinku `npm test` (asi päť minút, potrebuje internet). Ak ste menili `config.js` alebo slová pre Claude, spustite aj `node scripts/llms.mjs`. Ak na to zabudnete, upozornia vás testy PrintForge. Súbory pre Claude sa balia nanovo pri každom zostavení PrintForge. Pre samotné Zdoláno ich tu vytvorí `npm run build`.
 
 Stránka bola vyskúšaná v prehliadačoch Chrome a Firefox vo Windows, aj vo veľkosti telefónu. V Safari a na skutočných telefónoch s iOS a Androidom ešte skúšaná nebola.
 

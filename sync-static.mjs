@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 
 const root = process.cwd();
 const destination = join(root, 'public');
-const releaseTag = '20261227-release54';
+const releaseTag = '20261230-release55';
 const rootFiles = [
   'index.html',
   '404.html',
@@ -25,7 +25,7 @@ const workspaceFiles = [
   'workspaces/voronoi/index.html',
   'workspaces/trailtile/index.html',
 ];
-// Trailtile keeps its own folder layout, because its modules, workers, fonts,
+// Zdoláno keeps its own folder layout, because its modules, workers, fonts,
 // and pictures find each other by relative addresses. Its tests, scripts, and
 // documents are not published.
 const trailtileFiles = ['style.css', 'config.js', 'llms.txt'];
@@ -123,4 +123,4 @@ await Promise.all([
   copyFile(join(cadKernelSource, 'dist', 'replicad_single.wasm'), join(cadKernelDestination, 'replicad_single.wasm')),
   copyFile(join(cadKernelSource, 'LICENSE'), join(cadKernelDestination, 'LICENSE.txt')),
 ]);
-console.log(`Synced the workspace hub, ${workspaceFiles.length} studios, ${medalFiles.length} medal assets, ${voronoiFiles.length} Voronoi assets, eight quick guides, Trailtile with its two Claude packages, and the lazy OpenCascade kernel to public/.`);
+console.log(`Synced the workspace hub, ${workspaceFiles.length} studios, ${medalFiles.length} medal assets, ${voronoiFiles.length} Voronoi assets, eight quick guides, Zdoláno with its two Claude packages, and the lazy OpenCascade kernel to public/.`);

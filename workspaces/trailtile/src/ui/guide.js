@@ -7,13 +7,14 @@ let styled = null;
 /** Loads the look of the walks and of their window. */
 export const dress = () => styled ||= new Promise(ok => document.head.append(el('link', { rel: 'stylesheet', href: new URL('./tour.css', import.meta.url).href, onload: ok, onerror: ok })));
 /** Which kinds of maps a walk goes on with when one of them is open. null: with any map. */
-export const FITS = { city: ['cityrun'], ultra: ['ultra', 'trail'], building: ['building'], town: ['town', 'village', 'city'], tiles: null, around: null };
+export const FITS = { city: ['cityrun'], ultra: ['ultra', 'trail'], building: ['building'], town: ['town', 'village', 'city'], paint: null, tiles: null, around: null };
 /** What people come for: the walk, its name, what they get, and how many minutes it takes. */
 const WISHES = [
   ['city', tx('A run in the city'), tx('From the file of your watch to a map with houses and landmarks'), 2],
   ['ultra', tx('An ultra in the mountains'), tx('Steep peaks, the official climb, and as big as you like'), 2],
   ['building', tx('One building'), tx('A castle, a church or your own house, to stand on a desk'), 2],
   ['town', tx('A home town, as a present'), tx('With the house marked and a message on the back'), 2],
+  ['paint', tx('Painted by hand'), tx('Twelve ways to paint your map, or take the brush yourself'), 2],
   ['tiles', tx('One picture of several tiles'), tx('As wide as your sofa, joined at the back'), 1],
   ['around', tx('A look around the editor'), tx('The five things that everybody needs'), 1],
 ];
@@ -27,7 +28,7 @@ export const howMade = (app, e) => el('button.link.how', { type: 'button', 'aria
 
 /** What would you like to make? part: the part of the settings that is open. */
 export async function guideBox(app, part = '') {
-  await dress(); if (document.querySelector('dialog.wishes')) return; app.walk?.stop('left'); const edit = document.body.dataset.screen === 'edit', fit = !edit ? '' : part === 'tiles' ? part : Object.keys(FITS).find(k => FITS[k]?.includes(app.state.kind)), go = f => { d.close(); f(); };
+  await dress(); if (document.querySelector('dialog.wishes')) return; app.walk?.stop('left'); const edit = document.body.dataset.screen === 'edit', fit = !edit ? '' : ['paint', 'tiles'].includes(part) ? part : Object.keys(FITS).find(k => FITS[k]?.includes(app.state.kind)), go = f => { d.close(); f(); };
   const card = ([id, title, says, min]) => el('button.wish', { type: 'button', onclick: () => go(() => startWalk(app, id)) }, el('span.wish-pic', el('img', { src: `assets/walks/${id}${comma ? '-comma' : ''}.webp`, alt: '', width: 480, height: 320, decoding: 'async' }), el('i', tx('{n} min', { n: min }))), el('b', title), el('small', edit && (id === fit || !FITS[id]) ? tx('With the map that is open') : says));
   const d = el('dialog.box.wishes', { 'aria-label': tx('What would you like to make?'), onclose: () => d.remove(), onclick: e => { if (e.target === d) d.close(); } }, el('div.box-in',
     el('header', el('h2', tx('What would you like to make?')), el('button.icon', { type: 'button', 'aria-label': tx('Close'), title: tx('Close'), onclick: () => d.close() }, icon('close'))),

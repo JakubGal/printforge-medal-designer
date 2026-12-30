@@ -4,6 +4,7 @@ import { colorsAgo } from './ago.js';
 import { FLAGS, FLAG_ROLES, flagColors } from './flags.js';
 import { lonIn } from './geo.js';
 import { dates } from './route.js';
+import { blankPaint, cleanPaint, onOne, painted, printOf } from './handmade.js';
 import { ROLES, ROLE_IDS, PALETTES, palette, lab, looks, filamentNames, oneColour } from './palettes.js';
 import { FAMILY, apart, need as needOf, never, inOwn } from './spools.js';
 
@@ -75,20 +76,31 @@ export * from './palettes.js';
 /** A palette of one colour, such as a plaster model, gets a resin of that colour, and nothing is glued in that would look the same. */
 const inOne = d => oneColour(palette(d.palette).colors), DYED = { route: ['route'], water: ['water'], green: ['green', 'forest', 'forest2'], names: ['names', 'frame'] };
 export const resinOf = d => d.colors.resin || (inOne(d) ? palette(d.palette).colors.frame : '#b7bcc1');
-/** The coloured parts that are glued into a resin map: what the person chose, else what suits the map. In the mountains the woods would fall apart into many pieces and signs would stand there like boxes, so both stay in the resin. So do the names of a few houses: a resin printer writes them so small that they hide none. */
-export const glued = d => Object.keys(GLUED).filter(k => !(k === 'route' && d.border && !d.route)).filter(k => d.resin.glue[k] ?? (inOne(d) ? DYED[k].some(r => d.colors[r] && d.colors[r] !== resinOf(d)) : k === 'route' || k === 'water' || (d.style === 'city' && !(k === 'names' && (d.area && d.area.width < d.size * 3 || d.names.sign && d.names.sign !== 'slim'))) || (k === 'names' && (d.names.sign ? d.names.sign === 'slim' : d.names.plates))));
+/** The coloured parts that are glued into a resin map: what the person chose, else what suits the map. In the mountains the woods would fall apart into many pieces and signs would stand there like boxes, so both stay in the resin. So do the names of a few houses: a resin printer writes them so small that they hide none. Where somebody paints, only the signs with names are glued in: the paint gives everything else its colour. */
+export const glued = d => Object.keys(GLUED).filter(k => !(k === 'route' && d.border && !d.route)).filter(k => d.resin.glue[k] ?? (onOne(d) ? k === 'names' && (d.names.sign ? d.names.sign === 'slim' : d.names.plates || d.style === 'city' && !(d.area && d.area.width < d.size * 3)) : inOne(d) ? DYED[k].some(r => d.colors[r] && d.colors[r] !== resinOf(d)) : k === 'route' || k === 'water' || (d.style === 'city' && !(k === 'names' && (d.area && d.area.width < d.size * 3 || d.names.sign && d.names.sign !== 'slim'))) || (k === 'names' && (d.names.sign ? d.names.sign === 'slim' : d.names.plates))));
 /** The roles that are printed in the resin itself: all of the map except what is glued in. */
 export const inResin = d => { const g = glued(d); return ['low', 'mid', 'high', 'peak', 'bare', 'stream', 'ground', 'road', 'wall', 'roof', 'flat', 'resin', ...(g.includes('green') ? [] : ['forest', 'forest2', 'green']), ...['route', 'water'].filter(r => !g.includes(r))]; };
 /** In a model of one colour a marked building is the only thing that has another one: terracotta on what is light, ivory on what is dark. */
-const loud = h => light(h) > 0.35 ? '#b15533' : '#f4f0e6';
+const loud = h => light(h) > 0.35 ? '#9b5846' : '#f2f2ec';
+export { PAINTED, PAINTED_IDS, LEVELS, painted, onOne, printOf } from './handmade.js';
+/** A map that is painted by hand can be printed in one colour, with its letters and the thin line of the frame in two more. A flag keeps its own. */
+function underPaint(d) {
+  const near = h => d.only?.length > 1 ? d.only.reduce((b, q) => looks(q, h) < looks(b, h) ? q : b) : h, p = printOf(d), base = near(p.base), own = near(p.text), text = own !== base ? own : d.only?.length > 1 ? [...d.only].sort((a, b) => contrast(b, base) - contrast(a, base))[0] : own;
+  const c = Object.fromEntries(Object.keys(ROLES).filter(r => !(r in FLAG_ROLES)).map(r => [r, base])); c.names = c.label = text; c.accent = near(p.line); for (const r in FLAG_ROLES) if (d.colors[r]) c[r] = d.colors[r]; const all = { ...flagColors(c, lab), ...c }; if (d.only?.length > 1) for (const r of Object.keys(FLAG_ROLES)) if (!d.only.includes(all[r])) all[r] = near(all[r]); return all;
+}
+/** Which of the three colours below the paint a part of the map has: 'base', 'text' or 'line'; '' where every part has its own. */
+export const below = (d, role) => !onOne(d) || role in FLAG_ROLES ? '' : role === 'accent' ? 'line' : ['names', 'label'].includes(role) ? 'text' : 'base';
+/** Gives a part of the map a colour; without one it gets back that of its palette, or of its kind of painting. */
+export function dye(d, role, hex) { const k = below(d, role), to = k ? d.paint.print : d.colors; if (hex) to[k || role] = hex.toLowerCase(); else delete to[k || role]; }
 /** The colour of every role in a design, before any limit on the number of filaments. */
 export const colorsOf = d => {
+  if (onOne(d)) return underPaint(d);
   const from = palette(d.palette), own = { resin: resinOf(d), ...from.colors }, c = { ...own, ...d.colors }, alone = !d.colors.mark && oneColour(c) && !!d.marks?.some(m => m.color && !m.hide), near = (l, h) => l.reduce((b, q) => looks(q, h) < looks(b, h) ? q : b);
   c.mark = d.colors.mark || (alone ? loud(c.frame) : c.route);      // marked buildings look like the run, so they need no filament of their own
   c.bare = d.colors.bare || (from.snow ? c.high : c.peak);
   if (DETAIL[d.detail]?.resin) for (const r of inResin(d)) c[r] = c.resin;
   // a frame in another colour keeps text that can be read on it, unless the text got a colour of its own
-  if (d.colors.frame && !d.colors.label && contrast(c.frame, c.label) < 2.6) c.label = [c.names, own.frame, '#ffffff', '#17181a'].find(v => contrast(c.frame, v) >= 3.2);
+  if (d.colors.frame && !d.colors.label && contrast(c.frame, c.label) < 2.6) c.label = [c.names, own.frame, '#f2f2ec', '#222323'].find(v => contrast(c.frame, v) >= 3.2);
   if (d.only?.length > 1) { const got = inOwn(c, d.only, d.style, Object.keys(d.colors), DETAIL[d.detail]?.resin ? inResin(d) : []); Object.assign(c, got); if (alone) c.mark = near(d.only.filter(h => h !== c.frame), c.mark); else if (!d.colors.mark && got.route) c.mark = c.route; if (!d.only.includes(d.colors.bare)) c.bare = got.high ? from.snow ? c.high : c.peak : c.bare; }
   const all = { ...flagColors(c, lab), ...c }; if (d.only?.length > 1) for (const r of ['mark', ...Object.keys(FLAG_ROLES)]) if (!d.only.includes(all[r])) all[r] = near(d.only, all[r]);
   return all;
@@ -97,7 +109,7 @@ const light = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16
 /** How well text of one colour can be read on another, from 1 to 21. */
 export const contrast = (a, b) => { const p = light(a), q = light(b); return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05); };
 /** For every part of the map: can the names be read on it (1), would the colour of the frame be readable there (2), and do the names stand out well (4)? In a piece of one colour the letters are read by their shadow, and an outline would only blur them. */
-export const readable = colors => oneColour(colors) ? ROLE_IDS.map(() => 5) : ROLE_IDS.map(r => (contrast(colors.names, colors[r]) >= 2.15 ? 1 : 0) + (contrast(colors.frame, colors[r]) >= 3.2 ? 2 : 0) + (contrast(colors.names, colors[r]) >= 2.6 ? 4 : 0));
+export const readable = colors => oneColour(colors) ? ROLE_IDS.map(() => 5) : ROLE_IDS.map(r => (contrast(colors.names, colors[r]) >= 2.5 ? 1 : 0) + (contrast(colors.frame, colors[r]) >= 3.2 ? 2 : 0) + (contrast(colors.names, colors[r]) >= 2.6 ? 4 : 0));
 
 /**
  * Final colours for the roles in use ({role: share of the picture}), at most `max` different filaments.
@@ -154,6 +166,7 @@ export const blank = () => ({
   resin: { glue: {}, gap: 0.15, nozzle: 'standard', printer: 'saturn' },      // only for detail 'resin': which coloured parts are glued in (empty = as it suits the map), the clearance around them in mm, the nozzle they are printed with, the resin printer
   marks: [],                                    // buildings that somebody picked: [{id: 'w123', at: [lon, lat], name, label: its name stands on the map, color: in the colour of marked buildings, roof: only its roof, big: times bigger than real, model: '' = the best that is found | 'none' = from map data | a key of models.js, hide: left out, tour: only its size or model was chosen, so the tourist map gives it colour and name}]
   tour: { on: false, big: 1.6, names: true, color: true, off: [] },      // the tourist map: landmarks stand bigger than they are, off: ids that stay ordinary
+  paint: blankPaint(),                          // painted by hand: how, and what is printed below, see handmade.js
   back: 'nail', message: '', units: 'km', comma: false,          // comma: 26,3 KM and 5. 4. 2026 instead of 26.3 KM and 5 APR 2026
 });
 
@@ -173,7 +186,7 @@ function stepsFrom(list, most) {
 }
 
 /** A list of filaments: every colour once, at least two of them, else there is no limit. */
-const onlyFrom = l => { const q = [...new Set((Array.isArray(l) ? l : []).filter(isHex).map(h => h.toLowerCase()))].slice(0, 24); return q.length > 1 ? q : []; };
+const onlyFrom = l => { const q = [...new Set((Array.isArray(l) ? l : []).filter(isHex).map(h => h.toLowerCase()))].slice(0, 40); return q.length > 1 ? q : []; };
 /** Any object in, a safe and complete design out. Links and files from other people go through this. */
 export function clean(x) {
   const b = blank(); if (!x || typeof x !== 'object') return b;
@@ -199,7 +212,7 @@ export function clean(x) {
     resin: { glue: map(q.glue, 9, (v, k) => k in GLUED ? !!v : undefined), gap: Math.round(clamp(q.gap, 0.03, 0.5, b.resin.gap) * 100) / 100, nozzle: pick(q.nozzle, ['standard', 'fine'], b.resin.nozzle), printer: pick(q.printer, RESIN_PRINTERS, b.resin.printer) },
     marks: (Array.isArray(x.marks) ? x.marks : []).filter(m => Array.isArray(m?.at) && !ids.has(str(m.id, 40)) && ids.add(str(m.id, 40))).slice(0, 40).map(m => ({ id: str(m.id, 40), at: lonLat(m.at), name: str(m.name, 60), label: 'label' in m ? !!m.label : true, color: 'color' in m ? !!m.color : true, big: Math.round(clamp(m.big, 1, 6, 1) * 100) / 100, model: str(m.model, 200), hide: !!m.hide, ...m.roof && { roof: true }, ...m.tour && m.color === false && m.label === false && { tour: true } })),
     tour: { on: !!t.on, big: Math.round(clamp(t.big, 1, 6, b.tour.big) * 100) / 100, names: 'names' in t ? !!t.names : true, color: 'color' in t ? !!t.color : true, off: (Array.isArray(t.off) ? t.off : []).slice(0, 60).map(v => str(v, 40)).filter(Boolean) },
-    back: pick(x.back, ['nail', 'magnets', 'stand', 'plain'], b.back), message: note(x.message, 160, 7), units: pick(x.units, ['km', 'mi'], 'km'), comma: !!x.comma,
+    paint: cleanPaint(x.paint), back: pick(x.back, ['nail', 'magnets', 'stand', 'plain'], b.back), message: note(x.message, 160, 7), units: pick(x.units, ['km', 'mi'], 'km'), comma: !!x.comma,
   };
   if (d.style === 'line' && d.frame.style === 'plate') d.frame.style = 'text';      // a route on its own has no plate with all the text below it
   return d;
@@ -216,5 +229,5 @@ function asItWas(d) {
 }
 export const unpack = s => {
   const u = Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), o = JSON.parse(strFromU8(inflateSync(u, { out: new Uint8Array(1 << 21) }))), b = blank();
-  const d = clean({ ...b, ...o, show: { ...b.show, ...o.show }, names: { ...b.names, ...o.names }, frame: { ...b.frame, ...o.frame }, resin: { ...b.resin, ...o.resin }, tour: { ...b.tour, ...o.tour } }); return o.v > 1 ? d : asItWas(d);
+  const d = clean({ ...b, ...o, show: { ...b.show, ...o.show }, names: { ...b.names, ...o.names }, frame: { ...b.frame, ...o.frame }, resin: { ...b.resin, ...o.resin }, tour: { ...b.tour, ...o.tour }, paint: { ...b.paint, ...o.paint } }); return o.v > 1 ? d : asItWas(d);
 };

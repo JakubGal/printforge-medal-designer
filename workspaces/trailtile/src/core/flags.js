@@ -129,11 +129,11 @@ export const drawFlag = (code, h, m) => FLAGS[code][1](h, m);
 export const flagWidth = (code, h) => drawFlag(code, h, 0.4).w;
 
 // ------------------------------------------------------------------ colours
-/** The colours of flags: how they are called on a print, which filament they are, and what counts as the same colour in a palette: tone in degrees, strength and lightness (OKLab). */
+/** The colours of flags: how they are called on a print, which of our filaments they are, and what counts as the same colour in a palette: tone in degrees, strength and lightness (OKLab). */
 const TINTS = {
-  flagWhite: ['White of the flag', '#ffffff', null, 0, 0.032, 0.925, 1.01], flagBlack: ['Black of the flag', '#17181a', null, 0, 0.035, 0, 0.32],
-  flagRed: ['Red of the flag', '#e63328', [14, 38], 0.15, 1, 0.45, 0.68], flagMaroon: ['Dark red of the flag', '#a82a32', [10, 32], 0.11, 0.19, 0.3, 0.52], flagOrange: ['Orange of the flag', '#ff6a13', [40, 62], 0.15, 1, 0.62, 0.78],
-  flagYellow: ['Yellow of the flag', '#f7c331', [78, 104], 0.125, 1, 0.78, 0.95], flagGreen: ['Green of the flag', '#058c6d', [138, 172], 0.095, 1, 0.42, 0.68], flagBlue: ['Blue of the flag', '#1d50a2', [240, 272], 0.095, 1, 0.28, 0.68], flagSky: ['Light blue of the flag', '#7db1dc', [215, 255], 0.07, 0.15, 0.68, 0.86],
+  flagWhite: ['White of the flag', '#f2f2ec', null, 0, 0.032, 0.925, 1.01], flagBlack: ['Black of the flag', '#222323', null, 0, 0.035, 0, 0.32],
+  flagRed: ['Red of the flag', '#c13634', [14, 38], 0.15, 1, 0.45, 0.68], flagMaroon: ['Dark red of the flag', '#c13634', [10, 32], 0.11, 0.19, 0.3, 0.52], flagOrange: ['Orange of the flag', '#f57339', [40, 62], 0.15, 1, 0.62, 0.78],
+  flagYellow: ['Yellow of the flag', '#ffc01d', [78, 104], 0.125, 1, 0.78, 0.95], flagGreen: ['Green of the flag', '#337f53', [138, 172], 0.095, 1, 0.42, 0.68], flagBlue: ['Blue of the flag', '#194595', [236, 272], 0.095, 1, 0.28, 0.68], flagSky: ['Light blue of the flag', '#7cc3e5', [215, 255], 0.07, 0.15, 0.68, 0.86],
 };
 /** The ink of every colour of a flag, for a small flag on the page. */
 export const FLAG_INK = Object.fromEntries(Object.entries(TINTS).map(([k, v]) => [k[4].toLowerCase() + k.slice(5), v[1]]));

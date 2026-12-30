@@ -30,7 +30,7 @@ for (const [id, goal] of goals) {
 }
 const odd = []; for (const [a, from] of goals) for (const [b, goal] of goals) { const w = go(from, goal); if (!w.done || w.seen.length || w.list.length > MOST) odd.push(`${a} to ${b}: ${w.seen}`); } check('every example can become every other one', !odd.length, few(odd));
 check('nothing is left to do on the example itself', goals.every(([, g]) => !changes(g, g).length && !rest(g, g).length));
-const keys = Object.keys(clean(blank())).flatMap(k => ['names', 'frame'].includes(k) ? Object.keys(blank()[k]).map(q => `${k}.${q}`) : [k]).filter(k => k !== 'v'), known = GROUPS.flatMap(g => [...g.lead, ...g.with]); check('every value of a design belongs to a step', keys.every(k => known.includes(k)), few(keys.filter(k => !known.includes(k))));
+const keys = Object.keys(clean(blank())).flatMap(k => ['names', 'frame', 'paint'].includes(k) ? Object.keys(blank()[k]).map(q => `${k}.${q}`) : [k]).filter(k => k !== 'v'), known = GROUPS.flatMap(g => [...g.lead, ...g.with]); check('every value of a design belongs to a step', keys.every(k => known.includes(k)), few(keys.filter(k => !known.includes(k))));
 
 // ------------------------------------------------------------------ the runs
 for (const [name, r] of Object.entries(RUNS)) {
@@ -50,6 +50,7 @@ const lines = [...tours.matchAll(/'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g)].
 const ids = new Set(), classes = new Set(); for (const s of lines) { for (const m of s.matchAll(/#([a-z][\w-]*)/g)) ids.add(m[1]); for (const m of s.matchAll(/(?<![\w\d])[a-z]*\.([a-z][\w-]*)/g)) classes.add(m[1]); }
 const has = w => new RegExp(`(?<![\\w-])${w}(?![\\w-])`).test(others), lostIds = [...ids].filter(i => !(i.startsWith('part-') ? !i.slice(5) || parts.includes(i.slice(5)) : i.startsWith('way-') ? !i.slice(4) || others.includes(`'${i.slice(4)}'`) : has(i)));
 check(`every control that a walk points at is still there (${ids.size} names)`, ids.size > 15 && !lostIds.length, few(lostIds)); const paths = new Set(known.concat('names', 'frame', 'route')), lost = [...classes].filter(c => !c.startsWith('walk-') && !has(c) && ![...paths].some(p => p.endsWith('.' + c) || p === c)); check(`... and every part of the page (${classes.size} names)`, classes.size > 25 && !lost.length, few(lost));
+check('a switch is found by its own name, not by its place: another one may come before it', !/\.switch\b/.test(tours) && ['trim-field', 'tour-field', 'show-name-field'].every(i => ids.has(i)));
 const DO = tours.slice(tours.indexOf('const DO = {'), tours.indexOf('/** The numbers that this frame can show')), SMALL = tours.slice(tours.indexOf('const SMALL = {'), tours.indexOf('const smallOf')), named = (s, p) => new RegExp(`(^|[\\s{,])'?${p.replace('.', '\\.')}'?: `, 'm').test(s), all = GROUPS.flatMap(g => g.lead);
 check('every change can be shown and done', all.every(p => named(DO, p)), few(all.filter(p => !named(DO, p)))); const along = GROUPS.flatMap(g => g.with).filter(p => !/^(route|comma)$/.test(p) && !named(SMALL, p) && !named(SMALL, p.split('.')[0])); check('... and every small one has a name', !along.length, few(along));
 check('every step of an example has its part of the settings', GROUPS.every(g => parts.includes(g.id)), GROUPS.map(g => g.id).filter(i => !parts.includes(i)).join());

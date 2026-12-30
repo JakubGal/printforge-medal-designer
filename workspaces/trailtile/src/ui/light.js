@@ -1,6 +1,7 @@
 // Soft daylight for the 3D view. One large lamp and the sky shine on the piece from fixed directions, so light and shadow stay in their places while it turns.
 // While it turns, a picture is drawn in one go: tops take their light from a map of all that can be seen from above, walls look around at the heights nearby.
 // As soon as it rests, many slightly moved pictures are added up until shadows and edges are soft and smooth. Then nothing is drawn any more, and the computer stays quiet.
+import { COAT, NOWALL } from './brush.js';
 import * as T from '../../vendor/three.js';
 import { ROLE_IDS } from '../core/design.js';
 
@@ -57,10 +58,16 @@ in float aLong; out float vLong;
 #if LAND
 out vec2 vOwn;
 #endif
+#if HAND
+out vec3 vMine, vMineN;
+#endif
 void main() {
   vec4 w = vec4(position, 1.0);
 #if LAND
   vOwn = position.xy;
+#endif
+#if HAND
+  vMine = position; vMineN = aNor.xyz;
 #endif
 #if LAND == 2
   w.z -= uDrop;
@@ -140,7 +147,7 @@ void main() {
 export const FILM = `vec3 film(vec3 c) { float p = max(c.r, max(c.g, c.b)); if (p > 0.7) { float q = 1.0 - 0.3 * pow(max(0.0, 1.0 - (p - 0.7) / 0.8), 2.6667); c = mix(c * (q / p), vec3(q), smoothstep(1.0, 2.2, p) * 0.5); } return c; }
 vec3 code(vec3 c) { return mix(12.92 * c, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 float grain(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`;
-/** uAll: one colour for everything, and then plain light instead of the colours of a screen, for pictures that are put together later (small.js). */
+/** uAll: one colour for everything, and then plain light instead of the colours of a screen, for pictures that are put together later (small.js). Its last number: 1 this light, also with the gloss of paint, 2 no light but the colours that lie there, 3 the same, with paint on plastic of this one colour. */
 /** Light on plastic. STILL: one spot of the lamp and one direction of the sky, for one of many pictures; otherwise all at once. */
 const LIGHT = `
 uniform vec4 uFall; uniform vec3 uEye, uKey, uKeyC, uEnv[9], uMid, uTable, uMean; uniform mat4 uKeyM; uniform sampler2DShadow uKeyMap; uniform float uKeyTexel, uBelow, uPlate; uniform sampler2D uTop; uniform vec4 uTopAt; ${SEEN}
@@ -217,6 +224,9 @@ float stuff(float kind, vec3 p, vec3 n) {
   o = 1.02 - 0.42 * min(spots, 1.0) * (1.0 - smoothstep(0.35, 0.8, fine)); } return o;
 }`;
 export const SURFACE = `${HEAD} ${LIGHT} ${FILM} ${STUFF}
+#if HAND
+${COAT} in vec3 vMine, vMineN;
+#endif
 #if STILL
 uniform sampler2D uBent; uniform mat4 uBentM; uniform vec2 uBentAt;
 #endif
@@ -253,7 +263,7 @@ ${LOW}
 #endif
 #endif
 #endif
-  base = mix(base, uAll.rgb, uAll.a);
+  base = uAll.a > 2.5 ? uAll.rgb : uAll.a > 1.5 ? base : mix(base, uAll.rgb, uAll.a);
 #else
   if (!gl_FrontFacing) {
     n = -n;
@@ -261,7 +271,7 @@ ${LOW}
     if (uFence.x > 0.5) n = vec3(fence(vAt.xy).xy, 0.0);      // where a house is cut open, its inside looks like the cut
 #endif
   }
-  base = mix(base, uAll.rgb, uAll.a) * (1.0 - 0.45 * vDeep);
+  base = (uAll.a > 2.5 ? uAll.rgb : uAll.a > 1.5 ? base : mix(base, uAll.rgb, uAll.a)) * (1.0 - 0.45 * vDeep);
 #endif
   vec3 shine = vec3(gloss);
 #if LAND
@@ -270,6 +280,16 @@ ${LOW}
   float kind = uKind[int(uRole + 0.5)];
 #endif
   if (kind > 0.5 && uAll.a < 0.5) { if (kind < 1.5) { rough = 0.33; shine *= 2.4 * mix(vec3(1.0), base / max(dot(base, vec3(0.2126, 0.7152, 0.0722)), 0.03), 0.75); } else { base *= stuff(kind, vAt, n); rough = 0.68; shine *= kind < 2.5 ? 0.6 : 0.9; } }
+#if HAND
+  if (uBrushOn > 0.0) { vec3 under = base;
+#if LAND
+    vec3 m = normalize(vN); vec2 to = m.z < 0.5 ? normalize(m.xy + vec2(1e-5, 0.0)) : vec2(0.0); if (m.z >= 0.5 || !off(vOwn + to * 0.9)) coat(vOwn - to * 0.1, base, n, rough, shine);      // the side of a step has the colour of the step, and that of a raised line the colour of the line; the cut edge of the map stays as it was printed
+#else
+    float up = normalize(vMineN).z; vec2 top = up < 0.5 ? vMine.xy - normalize(vMineN.xy + vec2(1e-5, 0.0)) * 0.15 : vMine.xy; if (uWallAt.z <= 0.0 || up > 0.3 && !sill(vMine)) coat(top, base, n, rough, shine); else if (up > -0.3 && !coatWall(vMine, vMineN.xy, base, rough, shine) && !off(vMine.xy * 9.0 - top * 8.0)) coat(top, base, n, rough, shine);
+#endif
+    if (uAll.a > 0.5 && uAll.a < 1.5) base = under;
+  }
+#endif
   ${SPOT}
 #if STILL && (LAND == 0 || LAND == 3)
   vec4 q4 = uBentM * vec4(vAt, 1.0); float slack = 0.08 + 1.5 * fwidth(q4.w); if (uBentAt.x > 0.5) { vec2 a = (q4.xy / q4.w * 0.5 + 0.5) * vec2(textureSize(uBent, 0)) - 0.5, f = fract(a); ivec2 o = ivec2(floor(a)); vec4 s = vec4(0.0); for (int k = 0; k < 4; k++) { ivec2 e = ivec2(k & 1, k >> 1); vec4 b = texelFetch(uBent, o + e, 0); if (dot(b.xyz, n) > 0.45 && abs(q4.w - uBentAt.y - b.w) < slack) s += vec4(b.xyz, 1.0) * (e.x > 0 ? f.x : 1.0 - f.x) * (e.y > 0 ? f.y : 1.0 - f.y); } n = normalize(s.xyz + n * (1.0 - s.w)); }
@@ -278,7 +298,7 @@ ${LOW}
 #if STILL
   ink = vec4(c, 1.0);
 #else
-  ink = vec4(uAll.a > 0.5 ? c : code(film(c)), 1.0);
+  ink = vec4(uAll.a > 1.5 ? sqrt(base) : uAll.a > 0.5 ? c : code(film(c)), 1.0);      // 2: only the colour that lies there, without light
 #endif
 }`;
 /** The dunes, and the route on them. */
@@ -358,7 +378,7 @@ export class Light {
     this.plan = []; for (let a = 0, b = 0; a + b < this.goal[0] + this.goal[1];) this.plan.push(a * this.goal[1] < b * this.goal[0] ? [a++, true] : [b++, false]);
     const m4 = () => new T.Matrix4(); this.U = { uAll: u(new T.Vector4(0, 0, 0, 0)), uKind: u(new Float32Array(ROLE_IDS.length + 1)), uDrop: u(0), uRise: u(1), uDrawn: u(2), uTime: u(0), uWaves: u(new T.Vector4(2, 1, 5, 4.6)), uDune: u(new T.Vector4(2.6, 0.12, 0.2, 9)), uFence: u(new T.Vector4(0, 100, 0, 0)), uLean: u(new T.Vector2(1, 0)), uFences: u(Array.from({ length: 8 }, () => v3())), uYards: u(Array.from({ length: 50 }, () => v3())), uSeen: u(new T.Vector4(0, 0, 0, 0)), uBent: u(null), uBentM: u(m4()), uBentAt: u(new T.Vector2()), uFloor: u(4), uPaint: u(null), uInk: u(null), uPal: u(Array.from({ length: ROLE_IDS.length + 1 }, () => new T.Color('#888'))), uMap: u(new T.Vector4(0, 0, 1, 0)), uSize: u(new T.Vector2(1, 1)), uSlope: u(null), uSlopeAt: u(new T.Vector4(0, 0, 1, 1)),
       uEye: u(v3()), uKey: u(v3(0, 0, 1)), uKeyC: u(v3()), uEnv: u(Array.from({ length: 9 }, () => v3())), uUp: u(v3()), uMean: u(new T.Color('#777')), uPlate: u(4), uFall: u(new T.Vector4(0, 0, 0, 0)), uMid: u(v3(0, 0, 1)), uKeyM: u(m4()), uKeyMap: u(this.key.depthTexture), uKeyTexel: u(0.1), uKeySoft: u(0.002), uBelow: u(0), uSky: u(v3(0, 0, 1)), uSkyC: u(v3()), uSkyM: u(m4()), uSkyMap: u(this.sky.depthTexture), uSkyTexel: u(0.1),
-      uTop: u(this.top.texture), uLit: u(this.lit?.texture || null), uFloorLit: u(this.floor?.texture || null), uTopAt: u(new T.Vector4(0, 0, 1, 1)), uFloorAt: u(new T.Vector4(0, 0, 1, 1)), uLitOn: u(0), uWant: u(new Float32Array(ROLE_IDS.length + 1)), uAsk: u(new T.Vector2()), uWantAt: u(new T.Vector4()), uWantBox: u(new T.Vector4(0, 0, 0, 0)), uSpot: u(null), uSpotAt: u(new T.Vector4(0, 0, 1, 1)), uSpotOn: u(0), uSpotFlat: u(0), uSpotLit: u(0), uSpotPx: u(1), uSpotReach: u(1), uSpotInk: u(new T.Color('#ffcb05')),
+      uTop: u(this.top.texture), uLit: u(this.lit?.texture || null), uFloorLit: u(this.floor?.texture || null), uTopAt: u(new T.Vector4(0, 0, 1, 1)), uFloorAt: u(new T.Vector4(0, 0, 1, 1)), uLitOn: u(0), uWant: u(new Float32Array(ROLE_IDS.length + 1)), uAsk: u(new T.Vector2()), uWantAt: u(new T.Vector4()), uWantBox: u(new T.Vector4(0, 0, 0, 0)), uSpot: u(null), uSpotAt: u(new T.Vector4(0, 0, 1, 1)), uSpotOn: u(0), uSpotFlat: u(0), uSpotLit: u(0), uSpotPx: u(1), uSpotReach: u(1), uSpotInk: u(new T.Color('#ffcb05')), uBrush: u(null), uBrushBody: u(null), uBrushAt: u(new T.Vector4(0, 0, 1, 1)), uBrushOn: u(0), uWallMap: u(NOWALL()), uWallTab: u(null), uWallAt: u(new T.Vector4(0, 0, 0, 0)),
       uTable: u(new T.Color('#dcd8d0')), uWall: u(new T.Color('#e4e1db')), uPlace: u(new T.Vector4(0, 0, 100, 0)), uRoom: u(1), uBackM: u(m4()) };
     this.dark = Object.assign(new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), { matrixAutoUpdate: false, matrixWorldAutoUpdate: false }); this.flat = Object.assign(new T.Scene(), { matrixWorldAutoUpdate: false }); this.quad = new T.Mesh(new T.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.flat.add(this.quad); this.made = new Map();
     this.gather = full(GATHER, { uTop: this.U.uTop, uTopAt: this.U.uTopAt, uFloorAt: this.U.uFloorAt, uKeyMap: u(null), uKeyM: u(m4()), uKey: u(v3()), uKeyTexel: u(0.1), uFlat: u(0), uWeight: u(0) }, PLUS); this.add = full(ADD, { uTex: u(null) }, PLUS); this.over = new T.ShaderMaterial({ ...VEIL, uniforms: { uTex: u(null) } }); const face = u(null), far = u(0); this.bend = full(BEND, { uFace: face, uFar: far, uLens: u(new T.Vector4()), uPx: u(1), uStep: u(1), uRight: u(v3()), uOver: u(v3()), uInto: u(v3()) }); this.afar = full(AFAR, { uFace: face, uFar: far }); this.tiny = target(48, 32, T.UnsignedByteType);
@@ -372,7 +392,7 @@ export class Light {
   }
   /** The programs of one kind of thing: for a picture in one go, for one of many, for shadows, from above, and for the pointer. */
   set(name, vertex, fragment, uniforms = {}, more = {}, defines = {}) {
-    const all = { ...this.U, uRim: u(0), uHold: u(0), uGrow: u(1), uSink: u(0), ...uniforms }, LAMP = (this.look?.size || LOOK.size).toFixed(3), mat = (f, d, m) => new T.ShaderMaterial({ glslVersion: '300 es', uniforms: all, vertexShader: vertex, fragmentShader: f, blending: 0, side: FRONT, ...more, ...m, defines: { LAND: 0, SLOPES: 0, WAVES: 0, ROUTE: 0, CUT: 0, MOVE: 0, CAST: 0, STILL: 0, LAMP, WAYS: this.few ? 6 : 8, STEPS: this.few ? 4 : 6, FURTHER: this.few ? '3.3' : '2.3', POOR: this.rich ? 0 : 1, ...defines, ...d } });
+    const all = { ...this.U, uRim: u(0), uHold: u(0), uGrow: u(1), uSink: u(0), ...uniforms }, LAMP = (this.look?.size || LOOK.size).toFixed(3), mat = (f, d, m) => new T.ShaderMaterial({ glslVersion: '300 es', uniforms: all, vertexShader: vertex, fragmentShader: f, blending: 0, side: FRONT, ...more, ...m, defines: { HAND: 0, LAND: 0, SLOPES: 0, WAVES: 0, ROUTE: 0, CUT: 0, MOVE: 0, CAST: 0, STILL: 0, LAMP, WAYS: this.few ? 6 : 8, STEPS: this.few ? 4 : 6, FURTHER: this.few ? '3.3' : '2.3', POOR: this.rich ? 0 : 1, ...defines, ...d } });
     const s = { all, quick: mat(fragment, { MOVE: 1 }), still: mat(fragment, { STILL: 1 }) }; if (vertex === PLACE) { s.depth = mat(DEPTH, { MOVE: 1, CAST: 1 }, { colorWrite: false, side: BOTH }); s.above = mat(ABOVE, { MOVE: 1, CAST: 1 }, { side: BOTH }); s.pick = mat(PICK, { MOVE: 1 }); } return s;
   }
   /** Has these programs made ahead of time. The graphics driver does it beside everything else, so nothing stops later when a part appears. */

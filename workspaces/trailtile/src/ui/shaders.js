@@ -1,5 +1,6 @@
 // The small programs for the graphics card behind the view "As printed": rounded lines of plastic, resin, the table, and the way from light to a photo.
 import { SPAN } from '../core/strands.js';
+import { COAT } from './brush.js';
 
 const HEAD = 'precision highp float; precision highp int; precision highp usampler2D; precision highp sampler2D;';
 
@@ -24,10 +25,14 @@ void main() {
   uvec4 a = pull(int(modelMatrix[3][0]) + gl_InstanceID); float w = float(a.y & 255u) / 200.0, h = float(a.z >> 16 & 255u) / 200.0, k = uShoulder * h, z = float(a.z & 65535u) / 500.0, t = float(a.w & 65535u) / 65535.0 * 6.2831853 + position.x * float(a.w >> 16) / 65535.0 * 3.14159265; vRnd = float(a.y >> 24) / 255.0; w *= 0.985 + 0.03 * vRnd;
   vec2 e = vec2(cos(t), sin(t)); float x = position.z * (w * 0.5 - k + k * cos(position.y)), y = 0.5 * h * sin(position.y); vAt = vec3(spot(a.x) + e * x, z - 0.5 * h + y); vLat = e; vArc = vec3(1.0, position.y, position.z); vInk = int(a.y >> 16 & 255u); vDir = vec2(-e.y, e.x); gl_Position = uVP * vec4(vAt, 1.0);
 }`;
-/** The solids themselves. Under the lines they are a little smaller and further away, so that they only show in grooves between lines. uFrom: the eye (w = 1) or a direction (w = 0). */
+/** The solids themselves. Under the lines they are a little smaller and further away, so that they only show in grooves between lines; resin (CAST) stays as it is, because its thin ledges would turn inside out. uFrom: the eye (w = 1) or a direction (w = 0). */
 export const SKIN = `${HEAD}
 uniform mat4 uVP; uniform float uSink, uBack, uUp; uniform vec4 uFrom; in vec4 aNor; out vec3 vAt; out vec3 vN; flat out int vInk;
-void main() { vN = normalize(aNor.xyz); vAt = position - vN * uSink; vAt.z += uUp; vInk = int(aNor.w * 127.0 + 0.5); vec3 far = uFrom.w > 0.5 ? normalize(vAt - uFrom.xyz) : uFrom.xyz; gl_Position = uVP * vec4(vAt + far * uBack, 1.0); }`;
+void main() {
+#if CAST
+  float uSink = 0.0, uBack = 0.0;
+#endif
+  vN = normalize(aNor.xyz); vAt = position - vN * uSink; vAt.z += uUp; vInk = int(aNor.w * 127.0 + 0.5); vec3 far = uFrom.w > 0.5 ? normalize(vAt - uFrom.xyz) : uFrom.xyz; gl_Position = uVP * vec4(vAt + far * uBack, 1.0); }`;
 export const DEPTH = `${HEAD} void main() {}`;
 /** The same for the solids while the print is growing: nothing above the layer that is printed now. */
 export const DEPTH_CUT = `${HEAD} uniform float uCut; in vec3 vAt; void main() { if (vAt.z > uCut) discard; }`;
@@ -51,25 +56,45 @@ float seen(sampler2D map, mat4 m, vec4 part, vec3 p, vec3 n, vec3 l, float texel
   float d = textureLod(map, c.xy, 0.0).r; thick = max(0.0, c.z - d); return c.z <= d ? 1.0 : 0.0;
 #endif
 }
-/** One light on plastic: a soft part in the colour of the plastic and a gloss without colour. */
-vec3 plastic(vec3 base, float rough, float gloss, vec3 n, vec3 v, vec3 l) {
+/** One light on plastic: a soft part in the colour of the plastic and a gloss, which has a colour only on metal paint. */
+vec3 plastic(vec3 base, float rough, vec3 gloss, vec3 n, vec3 v, vec3 l) {
   float nl = dot(n, l); if (nl <= 0.0) return vec3(0.0); vec3 h = normalize(v + l); float nv = max(dot(n, v), 1e-3), nh = max(dot(n, h), 0.0), vh = max(dot(v, h), 0.0), a = rough * rough, a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0;
   float D = a2 / (3.14159265 * d * d), k = a * 0.5, G = 1.0 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)) * 0.25, F = 0.04 + 0.96 * pow(1.0 - vh, 5.0); return (base * 0.318309886 * (1.0 - F) + gloss * D * G * F) * nl;
 }
-vec3 lights(vec3 base, float rough, float gloss, vec3 p, vec3 n, vec3 v, vec3 at) {      // at: where the lamp finds this place, p: where shadows fall on it
+vec3 lights(vec3 base, float rough, vec3 gloss, vec3 p, vec3 n, vec3 v, vec3 at) {      // at: where the lamp finds this place, p: where shadows fall on it
   float t; vec3 lamp = uKey * uLamp - at, o; float d2 = dot(lamp, lamp); o = plastic(base, rough, gloss, n, v, lamp / sqrt(d2)) * uKeyC * seen(uKeyMap, uKeyM, vec4(1.0, 1.0, 0.0, 0.0), p, n, uKey, uTexel.x, t) * uLamp * uLamp / d2;
   for (int i = 0; i < LAMPS; i++) { float s = seen(uSkyMap, uSkyM[i], uPart[i], p, n, uSky[i], uTexel.y, t); o += plastic(base, rough, gloss, n, v, uSky[i]) * uSkyC[i] * mix(base * 0.55, vec3(1.0), s); }      // where the sky is hidden, light still comes back from the plastic nearby
   return o + base * uBounce * (0.5 - 0.5 * n.z);
 }
-vec3 lights(vec3 base, float rough, float gloss, vec3 p, vec3 n, vec3 v) { return lights(base, rough, gloss, p, n, v, p); }`;
-export const PLASTIC = `${HEAD} ${LIGHT}
+vec3 lights(vec3 base, float rough, float gloss, vec3 p, vec3 n, vec3 v, vec3 at) { return lights(base, rough, vec3(gloss), p, n, v, at); }
+vec3 lights(vec3 base, float rough, float gloss, vec3 p, vec3 n, vec3 v) { return lights(base, rough, vec3(gloss), p, n, v, p); }`;
+/** What somebody painted on the print. uMine: where the middle of the table lies on the map. */
+const PAINT = `
+#if PAINT
+${COAT} uniform vec2 uMine; uniform float uSink;
+/** The paint on one spot. to: where its side looks to, up: how far it looks upwards (1: straight up), bead: it is a line, and not a solid. */
+void dress(vec3 at, vec2 to, float up, bool bead, inout vec3 base, inout vec3 n, inout float rough, inout vec3 shine) {
+  if (uBrushOn <= 0.0 || up < -0.35) return; vec3 p = at + vec3(uMine, 0.0); vec2 m = normalize(to + vec2(1e-5, 0.0)), in1 = (p.xy - uBrushAt.xy) * uBrushAt.zw; if (min(in1.x, in1.y) < 0.0 || max(in1.x, in1.y) > 1.0) return;
+  if (uWallAt.z > 0.0 && up > 0.3 && !bead && sill(p)) { coatWall(p, m, base, rough, shine); return; }
+  if (uWallAt.z > 0.0 && (bead || up <= 0.3)) {      // the upper side of a line in a wall belongs to the wall, but a roof that ends beside a wall does not
+    int id = wallAt(p, m); if (id < 0 && up <= 0.3) id = beside(p); if (id >= 0) { vec4 A = wall1(id, 0); float d = dot(p.xy - A.xy, vec2(A.w, -A.z)); if (up <= 0.3 || p.z < wall1(id, 1).w - 0.3 && d < 0.01 && d > -0.5) { coatWall(p, m, base, rough, shine); return; } }
+  }
+  if (up < 0.7) { if (off(p.xy + m * 0.2)) return; p.xy -= m * 0.1; }      // the edge of the map stays as it was printed; the side of a step has the colour of the step
+  coat(p.xy, base, n, rough, shine);
+}
+#endif
+`;
+export const PLASTIC = `${HEAD} ${LIGHT} ${PAINT}
 uniform vec3 uInk[32]; uniform float uShoulder, uRough, uGloss;
 flat in int vInk; flat in float vRnd; in vec3 vAt; in vec2 vLat; in vec3 vArc; flat in vec2 vDir; out vec4 ink;
 void main() {
   vec3 v = normalize(uEye - vAt), t = vec3(vDir, 0.0); float c = cos(vArc.y), s = sin(vArc.y); vec2 e = normalize(vec2(c / uShoulder, s * 2.0));
   float crown = vArc.z * 0.09, wave = (noise(vAt * vec3(1.7, 1.7, 9.0) + vRnd * 57.0) - 0.5) * 0.10; vec3 n = normalize(vec3(normalize(vLat) * (sign(vArc.x) * e.x + crown + wave * s + (fract(vRnd * 37.7) - 0.5) * 0.07 * s), e.y)); n = normalize(n + t * (noise(vAt * vec3(5.0, 5.0, 11.0) + vRnd * 91.0) - 0.5) * 0.10);
-  vec3 base = uInk[vInk] * (0.965 + 0.07 * vRnd) * (0.985 + 0.03 * hash(vec3(floor(vAt.z * 25.0), 3.0, 7.0)));
-  ink = vec4(lights(base, uRough, uGloss, vAt, n, v), 1.0);
+  vec3 base = uInk[vInk] * (0.965 + 0.07 * vRnd) * (0.985 + 0.03 * hash(vec3(floor(vAt.z * 25.0), 3.0, 7.0))), gloss = vec3(uGloss); float rough = uRough;
+#if PAINT
+  dress(vAt, normalize(vLat) * (vArc.x < 0.0 ? -1.0 : 1.0), s * s * s, true, base, n, rough, gloss);
+#endif
+  ink = vec4(lights(base, rough, gloss, vAt, n, v, vAt), 1.0);
 }`;
 
 /** Which way the filled lines of a layer run, and how a surface made of lines side by side leans across them. */
@@ -79,10 +104,10 @@ float rank(float z) { return (z - uFirst) / uLayer + 1.0; }      // 0 at the pla
 vec2 across(float layer) { return mod(layer, 2.0) < 0.5 ? vec2(-0.70710678, 0.70710678) : vec2(0.70710678, 0.70710678); }
 float lean(float x) { float q = fract(x) * 2.0 - 1.0; return q * q * q * 0.75; }`;
 /** The print from further away: the solids with the steps and lines of their layers, without a line of its own for each. */
-export const PLAIN = `${HEAD} ${LIGHT} ${LINES}
+export const PLAIN = `${HEAD} ${LIGHT} ${LINES} ${PAINT}
 uniform float uCut, uSteps; in vec3 vAt; in vec3 vN; flat in int vInk; out vec4 ink;
 void main() {
-  if (vAt.z > uCut) discard; vec3 v = normalize(uEye - vAt), g = normalize(cross(dFdx(vAt), dFdy(vAt))); if (dot(g, vN) < 0.0) g = -g; vec3 n = g, base = uInk[vInk]; float dim = 1.0, rough = uRough;
+  if (vAt.z > uCut) discard; vec3 v = normalize(uEye - vAt), g = normalize(cross(dFdx(vAt), dFdy(vAt))); if (dot(g, v) < 0.0) g = -g; vec3 n = g, base = uInk[vInk]; float dim = 1.0, rough = uRough;
   if (uSteps > 0.5) {
     float r = rank(vAt.z), m = length(g.xy), slope = m / max(g.z, 1e-3), px = length(fwidth(vAt)) * 0.6; vec2 down = m > 1e-4 ? g.xy / m : vec2(0.0);
     float step1 = r - 0.5, k = floor(step1), q = step1 - k, tread = uLayer / max(slope, 1e-3), near = q * tread, foot = (1.0 - q) * tread, up = smoothstep(1.1, 2.6, slope), fine = 1.0 - smoothstep(0.25, 0.8, px / uLayer);
@@ -91,7 +116,11 @@ void main() {
     vec3 flat1 = normalize(vec3(a * lean(dot(vAt.xy, a) / uSide) * l, 1.0)), gentle = normalize(mix(flat1, vec3(down, 0.45), edge * step(0.004, m))); dim = 1.0 - 0.38 * exp(-foot / (uLayer * 0.6)) * clear * (1.0 - up) * step(0.004, m);
     n = normalize(mix(mix(g, gentle, m < 0.004 ? 1.0 : clear), mix(g, wall, fine), up)); rough = mix(0.66, uRough, m < 0.004 ? 1.0 : mix(clear, fine, up)); base *= 0.985 + 0.03 * hash(vec3(k, 3.0, 7.0));
   }
-  ink = vec4(lights(base, rough, uGloss, vAt, n, v) * dim, 1.0);
+  vec3 gloss = vec3(uGloss);
+#if PAINT
+  dress(vAt + normalize(vN) * uSink, g.xy, g.z, false, base, n, rough, gloss);
+#endif
+  ink = vec4(lights(base, rough, gloss, vAt, n, v, vAt) * dim, 1.0);
 }`;
 /** The open top of a growing print: walls along the outline, closed layers above the floor and below a top, and between them the thin grid that fills it. uHigh: the finished print from above. */
 export const OPEN = `${HEAD} ${LIGHT} ${LINES}
@@ -113,15 +142,19 @@ void main() {
   ink = vec4(lights(base, uRough, uGloss, vAt, n, v), 1.0);
 }`;
 /** Resin: satin, without lines, but with the fine stairs of its layers; light comes a little way through it. */
-export const RESIN = `${HEAD} ${LIGHT}
+export const RESIN = `${HEAD} ${LIGHT} ${PAINT}
 uniform vec3 uCast, uPaper; uniform float uCut, uStair, uRangeKey; in vec3 vAt; in vec3 vN; flat in int vInk; out vec4 ink;
 void main() {
-  if (vAt.z > uCut) discard; vec3 v = normalize(uEye - vAt), f = normalize(cross(dFdx(vAt), dFdy(vAt))), g = normalize(vN); if (!gl_FrontFacing) { ink = vec4(uCast * uPaper * 0.45, 1.0); return; } if (dot(f, g) < 0.0) f = -f; if (vInk == 0 || dot(f, g) < 0.86) g = f;
+  if (vAt.z > uCut) discard; vec3 v = normalize(uEye - vAt), f = normalize(cross(dFdx(vAt), dFdy(vAt))), g = normalize(vN); if (!gl_FrontFacing) { ink = vec4(uCast * uPaper * 0.45, 1.0); return; } if (dot(f, v) < 0.0) f = -f; if (vInk == 0 || dot(f, g) < 0.86) g = f;
   float m = length(g.xy), slope = m / max(g.z, 1e-3), tread = uStair / max(slope, 1e-3), px = length(fwidth(vAt)) * 0.6, q = fract(vAt.z / uStair); vec3 n = g;
   if (m > 0.003) { float clear = 1.0 - smoothstep(0.25, 0.9, px / max(tread, uStair)), up = smoothstep(1.0, 3.0, slope), x = q * 2.0 - 1.0; vec2 down = g.xy / m; vec3 gentle = normalize(vec3(down * (1.0 - smoothstep(0.0, uStair * 0.8, q * tread)) * 0.9, 1.0)), wall = normalize(vec3(down, g.z / max(m, 1e-3) + x * x * x * 0.35)); n = normalize(mix(g, mix(gentle, wall, up), clear * 0.85)); }
-  n = normalize(n + (vec3(noise(vAt * 9.0), noise(vAt * 9.0 + 40.0), noise(vAt * 9.0 + 80.0)) - 0.5) * 0.035); float t; vec3 o = lights(uCast, 0.42, 0.9, vAt, n, v), lamp = normalize(uKey * uLamp - vAt);
+  n = normalize(n + (vec3(noise(vAt * 9.0), noise(vAt * 9.0 + 40.0), noise(vAt * 9.0 + 80.0)) - 0.5) * 0.035); float t, rough = 0.42; vec3 base = uCast, gloss = vec3(0.9), lamp = normalize(uKey * uLamp - vAt);
+#if PAINT
+  dress(vAt, g.xy, g.z, false, base, n, rough, gloss);
+#endif
+  vec3 o = lights(base, rough, gloss, vAt, n, v, vAt);
   // light that has gone through a thin edge comes out softer and a little warmer
-  seen(uKeyMap, uKeyM, vec4(1.0, 1.0, 0.0, 0.0), vAt, -n * 0.5, uKey, uTexel.x, t); o += uCast * uCast * vec3(1.0, 0.97, 0.92) * uKeyC * 0.318309886 * (0.55 * exp(-t * uRangeKey / 0.7) * max(0.0, 0.45 - dot(n, lamp)) * 0.8); ink = vec4(o, 1.0);
+  seen(uKeyMap, uKeyM, vec4(1.0, 1.0, 0.0, 0.0), vAt, -n * 0.5, uKey, uTexel.x, t); o += base * base * vec3(1.0, 0.97, 0.92) * uKeyC * 0.318309886 * (0.55 * exp(-t * uRangeKey / 0.7) * max(0.0, 0.45 - dot(n, lamp)) * 0.8); ink = vec4(o, 1.0);
 }`;
 
 // ------------------------------------------------------------------ what it lies on
