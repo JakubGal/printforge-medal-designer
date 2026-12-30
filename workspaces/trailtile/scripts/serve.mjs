@@ -53,7 +53,7 @@ export function serve(port = 8321, base = '/', site = process.env.TRAILTILE_SITE
     if (!['GET', 'HEAD'].includes(req.method)) return end(405); if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host || '')) return end(403);
     let path; try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return end(400); }
     if (!path.startsWith(base)) return end(302, '', { Location: base }); path = path.slice(base.length);
-    if (path === 'trailtile.json') return end(200, JSON.stringify({ name: 'Trailtile', maps: true, downloads: !!watch, server: join(root, 'mcp', 'server.mjs') }), { 'Content-Type': TYPES['.json'] });
+    if (path === 'trailtile.json') return end(200, JSON.stringify({ name: 'Zdol\u00e1no', maps: true, downloads: !!watch, server: join(root, 'mcp', 'server.mjs') }), { 'Content-Type': TYPES['.json'] });
     const run = /^new-runs(?:\/([0-9a-f-]{36}))?$/.exec(path); if (run) {
       if ((req.headers['sec-fetch-site'] ?? 'same-origin') !== 'same-origin') return end(403); if (!watch) return end(204);      // no other website may ask
       if (run[1]) { const f = box().file(run[1]), size = f && await stat(f).then(q => q.size, () => 0); if (!size) return end(404); res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': size, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); if (req.method === 'HEAD') return res.end(); pipeline(createReadStream(f), res, () => {}); return; }
@@ -74,7 +74,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const words = process.argv.slice(2), no = words.indexOf('--no-downloads'), at = words.indexOf('--downloads'); let watch = process.env.TRAILTILE_DOWNLOADS || true; if (at >= 0) [, watch] = words.splice(at, 2); if (no >= 0) { words.splice(words.indexOf('--no-downloads'), 1); watch = false; }
   const port = +(words[0] || process.env.PORT || 8321), sk = slovak(new Intl.DateTimeFormat().resolvedOptions().locale);
   try {
-    const s = await serve(port, words[1] || '/', '', watch); console.log(sk ? `Trailtile be\u017e\u00ed na adrese ${s.url}  (zastav\u00edte ho kl\u00e1vesmi Ctrl+C)` : `Trailtile runs at ${s.url}  (press Ctrl+C to stop)`);
+    const s = await serve(port, words[1] || '/', '', watch); console.log(sk ? `Zdol\u00e1no be\u017e\u00ed na adrese ${s.url}  (zastav\u00edte ho kl\u00e1vesmi Ctrl+C)` : `Zdol\u00e1no runs at ${s.url}  (press Ctrl+C to stop)`);
     if (watch && watch !== 'off') console.log(sk ? 'Ke\u010f str\u00e1nka \u010dak\u00e1 na v\u00e1\u0161 beh, sama otvor\u00ed nov\u00fd s\u00fabor z prie\u010dinka so stiahnut\u00fdmi s\u00fabormi. Vypnete to pomocou --no-downloads.' : 'While the page waits for your run, it opens a new run file from your downloads folder by itself. Turn this off with --no-downloads.');
-  } catch (e) { console.error(e.code !== 'EADDRINUSE' ? e.message : sk ? `Port ${port} sa u\u017e pou\u017e\u00edva. Trailtile mo\u017eno u\u017e be\u017e\u00ed: http://localhost:${port}/` : `Port ${port} is already in use. Trailtile may be running already: http://localhost:${port}/`); process.exit(1); }
+  } catch (e) { console.error(e.code !== 'EADDRINUSE' ? e.message : sk ? `Port ${port} sa u\u017e pou\u017e\u00edva. Zdol\u00e1no mo\u017eno u\u017e be\u017e\u00ed: http://localhost:${port}/` : `Port ${port} is already in use. Zdol\u00e1no may be running already: http://localhost:${port}/`); process.exit(1); }
 }

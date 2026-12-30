@@ -1,12 +1,15 @@
 // The basket: maps that somebody keeps, orders or prints together. What a piece consists of, how a whole basket fits into a
 // link, and what the order and the sheet for the printer say. Nothing here needs a page, so Node can test all of it.
 import { deflateSync, inflateSync, strToU8, strFromU8 } from '../../vendor/fflate.js';
-import { clean, pack, colorsOf, detailOf, filamentNames, DETAIL, SHAPES, ROLES } from './design.js';
+import { clean, pack, colorsOf, codeOf, dye, spoolOf, detailOf, filamentNames, DETAIL, SHAPES, ROLES } from './design.js';
 import { layout, forOthers, isBlock } from './layout.js';
 import { wholeOf, layoutsOf } from './tiles.js';
 import { factText } from './route.js';
 import { fileName, slug } from './files.js';
 import { printersFor } from './printers.js';
+import { PAINTED, onOne, paintNote, painted, paintedText } from './handmade.js';
+import { PAINTS } from './paints.js';
+import { workText } from './effort.js';
 import { magnets } from './back.js';
 
 /** So many prints of one map, and so many different maps, are the most. */
@@ -17,7 +20,7 @@ const raw = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), 
 /** A design with everything that a later version of this site may do in another way: what stands at its default, and the colours that its palette has today. */
 const inks = d => colorsOf({ ...d, detail: 'fine' }), whole = x => { const d = clean(x); return { ...d, inks: inks(d) }; };
 /** The same design again. Where the palette has other colours by now, the ones of that day become colours of its own. */
-const again = x => { const d = clean(x), was = x?.inks; let now = was && inks(d); for (const r in was ? ROLES : {}) if (/^#[0-9a-f]{6}$/.test(was[r]) && was[r] !== now[r]) { d.colors[r] = was[r]; now = inks(d); } return d; };
+const again = x => { const d = clean(x), was = x?.inks; let now = was && inks(d); for (const r in was ? ROLES : {}) if (/^#[0-9a-f]{6}$/.test(was[r]) && was[r] !== now[r]) { dye(d, r, was[r]); now = inks(d); } return d; };
 /** A design as a text for the device. */
 export const freeze = d => squeeze(whole(d));
 export const thaw = s => again(unsqueeze(s));
@@ -31,8 +34,8 @@ export const tidy = (s, n = 60) => [...(typeof s === 'string' ? s : '').replace(
 const between = (v, a, b) => { v = typeof v === 'number' || (typeof v === 'string' && v.trim()) ? Number(v) : NaN; return Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null; };
 /** How many prints: always a whole number from 1 to 99. */
 export const times = v => Math.round(between(v, 1, MOST) ?? 1);
-/** What the estimate says about one print: price, hours, grams, millilitres of resin, the filaments in their order, and the most of them in one layer. rate: the price list it was worked out with. */
-export const factsOf = f => { const price = between(f?.price, 0, 1e6), hours = between(f?.hours, 0, 1e5); return price === null || hours === null ? null : { price: Math.ceil(price), hours: Math.round(hours * 1000) / 1000, grams: Math.round(between(f.grams, 0, 1e6) ?? 0), ml: f.ml == null ? null : Math.round(between(f.ml, 0, 1e6) ?? 0), most: between(f.most, 1, 40) ?? undefined, colours: (Array.isArray(f.colours) ? f.colours : []).filter(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)).slice(0, 40), rate: tidy(f.rate, 20) }; };
+/** What the estimate says about one print: price, hours, grams, millilitres of resin, the filaments in their order, and the most of them in one layer; hand: the hours that somebody paints it, which are in the price too. rate: the price list it was worked out with. */
+export const factsOf = f => { const price = between(f?.price, 0, 1e6), hours = between(f?.hours, 0, 1e5); return price === null || hours === null ? null : { price: Math.ceil(price), hours: Math.round(hours * 1000) / 1000, grams: Math.round(between(f.grams, 0, 1e6) ?? 0), ml: f.ml == null ? null : Math.round(between(f.ml, 0, 1e6) ?? 0), most: between(f.most, 1, 40) ?? undefined, ...between(f.hand, 0, 1e4) && { hand: Math.round(between(f.hand, 0, 1e4) * 1000) / 1000 }, colours: (Array.isArray(f.colours) ? f.colours : []).filter(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)).slice(0, 40), rate: tidy(f.rate, 20) }; };
 /**
  * Anything in, a safe piece out, or null when there is no design in it.
  * d: the design (frozen), name: what somebody calls it in the basket ('' = the title of the map), n: how many prints, at and changed: when it was put in and last changed,
@@ -63,11 +66,11 @@ export const ownModels = d => [...new Set((d?.marks || []).filter(m => !m.hide &
 /** The message on the back, line by line. */
 export const backLines = d => d.message.split('\n').map(l => tidy(l, 160)).filter(Boolean);
 /** The whole basket: how many prints, what they cost together, and for how many maps there is no price yet. */
-export const sum = list => { const s = { n: 0, price: 0, hours: 0, open: 0 }; for (const p of list) { s.n += p.n; if (p.facts) { s.price += p.facts.price * p.n; s.hours += p.facts.hours * p.n; } else s.open++; } return s; };
+export const sum = list => { const s = { n: 0, price: 0, hours: 0, hand: 0, open: 0 }; for (const p of list) { s.n += p.n; if (p.facts) { s.price += p.facts.price * p.n; s.hours += p.facts.hours * p.n; s.hand += (p.facts.hand || 0) * p.n; } else s.open++; } return s; };
 
 /** What a card shows until there is a picture: the outline of every tile, the route and their colours. */
 export function sketch(d) {
-  const L = layout(d), c = colorsOf(d), { box, w, n } = wholeOf(d), at = (P, [x, y]) => P.map(p => [p[0] + x, p[1] + y]); return { full: box, tiles: n > 1 ? layoutsOf(d).map(t => ({ outer: at(t.lay.outer, t.at), inner: at(t.lay.inner, t.at) })) : [{ outer: L.outer, inner: L.inner }], line: Math.max(1.4, w * 0.009) * d.routeWidth, route: L.route.map(l => { const n = Math.ceil(l.length / 500); return l.filter((_, i) => i % n === 0 || i === l.length - 1); }), colors: { frame: c.frame, accent: c.accent, land: d.style === 'city' ? c.ground : c.mid, route: c.route } };
+  const L = layout(d), c = colorsOf(d), [land, line] = onOne(d) && PAINTED[d.paint.kind].drawn || [], { box, w, n } = wholeOf(d), at = (P, [x, y]) => P.map(p => [p[0] + x, p[1] + y]); return { full: box, tiles: n > 1 ? layoutsOf(d).map(t => ({ outer: at(t.lay.outer, t.at), inner: at(t.lay.inner, t.at) })) : [{ outer: L.outer, inner: L.inner }], line: Math.max(1.4, w * 0.009) * d.routeWidth, route: L.route.map(l => { const n = Math.ceil(l.length / 500); return l.filter((_, i) => i % n === 0 || i === l.length - 1); }), colors: { frame: c.frame, accent: c.accent, land: land || (d.style === 'city' ? c.ground : c.mid), route: line ? PAINTS[d.paint.swap[line] || line][2] : c.route } };
 }
 
 // ------------------------------------------------------------------ a link that opens the whole basket
@@ -75,17 +78,17 @@ const kept = new Map(), once = (key, f) => { let v = kept.get(key); if (v === un
 /** The design of a piece as others may see it: everything that leaves the device goes through forOthers(), which leaves out what the person hid, such as the start at home. */
 const shown = p => once('d' + p.d, () => { const d = designOf(p); return d && forOthers(d); });
 /** All pieces as one text for a link. */
-export const packBasket = list => '1.' + squeeze({ p: list.map(p => [p, shown(p)]).filter(q => q[1]).map(([p, d]) => [whole(d), p.n, p.name, p.facts && [p.facts.price, p.facts.hours, p.facts.grams, p.facts.ml, p.facts.colours, p.facts.rate, p.facts.most]]) });
+export const packBasket = list => '1.' + squeeze({ p: list.map(p => [p, shown(p)]).filter(q => q[1]).map(([p, d]) => [whole(d), p.n, p.name, p.facts && [p.facts.price, p.facts.hours, p.facts.grams, p.facts.ml, p.facts.colours, p.facts.rate, p.facts.most, p.facts.hand]]) });
 /** The pieces in such a link. A link that was cut off on its way throws an error. */
 export function unpackBasket(text) {
   const [, v, s] = /^(\d+)\.([\w-]+)$/.exec(text) || []; if (v !== '1') throw new SyntaxError('basket'); const { p } = unsqueeze(s, { out: new Uint8Array(Math.min(1 << 24, 65536 + s.length * 400)) }); if (!Array.isArray(p)) throw new SyntaxError('basket');
-  return p.slice(0, KINDS).map(q => { const [d, n, name, f] = Array.isArray(q) ? q : []; return d && typeof d === 'object' ? piece({ d: freeze(again(d)), n, name, facts: Array.isArray(f) && { price: f[0], hours: f[1], grams: f[2], ml: f[3], colours: f[4], rate: f[5], most: f[6] } }) : null; }).filter(Boolean);
+  return p.slice(0, KINDS).map(q => { const [d, n, name, f] = Array.isArray(q) ? q : []; return d && typeof d === 'object' ? piece({ d: freeze(again(d)), n, name, facts: Array.isArray(f) && { price: f[0], hours: f[1], grams: f[2], ml: f[3], colours: f[4], rate: f[5], most: f[6], hand: f[7] } }) : null; }).filter(Boolean);
 }
 /** base: the address of this site without the part after #. */
 export const linksOf = (base, list) => ({ each: list.map(p => { const d = shown(p); return d ? `${base}#d=${once('l' + p.d, () => pack(d))}` : ''; }), all: `${base}#basket=${once(hash(JSON.stringify(list.map(p => [p.d, p.n, p.name, p.facts]))), () => packBasket(list))}` });
 
 // ------------------------------------------------------------------ the order
-const detailText = (d, { tx, number }) => { const what = { standard: tx('Simple'), fine: tx('Fine#quality'), resin: tx('Finest, one colour') }[d.detail]; return DETAIL[d.detail].resin ? tx('Quality: {what} (resin printer, coloured parts with a {n} mm nozzle)', { what, n: number(DETAIL[d.resin.nozzle].nozzle) }) : tx('Quality: {what} ({n} mm nozzle)', { what, n: number(DETAIL[d.detail].nozzle) }); }, coloursOf = (p, { filament }) => filamentNames(p.facts?.colours || []).map(filament);
+const detailText = (d, { tx, number }) => { const what = { standard: tx('Simple'), fine: tx('Fine#quality'), resin: tx('Finest, one colour') }[d.detail]; return DETAIL[d.detail].resin ? tx('Quality: {what} (resin printer, coloured parts with a {n} mm nozzle)', { what, n: number(DETAIL[d.resin.nozzle].nozzle) }) : tx('Quality: {what} ({n} mm nozzle)', { what, n: number(DETAIL[d.detail].nozzle) }); }, coloursOf = (p, { filament }) => { const l = p.facts?.colours || []; return filamentNames(l).map((n, i) => filament(n) + (codeOf(l[i]) && ` (${codeOf(l[i])})`)); };      // with the number of the spool, so that the maker takes the right one
 /** The colour of the resin, where a map is printed in it. The usual grey has no name among the filaments. */
 const resinOf = (d, { tx, filament }) => { const c = colorsOf(d).resin; return !DETAIL[d.detail].resin ? [] : c === colorsOf(clean({})).resin ? [tx('Resin: grey')] : [tx('Resin: {colour}', { colour: filament(filamentNames([c])[0]).toLowerCase() })]; };
 export const piecesText = (n, { tx }) => n === 1 ? tx('1 piece') : tx('{n} pieces', { n });
@@ -93,6 +96,9 @@ const eachTile = (d, words) => { const { tx } = words; return wholeOf(d).n > 1 ?
 export const backText = (d, { tx }) => ({ nail: tx('Slot for a nail'), magnets: tx('Holes for magnets'), stand: tx('Feet for a desk'), plain: tx('Flat') })[d.back];
 /** How long the printer is busy with it. When it is ready is for the maker to say. */
 export const timeText = (hours, { tx }) => { const n = Math.max(1, Math.round(hours)); return hours > 48 ? tx('Printing takes about {n} days', { n: Math.round(hours / 24) }) : n === 1 ? tx('Printing takes about 1 hour') : tx('Printing takes about {n} hours', { n }); };
+/** What is painted on it by hand, and how long that takes; '' where nobody paints. */
+export const paintText = (d, { tx }) => painted(d) ? tx('Painted by hand: {what}', { what: paintedText(d, tx) }) : '';
+export const handText = (hours, words) => hours > 0 ? words.tx('Painting by hand takes about {time}', { time: workText(hours, words) }) : '';
 /** How long the maker usually needs, as config.js says it; nothing when it says nothing. */
 export const readyText = (days, { tx }) => { const n = Math.round(between(days, 0, 999) ?? 0); return !n ? '' : n === 1 ? tx('Usually ready in about 1 day, plus delivery') : tx('Usually ready in about {n} days, plus delivery', { n }); };
 /** The first day by which somebody can need it, as a date field writes it; and such a day in words. */
@@ -109,12 +115,12 @@ export function orderText(list, words, o = {}) {
   const { tx, money } = words, links = o.links === 'none' ? null : linksOf(o.base, list), out = [list.length === 1 ? tx('Please print this map for me:') : tx('Please print these maps for me:')];
   list.forEach((p, i) => {
     const d = designOf(p); out.push('', `${i + 1}. ${titleOf(p, words)}`); if (!d) return; const c = coloursOf(p, words), own = o.own?.[p.id];
-    out.push(tx('Quantity: {n}', { n: p.n }), tx('Size: {size}, {shape}', { size: sizeText(d, words), shape: tx(SHAPES[d.shape].label).toLowerCase() }), ...eachTile(d, words), detailText(d, words), ...resinOf(d, words), tx('Back: {what}', { what: backText(d, words).toLowerCase() }));
+    out.push(tx('Quantity: {n}', { n: p.n }), tx('Size: {size}, {shape}', { size: sizeText(d, words), shape: tx(SHAPES[d.shape].label).toLowerCase() }), ...eachTile(d, words), detailText(d, words), ...resinOf(d, words), ...[paintText(d, words)].filter(Boolean), tx('Back: {what}', { what: backText(d, words).toLowerCase() }));
     const e = shown(p), says = frameText(e), { km } = factText(e), written = backLines(e); if (says.length) out.push(tx('Text on the frame: {text}', { text: says.join(' | ') })); if (written.length) out.push(tx('Text on the back: {text}', { text: written.join(' | ') })); if (km && !says.includes(km)) out.push(tx('Route: {length}', { length: km.toLowerCase() }));
-    if (c.length) out.push(tx('Colours: {list}', { list: c.join(', ') })); if (p.facts) out.push(p.n > 1 ? tx('Price: about {price} each, {all} together', { price: money(p.facts.price), all: money(p.facts.price * p.n) }) : tx('Price: about {price}', { price: money(p.facts.price) }));
+    if (c.length) out.push(onOne(d) ? tx('Printed in: {list}', { list: c.join(', ') }) : tx('Colours: {list}', { list: c.join(', ') })); if (p.facts) out.push(p.n > 1 ? tx('Price: about {price} each, {all} together', { price: money(p.facts.price), all: money(p.facts.price * p.n) }) : tx('Price: about {price}', { price: money(p.facts.price) }));
     if (own?.length) out.push(tx('It contains a 3D model of my own that is not in the link: {files}', { files: own.join(', ') })); if (links && o.links !== 'all') out.push(links.each[i]);
   });
-  const all = sum(list); out.push('', totalText(list, words), ...all.open ? [] : [timeText(all.hours, words)], tx('Delivery is not included. Please tell me the final price, how to pay, how I get it and when it can be ready.'), ''); if (links && (list.length > 1 || o.links === 'all')) out.push(tx('All pieces together, with their print files:'), links.all, '');
+  const all = sum(list); out.push('', totalText(list, words), ...all.open ? [] : [timeText(all.hours, words), handText(all.hand, words)].filter(Boolean), tx('Delivery is not included. Please tell me the final price, how to pay, how I get it and when it can be ready.'), ''); if (links && (list.length > 1 || o.links === 'all')) out.push(tx('All pieces together, with their print files:'), links.all, '');
   const name = tidy(o.name, 100), contact = tidy(o.contact, 200), note = String(o.note || '').split(/\r?\n/).slice(0, 40).map(l => tidy(l, 1000)).join('\n').trim().slice(0, 3000); if (/^\d{4}-\d\d-\d\d$/.test(o.by || '')) out.push(tx('Needed by {day}', { day: words.day(o.by) })); if (name) out.push(tx('Name: {name}', { name })); if (contact) out.push(tx('Contact: {contact}', { contact })); if (note) out.push(tx('Remark: {text}', { text: note })); return out.join('\n').trim().replace(/\p{Surrogate}/gu, '');
 }
 /** The subject of the email. */
@@ -135,14 +141,14 @@ export function orderMail(list, words, o) {
 export const fileOf = (p, i, words) => { const d = designOf(p), f = fileName({ ...d, title: titleOf(p, words) }, '3mf'); return `${String(i + 1).padStart(2, '0')}-${f}`; };
 /** The sheet that lies beside the files: what to print how often, with which nozzle, layers and colours. done: [{file, folder, error}] for every piece; words also has `said`. */
 export function sheet(list, done, words) {
-  const { tx, number, said } = words, out = [list.length === 1 ? tx('HOW TO PRINT THIS MAP') : tx('HOW TO PRINT THESE MAPS'), '', `1. ${tx('Open a file in the program of your printer')}: ${tx('Bambu Studio, OrcaSlicer or PrusaSlicer. If Bambu Studio says it will load only the geometry, click OK; the colours are kept.')}`, `2. ${tx('Give every colour its filament')}. ${tx('The order of the colours is below.')}`, `3. ${tx('It prints lying flat, without supports. Move the small colour tower to a free corner of the plate.')}`];
+  const { tx, number, said, filament } = words, out = [list.length === 1 ? tx('HOW TO PRINT THIS MAP') : tx('HOW TO PRINT THESE MAPS'), '', `1. ${tx('Open a file in the program of your printer')}: ${tx('Bambu Studio, OrcaSlicer or PrusaSlicer. If Bambu Studio says it will load only the geometry, click OK; the colours are kept.')}`, `2. ${tx('Give every colour its filament')}. ${tx('The order of the colours is below.')}`, `3. ${tx('It prints lying flat, without supports. Move the small colour tower to a free corner of the plate.')}`];
   list.forEach((p, i) => {
     const d = designOf(p), t = done[i] || {}, title = titleOf(p, words); out.push('', '', `${i + 1}. ${title}`, '-'.repeat(Math.min(60, [...title].length + 3))); if (!d) return; if (t.error) { out.push(tx('This file could not be made: {why}', { why: t.error })); return; }
-    const D = detailOf(d), n = D.parts || D, c = p.facts?.colours || [], names = coloursOf(p, words), bare = p.facts?.ml > 0 && !Math.round(p.facts.grams); out.push(t.folder ? tx('Folder: {name}', { name: t.folder }) : tx('File: {name}', { name: t.file })); if (p.n > 1) out.push(tx('Print it {n} times', { n: p.n }));
+    const D = detailOf(d), n = D.parts || D, c = p.facts?.colours || [], names = filamentNames(c).map(filament), bare = p.facts?.ml > 0 && !Math.round(p.facts.grams); out.push(t.folder ? tx('Folder: {name}', { name: t.folder }) : tx('File: {name}', { name: t.file })); if (p.n > 1) out.push(tx('Print it {n} times', { n: p.n }));
     out.push(tx('Size: {size}, {shape}', { size: sizeText(d, words), shape: tx(SHAPES[d.shape].label).toLowerCase() }), ...eachTile(d, words), ...(bare ? [] : [tx('Nozzle: {n} mm', { n: number(n.nozzle) }), tx('Layer height: {n} mm', { n: number(n.layer) })]));
     if (D.resin) out.push(...resinOf(d, words), tx('The map itself comes from a resin printer. The guide in the folder explains every step.')); else out.push(...t.folder ? [tx('Every tile has a file of its own. The page in the folder shows how to join them.')] : [], said(printersFor(d, p.facts)));
     if (p.facts) out.push(bare ? tx('For one: about {h} h, {ml} ml of resin', { h: number(Math.max(1, Math.round(p.facts.hours))), ml: number(p.facts.ml) }) : p.facts.ml ? tx('For one: about {h} h, {ml} ml of resin, {g} g of filament', { h: number(Math.max(1, Math.round(p.facts.hours))), ml: number(p.facts.ml), g: number(p.facts.grams) }) : tx('For one: about {h} h, {g} g of filament', { h: number(Math.max(1, Math.round(p.facts.hours))), g: number(p.facts.grams) }));
-    if (c.length) out.push(tx('Colours:'), ...c.map((v, k) => `  ${k + 1}  ${names[k]}  ${v}`)); if (d.back === 'magnets') out.push(tx('Magnets, 10 x 2 mm: {n}', { n: layoutsOf(d).reduce((n, t) => n + magnets(t.lay).length, 0) }));
+    if (painted(d)) out.push(paintNote(d, tx)); if (c.length) out.push(tx('Colours:'), ...c.map((v, k) => `  ${k + 1}  ${names[k]}  ${v}  ${spoolOf(v)}`.trimEnd())); if (d.back === 'magnets') out.push(tx('Magnets, 10 x 2 mm: {n}', { n: layoutsOf(d).reduce((n, t) => n + magnets(t.lay).length, 0) }));
   });
   out.push('', '', tx('Map by OpenMapTiles, data from OpenStreetMap (openstreetmap.org/copyright) and Overture Maps Foundation, heights from Mapterhorn (mapterhorn.com/attribution).'), tx('If you sell the print, put this line on the packaging and on the product page.'), ''); return out.join('\r\n').replace(/\p{Surrogate}/gu, '');
 }

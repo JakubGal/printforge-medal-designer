@@ -122,7 +122,7 @@ function keep(d, old = {}) {
 }
 
 /** The price and the colours of the open map, once it is built. */
-const facts = app => { const e = app.estimate(app.store.d.detail), p = app.plan(); return e?.exact && p ? { ...e, colours: p.groups.map(g => g.color), rate: RATE } : null; };
+const facts = app => { const e = app.estimate(app.store.d.detail), p = app.plan(); return e?.exact && e.paint?.sure !== false && p ? { ...e, hand: e.paint?.hours, colours: p.groups.map(g => g.color), rate: RATE } : null; };
 const waiting = new Map();
 /** Whether the map of this piece is being built right now. */
 export const making = id => waiting.has(id);

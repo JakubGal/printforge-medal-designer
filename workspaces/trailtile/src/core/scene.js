@@ -178,7 +178,7 @@ function shapes(design, lay, area, K, close = null) {
     } else out.route = [];
     // the border of a country is such a line, too; next to a run it is thinner and leaves some air to it
     const edge = frontiers(K, design, lay, area); if (edge) {
-      out.border = edge.rings; if (!lines.length) { out.route = edge.rings; out.routeWidth = edge.width; } else { out.run = out.route; const run = K.section(out.run); out.border = rings(K.section(edge.rings).subtract(run.offset(D.gap * 2, 'Round', 2, 12))); out.route = [...out.run, ...out.border]; }
+      out.border = edge.rings; out.borderWidth = edge.width; if (!lines.length) { out.route = edge.rings; out.routeWidth = edge.width; } else { out.run = out.route; const run = K.section(out.run); out.border = rings(K.section(edge.rings).subtract(run.offset(D.gap * 2, 'Round', 2, 12))); out.route = [...out.run, ...out.border]; }
     }
     return out;
   });

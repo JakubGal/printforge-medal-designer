@@ -6,6 +6,7 @@ import { tx } from './lang.js';
 import { peaks } from '../core/geo.js';
 import { inPicture } from '../core/tiles.js';
 import { Light, PLACE, SURFACE, lightness, settled, target, tone } from './light.js';
+import { Easel, NOWALL } from './brush.js';
 import { CREASE, soft } from './normals.js';
 import { Growth, along } from './grow.js';
 import { Steer } from './steer.js';
@@ -13,7 +14,7 @@ import { Small } from './small.js';
 import { Hover } from './hover.js';
 import { Change, back, forth, heightOn, same } from './change.js';
 
-const still = matchMedia('(prefers-reduced-motion: reduce)'), MARK = ROLE_IDS.indexOf('mark') + 1, GROUPS = ['land', 'route', 'names', 'city', 'frame', 'back', 'resin', 'bed'], ENDS = ['land', 'side', 'route', 'city', 'resin'], OPEN = ['side', 'city', 'resin'], SIDE = GROUPS.length + 1, KINDS = { silk: 1, wood: 2, marble: 3 }, MADE = new Map(FILAMENTS.map(f => [f[1], f[2]])), NEW = ['land', 'names', 'city', 'frame'], PLASTER = Object.fromEntries(ROLE_IDS.map(r => [r, '#ebe5da'])), mix = (a, b, f) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - f) + parseInt(b.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join(''), RIM = { frame: 0.4, names: 0.22, route: 0.28, city: 0.1, resin: 0.1, side: 0.25, bed: 0 }, u = value => ({ value }), ease = f => f * f * (3 - 2 * f);
+const still = matchMedia('(prefers-reduced-motion: reduce)'), MARK = ROLE_IDS.indexOf('mark') + 1, GROUPS = ['land', 'route', 'names', 'city', 'frame', 'back', 'resin', 'bed'], ENDS = ['land', 'side', 'route', 'city', 'resin'], OPEN = ['side', 'city', 'resin'], HANDY = ['land', 'route', 'city', 'resin'], SIDE = GROUPS.length + 1, KINDS = { silk: 1, wood: 2, marble: 3 }, MADE = new Map(FILAMENTS.map(f => [f[1], f[2]])), NEW = ['land', 'names', 'city', 'frame'], PLASTER = Object.fromEntries(ROLE_IDS.map(r => [r, '#ebe5da'])), mix = (a, b, f) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - f) + parseInt(b.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join(''), RIM = { frame: 0.4, names: 0.22, route: 0.28, city: 0.1, resin: 0.1, side: 0.25, bed: 0 }, u = value => ({ value }), ease = f => f * f * (3 - 2 * f);
 const few = () => (navigator.deviceMemory || 8) <= 4 || /Android|iPhone|iPad/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
 /** crease: from which angle on an edge stays sharp; null: the ground, which gets its light from the map of heights. */
 const geometry = (m, crease) => { const s = crease === null ? m : soft(m, crease), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(s.pos, 3)); if (s.nor) g.setAttribute('aNor', new T.BufferAttribute(s.nor, 4, true)); g.setIndex(new T.BufferAttribute(s.tri, 1)); return g; };
@@ -59,6 +60,7 @@ export class Viewer {
     if (this.spin && !this.drag) { const p = this.cam.position.clone().sub(this.ctl.target); p.applyAxisAngle(this.cam.up, dt * 0.11); this.cam.position.copy(p.add(this.ctl.target)); this.dirty = true; }
     if (this.flash) { const f = Math.max(0, Math.min(1, (t - this.flash) / 1000)); this.U.uSpotLit.value = this.warm + 0.6 * (1 - f) ** 2; this.dirty = true; if (f >= 1) this.flash = 0; }
     this.fit(t); this.steer.before(dt); this.ctl.update(); this.steer.after(dt); if (!document.hidden) this.small.step(); if (document.hidden || this.away || !this.size[0]) return;      // away: a page over the whole screen hides the view
+    if (this.easel?.job && t - (this.stroke || 0) > 60 && !this.grow.moving) { this.stroke = t; this.easel.next(); if (this.easel.sheet?.walls !== this.walls) this.wear(this.easel.sheet); light.stop(); this.dirty = true; }
     if (this.shadow) { this.shadow = false; light.change(); this.dirty = true; } if (light.stale && t - (this.made || 0) < (this.growing ? 180 : 0)) light.stale = false, this.shadow = true;      // blocks of a city arrive quickly one after the other
     if (light.stale) this.made = t; const [w, h] = [this.el.width, this.el.height], S = light.still, all = light.goal[2];
     if (this.dirty) { this.dirty = false; this.since = t; light.stop(); if (this.lit) this.aim(); this.glance(); this.plain = light.gathered && !moving && !this.lift && !this.growing && !this.change.veil; this.hover.step(t); this.hover.draw(); this.change.show(); this.on.drawn?.(); this.steer.tell(); this.busy = moving; if (!light.gathered && !this.lift && !moving) { for (let i = 0; i < this.pace && !light.gathered; i++) light.more(); this.busy = true; } return; }
@@ -82,8 +84,8 @@ export class Viewer {
   /** The plastic of one part. shade: below 1 for the floor of cut-in letters: darker, or lighter on dark plastic, so they can be read. cast: 'ground', 'houses', 'trees', 'letters' or 'stand' of a resin map. */
   skin(role, group, { shade = 1, hole = false, built = false, land = 0, cast = '', raw = 0 } = {}) {
     const k = [role, group, shade, built, land, cast, land && !!this.facets, raw].join(' '); if (this.skins.has(k)) return this.skins.get(k); const id = ROLE_IDS.indexOf(role) + 1, water = land === 2;
-    const s = this.light.set(k, PLACE, SURFACE, { uInkOf: u(new T.Color()), uRole: u(id), uBuilt: u(built ? 128 : 0), uGroup: u(GROUPS.indexOf(group) + 1 || SIDE), uSpotFor: u(id === MARK || cast === 'stand' ? 2 : land || built || cast === 'ground' ? 1 : 0), uRough: u(water ? 0.3 : cast ? 0.42 : 0.5), uGloss: u(water ? 1.5 : 1), uRim: u(land === 3 ? 0.15 : land ? 0 : RIM[group === 'frame' || group === 'back' ? role : group] ?? 0.26), uHold: u(['frame', 'back', 'resin'].includes(group) ? 1 : 0), ...(raw ? this.fences[raw - 1] : {}) }, OPEN.includes(group) ? { side: 2 } : {}, { LAND: land, CUT: ENDS.includes(group) ? 1 : 0, SLOPES: land && land < 3 && !this.facets ? 1 : 0, ROUTE: group === 'route' ? 1 : 0 });
-    s.role = role; s.shade = shade; s.hole = hole; this.skins.set(k, s); this.tint(s); return s;
+    const s = this.light.set(k, PLACE, SURFACE, { uInkOf: u(new T.Color()), uRole: u(id), uBuilt: u(built ? 128 : 0), uGroup: u(GROUPS.indexOf(group) + 1 || SIDE), uSpotFor: u(id === MARK || cast === 'stand' ? 2 : land || built || cast === 'ground' ? 1 : 0), uRough: u(water ? 0.3 : cast ? 0.42 : 0.5), uGloss: u(water ? 1.5 : 1), uRim: u(land === 3 ? 0.15 : land ? 0 : RIM[group === 'frame' || group === 'back' ? role : group] ?? 0.26), uHold: u(['frame', 'back', 'resin'].includes(group) ? 1 : 0), ...(raw ? this.fences[raw - 1] : {}) }, OPEN.includes(group) ? { side: 2 } : {}, { LAND: land, CUT: ENDS.includes(group) ? 1 : 0, SLOPES: land && land < 3 && !this.facets ? 1 : 0, ROUTE: group === 'route' ? 1 : 0, HAND: this.hand && HANDY.includes(group) ? 1 : 0 });
+    s.handy = HANDY.includes(group); s.role = role; s.shade = shade; s.hole = hole; this.skins.set(k, s); this.tint(s); return s;
   }
   tint(s) { const c = s.all.uInkOf.value.set(this.colors?.[s.role] || '#888888'); if (s.role === 'bed') { if (this.grow.pale) c.copy(this.grow.pale); return; } if (s.shade !== 1) { if (!s.hole && c.r + c.g + c.b < 0.42) c.lerp(new T.Color('#ffffff'), (1 - s.shade) * 0.55); else c.multiplyScalar(s.shade * s.shade); } }
   put(geo, sets) { const o = new T.Mesh(geo, sets.quick); o.sets = sets; o.onBeforeRender = rising; return o; }
@@ -129,7 +131,7 @@ export class Viewer {
   get town() { const s = this.land?.share; return !!s && !s.low && !s.mid; }
   /** Of several tiles v.paint and v.grid are one picture of all that are there, v.with. v.all: a first look at these tiles, painted and with rough heights, before each of them is made. */
   setLand(v, tile) {
-    if (this.change.hold('land', v, tile)) return; const own = v.all || [{ ...v, id: tile }], many = !!v.all || tile !== undefined, old = !this.lent && this.land, town = this.town, has = new Set(this.g.land.children.map(o => o.userData.tile)), raw = this.growing; if (old) { if (!this.grow.rising) this.change.fade(); for (const q of own) this.change.stand(v, q.id); }      // while it still rises, nobody sees that another one goes on
+    if (this.change.hold('land', v, tile)) return; const own = v.all || [{ ...v, id: tile }], many = !!v.all || tile !== undefined, old = !this.lent && this.land, town = this.town, has = new Set(this.g.land.children.map(o => o.userData.tile)), raw = this.growing; if (old && this.paint && !same(this.paint.lay, this.lay)) this.strip(); if (old) { if (!this.grow.rising) this.change.fade(); for (const q of own) this.change.stand(v, q.id); }      // while it still rises, nobody sees that another one goes on
     if (many) { this.only(v.with); this.change.part(v.all); for (const { id } of own) { this.fill('resin', [], id); if (!has.has(id) || v.all && !this.housesOf(id).length) this.young.add(id); } } else this.whole(false); this.land = v;
     if (old && (town !== this.town || raw && !many)) { this.growing = false; this.later = null; this.first.add('city'); this.fill('city', []); this.room([]); } else if (many && own.some(q => q.id === raw)) { this.growing = false; this.fill('city', [], raw); }      // houses of a map that nobody waits for any more
     const { paint } = v, U = this.U, G = v.grid;
@@ -191,6 +193,40 @@ export class Viewer {
   /** colors: the colour of every part. kinds: what they are made of, 'silk', 'wood' or 'marble'; without it the list of filaments tells. */
   setColors(colors, kinds = {}) {
     const { uTable: { value: a }, uWall: { value: b }, uKind } = this.U, was = [a.clone(), b.clone()]; ROLE_IDS.forEach((r, i) => { uKind.value[i + 1] = KINDS[kinds[r] ?? MADE.get(colors[r]?.toLowerCase())] || 0; }); this.colors = colors; if (colors !== PLASTER) { this.mood(); if (this.plaster && !still.matches) this.dye = { was, to: [a.clone(), b.clone()] }; this.plaster = false; } if (this.dye) this.soak(); else this.ink();
+  }
+
+  // ---------------------------------------------------------------- paint
+  /** Whether paint lies on the plastic that is shown right now. */
+  get worn() { return this.U.uBrushOn.value > 0; }
+  /**
+   * Has the map painted by hand. plan: what Atelier.paint() in core/atelier.js made, null: nobody paints. own: strokes of somebody's own brush, see ownStrokes().
+   * upto: only its first layers. slowly: one layer after the other, so that one sees how it comes about.
+   */
+  setPaint(plan, own = [], { upto, slowly = false } = {}) {
+    const q = this.paint = plan ? { plan, own, lay: this.lay } : null; if (!q) { if (this.worn) { this.change.fade(); this.wear(null); this.easel?.free(); } return Promise.resolve(); }
+    return this.prime().then(() => { if (this.paint !== q) return; const E = this.easel; if (slowly && !still.matches && !this.away) { this.wear(E.begin(plan, own, upto, true)); return; } this.change.fade(); this.wear(E.paint(plan, own, upto)); });
+  }
+  /** All of the paint at once: a picture must not show a map that is half painted. */
+  dry() { const E = this.easel; if (!this.paint || !E?.job) return; while (E.next()) ; if (E.sheet.walls !== this.walls) this.wear(E.sheet); }
+  /** The bare print again: another painting is on its way, or this one belongs to another map. */
+  strip() { if (!this.paint) return; this.paint = null; this.easel?.end(); this.change.fade(); this.U.uBrushOn.value = 0; this.light.stop(); this.draw(); }
+  /** The programs that show paint are made beside everything else, and only once somebody paints. */
+  async prime() {
+    const { r, light } = this, list = [...this.skins.values()].filter(s => s.handy && !s.primed); if (!list.length) return this.priming; for (const s of list) s.primed = true;
+    const bare = new T.BufferGeometry(), to = target(4, 4, T.UnsignedByteType, { count: 2 }), all = [], twins = [], make = (box, at) => { r.setRenderTarget(at); all.push(r.compileAsync(box, light.dark)); r.setRenderTarget(null); }; bare.setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3));
+    for (const which of ['quick', 'still']) { const box = new T.Scene(); for (const s of list) { const m = s[which], t = new T.ShaderMaterial({ glslVersion: m.glslVersion, uniforms: m.uniforms, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, blending: m.blending, side: m.side, defines: { ...m.defines, HAND: 1 } }); twins.push(t); box.add(new T.Mesh(bare, t)); } make(box, which === 'quick' ? null : light.key); }
+    if (!this.easel) make((this.easel = new Easel(r, this.few ? 2048 : 3072)).programs(), to); const was = this.priming; await (this.priming = Promise.race([Promise.all([was, ...all]), new Promise(ok => setTimeout(ok, 9000))]).catch(e => { console.error(e); })); to.dispose(); setTimeout(() => { for (const t of twins) t.dispose(); }, 4000);
+  }
+  /** Which programs are used: with paint, or the quicker ones without. */
+  hands(on) { this.hand = on; for (const s of this.skins.values()) if (s.handy) for (const m of [s.quick, s.still]) if (m.defines.HAND !== on) { m.defines.HAND = on; m.needsUpdate = true; } }
+  /** p: what an Easel gives, or null. */
+  wear(p) {
+    this.walls = p?.walls; const U = this.U, on = p || this.always ? 1 : 0; if (on !== (this.hand || 0)) this.hands(on); U.uBrushOn.value = p ? 1 : 0; U.uBrush.value = p?.colour || null; U.uBrushBody.value = p?.body || null; U.uWallMap.value = p?.walls?.map || NOWALL(); U.uWallTab.value = p?.walls?.tab || null; if (p) U.uBrushAt.value.copy(p.at); if (p?.walls) U.uWallAt.value.copy(p.walls.at); else U.uWallAt.value.set(0, 0, 0, 0); this.light.stop(); this.draw();
+  }
+  /** Draws what `f` draws with other paint than what lies on the map, and gives back what f gives. From then on the programs with paint stay in use, because changing them back and forth takes longer. */
+  dressed(p, f) {
+    const U = this.U, was = ['uBrushOn', 'uBrush', 'uBrushBody', 'uWallMap', 'uWallTab'].map(k => [U[k], U[k].value]), at = [U.uBrushAt, U.uWallAt].map(q => [q, q.value.clone()]); this.always = true; if (!this.hand) this.hands(1);
+    U.uBrush.value = p.colour; U.uBrushBody.value = p.body; U.uBrushAt.value.copy(p.at); U.uWallMap.value = p.walls?.map || NOWALL(); U.uWallTab.value = p.walls?.tab || null; if (p.walls) U.uWallAt.value.copy(p.walls.at); else U.uWallAt.value.set(0, 0, 0, 0); try { return f(); } finally { for (const [q, w] of was) q.value = w; for (const [q, w] of at) q.value.copy(w); }
   }
   ink() { ROLE_IDS.forEach((r, i) => this.U.uPal.value[i + 1].set(this.colors[r])); this.grow.tint(); for (const s of this.skins.values()) this.tint(s); this.printInk(); this.draw(); }
   /** A plate in plaster takes its colours on, and so does what surrounds it. */
@@ -291,6 +327,17 @@ export class Viewer {
     const b = this.el.getBoundingClientRect(), pr = this.r.getPixelRatio(), n = far * 2 + 1, px = new Uint8Array(n * n * 4), { cam, light, r } = this, X = Math.floor((e.clientX - b.left) * pr) - far, Y = Math.floor((e.clientY - b.top) * pr) - far, was = cam.aspect; this.eyes ||= new Map(); if (!this.eyes.has(n)) this.eyes.set(n, target(n, n, T.UnsignedByteType, { depthBuffer: true }));
     const t = this.eyes.get(n); cam.setViewOffset(this.el.width, this.el.height, X + this.shift[0] * pr, Y + this.shift[1] * pr, n, n); light.clear(t); light.draw('pick', cam, t); r.readRenderTargetPixels(t, 0, 0, n, n, px); r.setRenderTarget(null); cam.aspect = was; this.slide(this.shift); cam.updateProjectionMatrix(); return { n, px, ray: (x, y) => this.ray({ clientX: b.left + (X + x + 0.5) / pr, clientY: b.top + (Y + n - 0.5 - y) / pr }) };
   }
+  /** For a hand that paints: the whole view with numbers instead of colours, as it is now. Gives a function: event of a pointer → { p: [x, y, z] in mm, role, wall: whether it is upright } or null where no paint can go. */
+  scan() {
+    const { r, light, cam } = this, [w, h] = this.size, k = Math.min(1, 1100 / Math.max(w, h)), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k)), b = this.el.getBoundingClientRect(); let t = this.sheet; if (!t || t.width !== W || t.height !== H) { t?.dispose(); t = this.sheet = target(W, H, T.UnsignedByteType, { depthBuffer: true }); }
+    const px = new Uint8Array(W * H * 4); cam.updateMatrixWorld(); light.clear(t); light.draw('pick', cam, t); r.readRenderTargetPixels(t, 0, 0, W, H, px); r.setRenderTarget(null);
+    const at = (X, Y) => { const i = Math.floor((X - b.left) / b.width * W), j = H - 1 - Math.floor((Y - b.top) / b.height * H); if (i < 0 || j < 0 || i >= W || j >= H) return null; const o = (j * W + i) * 4; if (px[o + 3] <= 240 || !px[o] || !HANDY.includes(['side', ...GROUPS][(255 - px[o + 3]) % SIDE])) return null; const p = this.onPlane(this.ray({ clientX: X, clientY: Y }), (px[o + 1] & 127) + px[o + 2] / 255); return p && { p: [...p, (px[o + 1] & 127) + px[o + 2] / 255], role: ROLE_IDS[px[o] - 1], n: px[o] }; };
+    return e => { const c = at(e.clientX, e.clientY); if (!c) return null; const d = 1.5 / k, side = s => at(e.clientX + s * d, e.clientY), up = s => at(e.clientX, e.clientY + s * d), a = side(1) || side(-1), f = up(1) || up(-1); if (a && f) { const u = a.p.map((v, i) => v - c.p[i]), v = f.p.map((q, i) => q - c.p[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; c.wall = ['wall', 'roof', 'mark'].includes(c.role) && Math.abs(n[2]) < 0.4 * Math.hypot(...n); } return c; };
+  }
+  /** How many pixels of the page a mm takes at a place. */
+  scaleAt(p) { const v = new T.Vector3(...p).applyMatrix4(this.cam.matrixWorldInverse); return this.size[1] / (2 * Math.tan(this.cam.fov * Math.PI / 360) * Math.max(1, -v.z)); }
+  /** Somebody takes a brush, { down, move, up, out }, or puts it away (null). With it the left button and one finger paint; the right button and two fingers turn the piece. */
+  handOver(brush) { const c = this.ctl; this.brush = brush; this.hover.off(); this.nose = null; this.over = false; this.release(); this.el.title = ''; this.el.style.cursor = brush ? 'none' : ''; c.mouseButtons.LEFT = brush ? -1 : 0; c.mouseButtons.RIGHT = brush ? 0 : 2; c.touches.ONE = brush ? -1 : 0; c.touches.TWO = brush ? 3 : 2; if (!brush) { this.sheet?.dispose(); this.sheet = null; } }
   /** The part of the map under the pointer: {role, house, group: which of the groups it stands in, at: [x, y, z] in mm, dir: where the look goes from there}, or null. */
   hitAt(e, far = Math.round((e.pointerType === 'touch' ? 12 : 7) * this.r.getPixelRatio())) {
     const { n, px, ray } = this.peek(e, far), o = (x, y) => (y * n + x) * 4, at = (x, y) => px[o(x, y) + 3] > 240 ? px[o(x, y)] : 0, house = (x, y) => px[o(x, y) + 1] > 127, group = (x, y) => ['side', ...GROUPS][(255 - px[o(x, y) + 3]) % SIDE], votes = new Map(), near = Math.min(4, far);
@@ -316,38 +363,40 @@ export class Viewer {
   pointer() {
     const el = this.el; let down = null;
     el.addEventListener('pointerdown', e => {
-      this.hover.off(); if (e.button) return; if (!e.isPrimary) { down = null; this.moved = true; this.release(); return; }      // a second finger wants to zoom, whatever the first one lies on
+      if (this.brush) { this.brush.down(e); return; } this.hover.off(); if (e.button) return; if (!e.isPrimary) { down = null; this.moved = true; this.release(); return; }      // a second finger wants to zoom, whatever the first one lies on
       const touch = e.pointerType === 'touch', n = this.on.place ? null : this.nameAt(e, touch ? 3 : 1); down = { x: e.clientX, y: e.clientY, t: performance.now() };
       if (n && this.on.moveName) { if (touch) this.ctl.enableRotate = false; else { this.ctl.enabled = false; e.stopImmediatePropagation(); } el.setPointerCapture(e.pointerId); this.drag = { ...n, dx: 0, dy: 0, group: this.nameGroups.get(n.it.id) }; el.style.cursor = 'grabbing'; }
     }, true);
     el.addEventListener('pointermove', e => {
-      if (this.drag) { const p = this.onPlane(this.ray(e), this.drag.it.z); if (p) { const d = this.drag; d.dx = p[0] - d.p[0]; d.dy = p[1] - d.p[1]; for (const o of d.group.children) if (!o.userData.mark) o.position.set(d.dx, d.dy, 0.4); this.shadow = true; this.draw(); } return; }
+      if (this.brush) { this.brush.move(e); return; } if (this.drag) { const p = this.onPlane(this.ray(e), this.drag.it.z); if (p) { const d = this.drag; d.dx = p[0] - d.p[0]; d.dy = p[1] - d.p[1]; for (const o of d.group.children) if (!o.userData.mark) o.position.set(d.dx, d.dy, 0.4); this.shadow = true; this.draw(); } return; }
       if (e.pointerType === 'touch' || e.buttons) { this.moved = true; return; } const n = this.on.place ? null : this.nameAt(e), t = n || this.on.place ? null : this.textAt(e); if (!this.on.place && this.on.canPick?.()) this.sniff(e); else { this.nose = null; this.over = false; this.hover.set(null); }
       el.style.cursor = n ? 'grab' : t ? 'text' : this.on.place ? 'crosshair' : this.over ? 'pointer' : ''; el.title = n ? tx('Drag to move this name') : t ? t.slot === 'flag' ? tx('Click to change the flag') : tx('Click to change this text') : '';
     });
-    el.addEventListener('pointerleave', () => { this.nose = null; this.over = false; this.hover.set(null); this.on.hover?.(null); });
+    el.addEventListener('pointerleave', e => { if (this.brush) { this.brush.out(e); return; } this.nose = null; this.over = false; this.hover.set(null); this.on.hover?.(null); });
     const up = e => {
-      if (this.drag) { const d = this.drag; this.drag = null; this.ctl.enabled = this.ctl.enableRotate = true; el.style.cursor = ''; if (Math.hypot(d.dx, d.dy) > 0.4) this.on.moveName(d.it, d.dx, d.dy); else this.on.pickName?.(d.it); down = null; return; }
+      if (this.brush) { this.brush.up(e); return; } if (this.drag) { const d = this.drag; this.drag = null; this.ctl.enabled = this.ctl.enableRotate = true; el.style.cursor = ''; if (Math.hypot(d.dx, d.dy) > 0.4) this.on.moveName(d.it, d.dx, d.dy); else this.on.pickName?.(d.it); down = null; return; }
       if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600) { if (down) this.moved = true; down = null; return; } down = null;
       if (this.cam.position.z < 0) return this.on.pickBack?.(); if (this.on.place) { const p = this.ground(this.ray(e)); if (p) this.on.place(p); return; } const t = this.textAt(e); if (t) return this.on.pickText?.(t); const h = this.hitAt(e); if (h && !(this.on.canPick?.() && this.on.pickPlace?.(h, e))) this.on.pickRole?.(h.role, e);
     };
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { this.release(); down = null; });
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', e => { if (this.brush) this.brush.up(e, true); this.release(); down = null; });
     el.addEventListener('keydown', e => { const k = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, -0.08], ArrowDown: [0, 0.08], '+': [0, 0, 0.88], '=': [0, 0, 0.88], '-': [0, 0, 1.14] }[e.key]; if (!k) return; e.preventDefault(); this.hold(); const s = new T.Spherical(), q = new T.Quaternion().setFromUnitVectors(this.cam.up, new T.Vector3(0, 1, 0)), v = this.cam.position.clone().sub(this.ctl.target).applyQuaternion(q); s.setFromVector3(v); s.theta += k[0]; const under = s.phi > Math.PI / 2 ? Math.PI - 1.52 : 0; s.phi = Math.max(under + 0.02, Math.min(under + 1.5, s.phi + k[1])); s.radius *= k[2] || 1; v.setFromSpherical(s).applyQuaternion(q.invert()); this.cam.position.copy(this.ctl.target).add(v); this.moved = true; this.draw(); });
   }
   /** A picture of one spot, also of a model that is not on the screen. */
   spot(at, near, w, h, parts, type = 'image/webp') { const draw = () => this.picture(w, h, 'close', type, at, near); return parts ? this.lend(parts, draw) : draw(); }
   /** Puts in the parts of a model that is not on the screen, for what `draw` draws at once, and takes them out again. */
   lend(parts, draw) {
-    const U = this.U, own = ['g', 'items', 'texts', 'nameGroups', 'land', 'lay', 'shown', 'growing', 'inkjet', 'first', 'later', 'apart', 'lift', 'crests', 'tops', 'tall', 'key', 'byHand', 'raised', 'anim', 'lent', 'young'], seen = Object.values(this.g).map(g => g.visible), was = own.map(k => this[k]), vals = ['uFloor', 'uPlate', 'uDrop', 'uPaint', 'uInk', 'uRise', 'uDrawn', 'uSize', 'uSlope', 'uFence', 'uLean'].map(k => [U[k], U[k].value]), map = U.uMap.value.clone(), at = U.uSlopeAt.value.clone(); U.uFence.value = new T.Vector4(0, 100, 0, 0); U.uLean.value = new T.Vector2(1, 0);
+    const U = this.U, own = ['g', 'items', 'texts', 'nameGroups', 'land', 'lay', 'shown', 'growing', 'inkjet', 'first', 'later', 'apart', 'lift', 'crests', 'tops', 'tall', 'key', 'byHand', 'raised', 'anim', 'lent', 'young', 'paint'], seen = Object.values(this.g).map(g => g.visible), was = own.map(k => this[k]), vals = ['uFloor', 'uPlate', 'uDrop', 'uPaint', 'uInk', 'uRise', 'uDrawn', 'uSize', 'uSlope', 'uFence', 'uLean', 'uBrushOn', 'uBrush', 'uBrushBody', 'uWallMap', 'uWallTab'].map(k => [U[k], U[k].value]), hand = !!this.hand, coat = [U.uBrushAt, U.uWallAt].map(q => q.value.clone()), map = U.uMap.value.clone(), at = U.uSlopeAt.value.clone(); U.uFence.value = new T.Vector4(0, 100, 0, 0); U.uLean.value = new T.Vector2(1, 0);
     for (const k in this.g) this.g[k].visible = false; this.g = Object.fromEntries(Object.keys(was[0]).map(k => { const g = new T.Group(); this.scene.add(g); return [k, g]; })); this.nameGroups = new Map(); this.inkjet = null; this.shown = this.byHand = this.lent = true; this.first = new Set(); this.young = new Set(); this.apart = 0; this.growing = false; this.lift = this.later = this.crests = null; U.uRise.value = 1; U.uDrawn.value = 2; U.uPaint.value = U.uSlope.value = null;
-    try { this.lay = parts.layout; U.uFloor.value = parts.layout.levels.rim || 0.01; U.uPlate.value = parts.layout.levels.rim || 2.5; this.setLand(parts.land); this.setRoute(parts.route); this.setNames(parts.names); this.setCity(parts.buildings); this.setFrame(parts.frame); this.setBack(parts.back); if (parts.resin) this.setResin(parts.resin); this.reach(); this.mood(); return draw(); }      // drawn at once; only packing the file takes longer
+    try { this.lay = parts.layout; U.uFloor.value = parts.layout.levels.rim || 0.01; U.uPlate.value = parts.layout.levels.rim || 2.5; this.setLand(parts.land); this.setRoute(parts.route); this.setNames(parts.names); this.setCity(parts.buildings); this.setFrame(parts.frame); this.setBack(parts.back); if (parts.resin) this.setResin(parts.resin); this.reach(); this.mood(); this.wear(parts.paint ? (this.spare ||= new Easel(this.r, 2048)).paint(parts.paint, parts.own) : null); return draw(); }      // drawn at once; only packing the file takes longer
     finally {
       for (const g of Object.values(this.g)) { g.traverse(o => o.geometry?.dispose()); this.scene.remove(g); } this.inkjet?.target.dispose(); U.uPaint.value?.dispose(); U.uSlope.value?.dispose();
-      own.forEach((k, i) => { this[k] = was[i]; }); for (const [q, v] of vals) q.value = v; U.uMap.value.copy(map); U.uSlopeAt.value.copy(at); Object.values(this.g).forEach((g, i) => { g.visible = seen[i]; }); this.printInk(); this.sized = null; this.reach(); this.mood(); this.draw();
+      own.forEach((k, i) => { this[k] = was[i]; }); for (const [q, v] of vals) q.value = v; U.uMap.value.copy(map); U.uSlopeAt.value.copy(at); U.uBrushAt.value.copy(coat[0]); U.uWallAt.value.copy(coat[1]); if (hand !== !!this.hand) this.hands(hand ? 1 : 0); this.spare?.free(); Object.values(this.g).forEach((g, i) => { g.visible = seen[i]; }); this.printInk(); this.sized = null; this.reach(); this.mood(); this.draw();
     }
   }
   /** The present map in other colours, see small.js. */
   thumb(colors, w, h, how) { return this.small.thumb(colors, w, h, how); }
+  /** The present map as somebody would paint it, see small.js. */
+  painted(plan, colors, w, h, how) { return this.small.painted(plan, colors, w, h, how); }
   /** The piece from straight above, colours, light and heights apart, see small.js. */
   above(how) { return this.small.above(how); }
   /** A picture of the piece without the page around it, as a file. */
@@ -356,7 +405,7 @@ export class Viewer {
   front(px = 1000) { const [x0, y0, x1, y1] = this.lay.full, k = px / Math.max(x1 - x0, y1 - y0), cam = new T.OrthographicCamera((x0 - x1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (y0 - y1) / 2, 1, 3000); cam.position.set((x0 + x1) / 2, (y0 + y1) / 2, 1500); return this.shoot(Math.round((x1 - x0) * k), Math.round((y1 - y0) * k), { camera: cam, cut: true }); }
   /** The same as a canvas. n: how many pictures are added up. now: all in one go, without letting the page breathe. The view on the screen stays as it is. */
   async shoot(w, h, { view = 'start', at, near, now = this.lent, n = this.few ? now ? 12 : 24 : now ? 32 : 64, camera, cut = false } = {}) {
-    const { light, U, r } = this, cam = camera || new T.PerspectiveCamera(this.cam.fov, w / h, 1, 6000), S = {}, out = target(w, h, T.UnsignedByteType, light.rich ? {} : { samples: 4, depthBuffer: true }), set = { uRoom: cut ? -1 : 1, uSpotOn: 0, uRise: 1, uDrawn: 2 }; if (!this.lent) this.grow.finish(); if (this.shadow) { this.shadow = false; light.change(); } if (!camera) cam.up.set(0, 0, 1); let lens = null;
+    if (!this.lent) { await this.setting; this.dry(); } const { light, U, r } = this, cam = camera || new T.PerspectiveCamera(this.cam.fov, w / h, 1, 6000), S = {}, out = target(w, h, T.UnsignedByteType, light.rich ? {} : { samples: 4, depthBuffer: true }), set = { uRoom: cut ? -1 : 1, uSpotOn: 0, uRise: 1, uDrawn: 2 }; if (!this.lent) this.grow.finish(); if (this.shadow) { this.shadow = false; light.change(); } if (!camera) cam.up.set(0, 0, 1); let lens = null;
     if (camera) ; else if (view) { const q = this.place(view, { at, near, size: [w, h], margin: null, spin: false }); cam.position.copy(q.pos); cam.lookAt(q.goal); this.lens(cam, q.dist); lens = this.focus(cam, q.goal, this.place('start', { size: [w, h], margin: null, spin: false }).dist); } else { cam.position.copy(this.cam.position); cam.quaternion.copy(this.cam.quaternion); this.lens(cam, cam.position.distanceTo(this.ctl.target)); lens = this.focus(cam); } cam.updateMatrixWorld();
     const step = f => { const was = Object.keys(set).map(k => [U[k], U[k].value]); for (const k in set) U[k].value = set[k]; try { f(); } finally { for (const [q, v] of was) q.value = v; r.setRenderTarget(null); } };      // no light on a building, and no half risen mountains
     try {

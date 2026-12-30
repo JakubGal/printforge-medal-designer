@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Trailtile" xmlns="http://www.topografix.com/GPX/1/1">
-<metadata><desc>A sample run for trying out Trailtile. Source and licence: README.md beside this file</desc><time>2012-10-24T23:30:52Z</time></metadata>
+<gpx version="1.1" creator="Zdoláno" xmlns="http://www.topografix.com/GPX/1/1">
+<metadata><desc>A sample run for trying out Zdoláno. Source and licence: README.md beside this file</desc><time>2012-10-24T23:30:52Z</time></metadata>
 <trk><name>Washington Running</name><type>running</type><trkseg>
 <trkpt lat="38.92782" lon="-77.01750"><ele>57.2</ele><time>2012-10-24T23:30:52Z</time></trkpt>
 <trkpt lat="38.92779" lon="-77.01741"><ele>57.8</ele><time>2012-10-24T23:30:54Z</time></trkpt>

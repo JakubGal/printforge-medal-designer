@@ -1,10 +1,10 @@
 // Settings of this site. Change the prices to your own before you take orders.
 export const CONFIG = {
-  name: 'Trailtile',
+  name: 'Zdoláno',
   // The address of this studio. Links made by the Claude server lead there, and Claude Code gets the server from there.
   // If it moves: node scripts/address.mjs <new address>, then node scripts/llms.mjs
   site: 'https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/',
-  // Trailtile is one of the studios of PrintForge: the way back to the gallery, and where the browser keeps the language chosen there.
+  // Zdoláno is one of the studios of PrintForge: the way back to the gallery, and where the browser keeps the language chosen there.
   partOf: { name: 'PrintForge', href: '../../', lang: 'printforge-language-v1' },
   // Where orders go. Empty = people can only download the files or copy a link.
   orderEmail: '',
@@ -18,5 +18,7 @@ export const CONFIG = {
     fine: { base: 16, perGram: 0.04, perHour: 1.3, perColour: 0.8, atLeast: 29 },
     // a resin map: its frame and coloured parts are added at the prices of their nozzle, and base includes washing and gluing
     resin: { base: 28, perMl: 0.09, perHour: 1.5, atLeast: 45 },
+    // painting a print by hand: an hour of work, and the paint for one map; it comes on top of the print
+    hand: { perHour: 14, paints: 3 },
   },
 };

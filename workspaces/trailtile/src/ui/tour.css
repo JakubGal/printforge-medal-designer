@@ -70,6 +70,7 @@ dialog > #walk .walk-veil { background: rgba(22, 24, 26, .34); }
   [data-walk] dialog.finder .finder-in { padding-bottom: calc(12px + var(--walk, 0px)); }
   [data-walk] .map-side { bottom: var(--walk, 0px); max-height: calc(56dvh - var(--walk, 0px) / 2); }
   [data-walk] :is(.room-tools, .shot-tools) { bottom: calc(var(--walk, 0px) - 12px); }
+  [data-walk] #brushbar { padding-bottom: calc(6px + var(--walk, 0px)); }
   [data-walk] #toasts { inset: auto 0 calc(var(--walk, 0px) + 8px) !important; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
@@ -103,6 +104,11 @@ dialog.box.wishes { width: min(860px, calc(100vw - 24px)); }
 .wish-pic img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; transition: transform .25s; }
 .wish:hover .wish-pic img { transform: scale(1.03); }
 .wish-pic i { position: absolute; left: 0; bottom: 10px; padding: 5px 16px 5px 9px; background: var(--sign); clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%); font: 700 .9375rem/1 var(--head); }
+/* an odd one at the end is as wide as all others together */
+.wish:last-child:nth-child(3n + 1) { grid-column: 1 / -1; grid-template: auto 1fr / 1fr 2fr; column-gap: 16px; }
+.wish:last-child:nth-child(3n + 1) .wish-pic { grid-row: 1 / 3; margin: 0; }
+.wish:last-child:nth-child(3n + 1) b { align-self: end; }
+.wish:last-child:nth-child(3n + 1) small { align-self: start; }
 .wish b { font: 700 1.1875rem/1.2 var(--head); }
 .wish small { font-size: .9375rem; line-height: 1.35; color: var(--soft); }
 .wish-apps { padding-top: 6px; border-top: 1px solid #dde2e5; }

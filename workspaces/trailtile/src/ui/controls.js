@@ -37,8 +37,9 @@ export class Controls {
     this.follow(d => { if (max !== of(most, d)) i.max = max = of(most, d); if (min !== of(least, d)) i.min = min = of(least, d); const v = get(d), t = String(show(v, d)); if (+i.value !== v && !(touch && !touch.ok)) i.value = v; i.style.setProperty('--at', `${(clamp(v) - min) / (max - min) * 100}%`); if (!read) out.textContent = t; else if (document.activeElement !== out) { out.value = t; out.size = Math.max(4, t.length); } i.setAttribute('aria-valuetext', t); less.disabled = v <= min + 1e-9; plus.disabled = v >= max - 1e-9; if (back) back.hidden = isReset(d, v); });
     return el('div.field.slide', { 'data-find': find }, el('div.row', el('label', { for: id }, label), back, out), el('div.rail', less, i, plus), hint && el('p.hint', hint));
   }
-  switch(label, { get, set, hint, when, find }) {
-    const i = el('input', { type: 'checkbox', role: 'switch', onchange: () => this.store.change(d => set(d, i.checked)) }), box = el('label.switch', { 'data-find': find }, el('span', el('b', label), hint && el('small', hint)), i);
+  /** id: for a switch that a guided walk points at. */
+  switch(label, { get, set, hint, when, find, id }) {
+    const i = el('input', { type: 'checkbox', role: 'switch', id, onchange: () => this.store.change(d => set(d, i.checked)) }), box = el('label.switch', { 'data-find': find }, el('span', el('b', label), hint && el('small', hint)), i);
     this.follow(d => { i.checked = !!get(d); if (when) box.hidden = !when(d); }); return box;
   }
   /** One of several. options: [{id, label, hint, art, find: other words for the search}] */

@@ -157,7 +157,7 @@ const counted = (design, m, config, detail, size = design.size) => price({ ...m,
 /** The design of a tile with the colours of this one, which can be other ones than those it was built with. */
 const ofTile = (design, t) => ({ ...t.design, colors: design.colors, maxColors: design.maxColors, only: design.only, resin: design.resin });
 /** One tile of a picture as a piece of its own, {d, b, name}; all tiles have the same colours with the same numbers. id: its id or its name; without one, or when there is no such tile, the first. */
-export const tileOf = (design, b, id) => { if (!b.tiles) return { d: design, b, name: '' }; const t = b.tiles.find(q => q.id === id || q.name === String(id).toUpperCase()) || b.tiles[0]; return { d: ofTile(design, t), b: { ...t.b, used: b.used }, name: t.name }; };
+export const tileOf = (design, b, id) => { if (!b.tiles) return { d: design, b, name: '' }; const t = b.tiles.find(q => q.id === id || q.name === String(id).toUpperCase()) || b.tiles[0]; return { d: ofTile(design, t), b: { ...t.b, used: b.used }, name: t.name, at: t.at }; };
 /** Every tile is a print of its own: hours, grams and prices are sums, and `tiles` says them for each one: [{id, name, hours, grams, price, colours}]. Tiles that are still being built count like the ones that are there. */
 function together(design, b, f) {
   const all = b.tiles.map(f), k = (all.length + (b.missing || 0)) / all.length, sum = {}; for (const q of ['hours', 'grams', 'price', 'changes', 'waste', 'solid', 'hollow', 'edge', 'ml', 'pieces', 'prints', 'resinHours', 'partHours']) if (all[0][q] !== undefined) { sum[q] = all.reduce((s, e) => s + e[q], 0) * k; if (['price', 'pieces', 'prints', 'changes'].includes(q)) sum[q] = Math.round(sum[q]); }

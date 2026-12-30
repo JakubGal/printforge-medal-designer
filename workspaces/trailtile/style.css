@@ -1,4 +1,4 @@
-/* Trailtile. The look comes from trail signs: yellow boards, black letters, a red mark on white. */
+/* Zdoláno. The look comes from trail signs: yellow boards, black letters, a red mark on white. */
 :root {
   --stage: #e4e8ea;
   --stage-light: #f3f5f6;
@@ -156,6 +156,14 @@ svg { display: block; flex: none; }
 .examples b { margin-top: 8px; font-weight: 500; line-height: 1.3; }
 .examples small { font-size: .9375rem; color: var(--soft); line-height: 1.35; }
 /* everything the editor can do */
+.by-brush { padding-top: 6px; }
+.brushed { margin-top: 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.brushed button { display: grid; align-content: start; gap: 2px; border-radius: var(--round); }
+.brushed img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--round); background: var(--stage); transition: transform .2s; }
+.brushed button:hover img { transform: translateY(-3px); }
+.brushed b { margin-top: 8px; font: 600 1.1875rem/1.25 var(--head); }
+.by-brush > .link { margin-top: 14px; }
+.brushed small { color: var(--soft); line-height: 1.35; }
 .can { margin-top: 20px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 22px; }
 .can img, .levels img { aspect-ratio: 3 / 2; }
 .can b { margin-top: 10px; font: 600 1.1875rem/1.25 var(--head); }
@@ -509,8 +517,9 @@ input[type=checkbox]:not([role=switch]) { width: 22px; height: 22px; accent-colo
 .savings b { font-weight: 500; }
 .savings span { color: var(--soft); }
 .need { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-.need span { display: inline-flex; align-items: center; gap: 7px; }
-.need i { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(22, 24, 26, .25); }
+.need > span { display: inline-flex; align-items: center; gap: 7px; }
+.need small { display: block; color: var(--soft); }
+.need i { flex: none; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(22, 24, 26, .25); }
 
 /* ---------------------------------------------------------------- colour picker */
 #picker { position: fixed; margin: 0; width: 336px; max-height: calc(100dvh - 20px); overflow: auto; padding: 14px 16px 12px; border: 0; border-radius: 12px; background: var(--paper); color: var(--ink); box-shadow: 0 10px 40px rgba(22, 24, 26, .28); }
@@ -530,6 +539,7 @@ input[type=checkbox]:not([role=switch]) { width: 22px; height: 22px; accent-colo
 .own input { width: 46px; height: 46px; padding: 0; border: 0; background: none; cursor: pointer; }
 .own b { font-weight: 500; display: block; line-height: 1.3; }
 .own small { color: var(--soft); font-size: .9375rem; }
+#picker .odd { margin: 6px 0 4px; }
 #picker.sheet { inset: auto 0 0; width: 100%; border-radius: 16px 16px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); max-height: 62dvh; }
 
 /* ---------------------------------------------------------------- the card of one building */
@@ -767,7 +777,7 @@ body.drop::after { content: attr(data-drop); position: fixed; inset: 12px; z-ind
   .tag small { font-size: .9375rem; }
   .guide-card { width: calc(100% - 40px); max-width: 520px; margin: 0 20px 26px; justify-self: start; }
   .shelf { padding: 22px 20px 30px; }
-  .examples, .can { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .examples, .can, .brushed { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .shelf.ready h2 { font-size: 1.5rem; }
   .lands, .kinds { flex-wrap: nowrap; margin-left: -20px; margin-right: -20px; padding: 2px 20px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
   .ready-head { display: grid; gap: 14px; }
@@ -888,20 +898,26 @@ dialog.guide.phone { width: 100vw; height: 100dvh; max-width: 100vw; max-height:
   .plate span { display: none; }
   .finder li > .go { margin-left: -46px; }
 }
+@media (max-width: 520px), (min-width: 861px) and (max-width: 930px) {      /* two signs side by side: the words may take two lines */
+  .post-sign .in { grid-template-columns: 22px minmax(0, 1fr); gap: 8px; height: 52px; padding: 0 20px 0 11px; }
+  .post-sign .in svg { width: 22px; }
+  .post-sign b { font-size: 1.125rem; white-space: normal; text-wrap: balance; }
+}
+@media (max-width: 360px) { .post-sign b { font-size: 1rem; } }
 @media (max-width: 420px) {
   .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .cards .opt { grid-template-columns: 72px 1fr; gap: 10px; }
   .cards .art svg { width: 72px; }
-  .post-sign .in { grid-template-columns: 22px minmax(0, 1fr); gap: 8px; height: 52px; padding: 0 20px 0 11px; }
-  .post-sign .in svg { width: 22px; }
-  .post-sign b { font-size: 1.125rem; white-space: normal; text-wrap: balance; }
   .ways button svg { display: none; }
   .ways button { padding: 0 13px; }
 }
 @media (max-height: 780px) and (min-width: 861px) { .hello { padding-bottom: 14px; } .hello h1 { font-size: clamp(2.25rem, 1.1rem + 2.3vw, 3.25rem); } .lead { margin-top: 10px; font-size: 1.125rem; } .hello .search { margin-top: 16px; } .post { margin-top: 10px; } .post-sign:first-child .in { height: 56px; } .post-sign .in { height: 50px; } }
 /* very small phones: the words in the bar stay on one line, or go */
-@media (max-width: 380px) { .shot-top > .ways button { padding: 0 6px; font-size: .875rem; } #bar nav { gap: 0; } #bar nav button { padding: 0 6px; gap: 5px; } }
-@media (max-width: 340px) { #bar .withtext span { display: none; } #bar nav button { min-width: 43px; } .dock .ways button { padding: 0 8px; font-size: .9375rem; } }
+@media (max-width: 380px) { .shot-top > .ways button { padding: 0 6px; font-size: .875rem; } }
+/* On a narrow phone the word beside the name stands without its sign, on a very narrow one the sign without its word. */
+@media (max-width: 400px) { #bar nav { gap: 0; } #bar nav button { padding: 0 6px; gap: 5px; } body:not([data-screen=edit]) #bar .always svg { display: none; } }
+@media (max-width: 356px) { #bar .withtext span { display: none; } #bar nav button { min-width: 43px; } body:not([data-screen=edit]) #bar .always svg { display: block; } }
+@media (max-width: 340px) { .dock .ways button { padding: 0 8px; font-size: .9375rem; } }
 /* a phone held sideways: two columns as on a computer, only smaller */
 @media (max-height: 500px) and (orientation: landscape) {
   :root { --bar: 52px; --side: min(47vw, 380px); }
@@ -975,6 +991,8 @@ dialog.shot { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width
 .shot-top p:empty { display: none; }
 .shot-top button { pointer-events: auto; }
 .shot-top > .ways { position: absolute; left: 50%; transform: translateX(-50%); padding: 4px; }
+.shot-top > div:first-child { max-width: calc(50% - 236px); }
+@media (max-width: 1100px) { .shot-top > .ways { position: static; transform: none; flex: none; } .shot-top > div:first-child { max-width: none; } }
 .shot-busy { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); width: max-content; min-width: min(280px, calc(100vw - 32px)); max-width: calc(100vw - 32px); padding: 11px 18px 13px; background: var(--ink); color: #fff; border-radius: var(--round); text-align: center; pointer-events: none; }
 .shot-busy div { height: 4px; margin-top: 8px; background: rgba(255, 255, 255, .22); border-radius: 2px; overflow: hidden; }
 .shot-busy i { display: block; height: 100%; background: var(--sign); transform-origin: left; transform: scaleX(.03); transition: transform .25s; }
@@ -989,7 +1007,7 @@ dialog.shot { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width
 .shot-layer > div { flex: 1; min-width: 0; }
 .shot-layer > div > div { display: flex; justify-content: space-between; gap: 10px; margin: 2px 0 -2px; font-size: .875rem; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .shot-layer label { font-weight: 500; }
-.shot-layer output { color: var(--soft); white-space: nowrap; }
+.shot-layer output { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--soft); white-space: nowrap; }
 .shot-layer input { height: 26px; display: block; }
 
 @media (max-width: 860px) and (min-height: 501px), (max-width: 860px) and (orientation: portrait) {

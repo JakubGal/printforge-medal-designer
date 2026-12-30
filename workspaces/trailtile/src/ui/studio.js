@@ -3,6 +3,7 @@
 import * as T from '../../vendor/three.js';
 import { ADD, AROUND, BACKDROP, BODY, CLOTH, DEPTH, DEPTH_CUT, DEVELOP, DOTS, FILL, FLAT, FULL, OPEN, PLAIN, PLASTIC, RESIN, SKIN } from './shaders.js';
 import { LINES, spacing } from '../core/slices.js';
+import { Easel, NOWALL } from './brush.js';
 
 const UINT = 1014, FLOAT = 1015, HALF = 1016, RGBAI = 1033, DEPTHS = 1026, FRONT = 0, BACK = 1, BOTH = 2, rad = Math.PI / 180, SKIES = 8;
 const lin = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return new T.Vector3(...c); };
@@ -37,7 +38,7 @@ export class Studio {
     this.few = few; const gl = this.gl = r.getContext(); this.sums = gl.getExtension('EXT_color_buffer_float') && gl.getExtension('EXT_float_blend') ? FLOAT : HALF; this.dummy = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.dummy.matrixAutoUpdate = false;
     const u = value => ({ value }), many = f => Array.from({ length: SKIES }, f);
     this.U = { uPts: u(null), uVP: u(m4()), uShoulder: u(0.42), uEye: u(v3()), uKey: u(v3()), uKeyC: u(v3()), uKeyM: u(m4()), uKeyMap: u(null), uSky: u(many(() => v3())), uSkyC: u(many(() => v3())), uSkyM: u(many(m4)), uSkyMap: u(null), uPart: u(many(() => new T.Vector4(1, 1, 0, 0))), uTexel: u(new T.Vector2()), uBounce: u(v3()), uLamp: u(900), uInk: u(Array.from({ length: 32 }, () => v3())), uCast: u(v3()), uRough: u(0.36), uGloss: u(1),
-      uSink: u(0), uBack: u(0), uUp: u(0), uFrom: u(new T.Vector4()), uCut: u(1e6), uLayer: u(0.2), uFirst: u(0.2), uStair: u(0.05), uSide: u(0.38), uSteps: u(1), uMask: u(null), uHigh: u(null), uHighAt: u(new T.Vector4()), uHighZ: u(new T.Vector2()), uShell: u(new T.Vector2(3, 5)), uPaper: u(v3()), uWalls: u(0.8), uGrid: u(5.4), uNow: u(0), uRangeKey: u(1), uTable: u(lin('#cfccc6')), uWall: u(v3()), uBackM: u(m4()) };
+      uSink: u(0), uBack: u(0), uUp: u(0), uFrom: u(new T.Vector4()), uCut: u(1e6), uLayer: u(0.2), uFirst: u(0.2), uStair: u(0.05), uSide: u(0.38), uSteps: u(1), uMask: u(null), uHigh: u(null), uHighAt: u(new T.Vector4()), uHighZ: u(new T.Vector2()), uShell: u(new T.Vector2(3, 5)), uPaper: u(v3()), uWalls: u(0.8), uGrid: u(5.4), uNow: u(0), uRangeKey: u(1), uTable: u(lin('#cfccc6')), uWall: u(v3()), uBackM: u(m4()), uBrush: u(null), uBrushBody: u(null), uBrushAt: u(new T.Vector4(0, 0, 1, 1)), uBrushOn: u(0), uWallMap: u(NOWALL()), uWallTab: u(null), uWallAt: u(new T.Vector4()), uMine: u(new T.Vector2()) };
     this.kind = 2; this.made = new Map(); this.fills = new Map(); const n = few ? 2048 : 4096; this.maps = { key: depthMap(n), sky: depthMap(n / 2), all: depthMap(few ? 1536 : 3072), high: depthMap(2048) }; this.shapes = { body: [body(FINE), body(ROUGH), body(SIMPLE)], dots: [disc(FINE, 8), disc(ROUGH, 6), disc(SIMPLE, 4)] };
     const scene = () => Object.assign(new T.Scene(), { matrixWorldAutoUpdate: false }); this.view = scene(); this.shade = scene(); this.behind = scene(); this.flat = scene(); this.wall = this.put(new T.PlaneGeometry(2, 2), this.view); this.table = this.put(new T.PlaneGeometry(6000, 6000), this.view); this.open = this.put(new T.PlaneGeometry(1, 1), this.view); this.quad = this.put(new T.PlaneGeometry(2, 2), this.flat); this.beads = []; this.skins = [];
     const full = (f, uniforms, more) => new T.ShaderMaterial({ glslVersion: '300 es', uniforms, vertexShader: FULL, fragmentShader: f, depthTest: false, depthWrite: false, ...more });
@@ -46,7 +47,7 @@ export class Studio {
   }
   put(g, scene) { const o = new T.Mesh(g); o.frustumCulled = false; o.matrixAutoUpdate = false; scene.add(o); return o; }
   /** A material: vertex and fragment shader, and for how many directions of the sky at once. */
-  mat(name, v, f, lamps, more = {}) { const k = `${name} ${lamps} ${this.kind}`; if (!this.made.has(k)) this.made.set(k, new T.ShaderMaterial({ glslVersion: '300 es', uniforms: this.U, vertexShader: v, fragmentShader: f, side: BOTH, ...more, defines: { LAMPS: lamps, KIND: this.kind, ...more.defines } })); return this.made.get(k); }
+  mat(name, v, f, lamps, more = {}) { const k = `${name} ${lamps} ${this.kind} ${this.sheet ? 1 : 0}`; if (!this.made.has(k)) this.made.set(k, new T.ShaderMaterial({ glslVersion: '300 es', uniforms: this.U, vertexShader: v, fragmentShader: f, side: BOTH, ...more, defines: { CAST: 0, LAMPS: lamps, KIND: this.kind, PAINT: this.sheet ? 1 : 0, ...more.defines } })); return this.made.get(k); }
 
   // ---------------------------------------------------------------- what is on the table
   /** The solids of a print, as arrange() in src/core/pieces.js gives them. They can be drawn at once, with the lines of the layers painted on. */
@@ -67,8 +68,13 @@ export class Studio {
     for (const c of S.squares) for (const what of ['body', 'dots']) { const upto = what === 'body' ? c.upto : c.also; if (!upto[upto.length - 1]) continue; const one = { c, what, upto }; for (const k of ['view', 'shade']) { const o = one[k] = this.put(this.shapes[what][0], this[k]), e = o.matrixWorld.elements; e[12] = c[what]; e[13] = c.at[0]; e[14] = c.at[1]; o.onBeforeRender = (r, s, cam, g) => { g.instanceCount = upto[this.layer]; }; } this.beads.push(one); }
     this.lit = null;
   }
-  empty() { this.U.uPts.value?.dispose(); this.U.uPts.value = null; for (const o of this.beads) for (const k of ['view', 'shade']) this[k].remove(o[k]); for (const o of this.skins) { o.view.geometry.dispose(); this.view.remove(o.view); this.shade.remove(o.shade); this.behind.remove(o.out, o.into, o.fill); } this.beads = []; this.skins = []; this.p = null; }
-  free() { this.empty(); this.first?.dispose(); this.mask?.dispose(); for (const t of Object.values(this.maps)) { t.depthTexture.dispose(); t.dispose(); } for (const m of [...this.made.values(), ...this.fills.values()]) m.dispose(); this.r.dispose(); this.r.forceContextLoss(); }
+  /** Paints the finished print. plan: what Atelier.paint() made of it, own: the strokes of somebody's own brush, upto: only so many layers of the painting, 0: none. */
+  dress(plan, own = [], upto) {
+    const { U, p } = this; if (!plan || upto === 0) { U.uBrushOn.value = 0; return; } const { r } = this; if (!this.easel) { this.easel = new Easel(r, this.few ? 2048 : 4096); r.compile(this.easel.programs(), this.dummy); }
+    const s = this.sheet = this.easel.paint(plan, own, upto); this.easel.clip(p.signs, p.inner, p.paint.mine); U.uBrushOn.value = 1; U.uBrush.value = s.colour; U.uBrushBody.value = s.body; U.uBrushAt.value.copy(s.at); U.uMine.value.set(...p.paint.mine); const w = this.easel.walls; U.uWallMap.value = w?.map || NOWALL(); U.uWallTab.value = w?.tab || null; if (w) U.uWallAt.value.copy(w.at); else U.uWallAt.value.set(0, 0, 0, 0);
+  }
+  empty() { this.U.uPts.value?.dispose(); this.U.uPts.value = null; for (const o of this.beads) for (const k of ['view', 'shade']) this[k].remove(o[k]); for (const o of this.skins) { o.view.geometry.dispose(); this.view.remove(o.view); this.shade.remove(o.shade); this.behind.remove(o.out, o.into, o.fill); } this.beads = []; this.skins = []; this.p = null; this.U.uBrushOn.value = 0; }
+  free() { this.empty(); this.easel?.free(); this.first?.dispose(); this.mask?.dispose(); for (const t of Object.values(this.maps)) { t.depthTexture.dispose(); t.dispose(); } for (const m of [...this.made.values(), ...this.fills.values()]) m.dispose(); this.r.dispose(); this.r.forceContextLoss(); }
   get layers() { return this.p?.levels.length || 0; } get growing() { return this.layer < this.layers; }
   /** How high the print is now, and at which height its topmost layer was cut. */
   get high() { return this.layer ? this.p.levels[Math.min(this.layer, this.layers) - 1] : 0.01; } get mid() { return this.layer > 1 ? (this.high + this.p.levels[this.layer - 2]) / 2 : this.high / 2; }
@@ -128,7 +134,7 @@ export class Studio {
   /** Draws what throws shadows into a depth map; part: only into this ninth of it, side: only the far sides of the solids, so that they never darken the lines that lie on them. */
   shadows(t, m, lines, part = -1, side = BACK) {
     const { r, U } = this, cut = this.growing, beads = lines && this.beads.length > 0; U.uVP.value.copy(m); U.uCut.value = this.mid; U.uSink.value = beads ? this.sink : 0; U.uBack.value = U.uUp.value = 0; this.cull(m, 'shade', beads); for (const o of this.beads) o.shade.material = this.mat(o.what + ' depth', o.what === 'body' ? BODY : DOTS, DEPTH, 1, { colorWrite: false });
-    for (const o of this.skins) { const s = o.cast ? BOTH : side; o.shade.material = this.mat(`skin depth ${s} ${cut}`, SKIN, cut ? DEPTH_CUT : DEPTH, 1, { colorWrite: false, side: s }); }
+    for (const o of this.skins) { const s = o.cast ? BOTH : side; o.shade.material = this.mat(`skin depth ${s} ${cut}`, SKIN, cut ? DEPTH_CUT : DEPTH, 1, { colorWrite: false, side: s, defines: { CAST: o.cast ? 1 : 0 } }); }
     if (part >= 0) { const n = t.width / 3; t.viewport.set(part % 3 * n, Math.floor(part / 3) * n, n, n); t.scissor.copy(t.viewport); t.scissorTest = true; } r.setRenderTarget(t); r.clear(); r.render(this.shade, this.dummy);
   }
   /** Sets the lamps for the next picture. */
@@ -148,7 +154,7 @@ export class Studio {
       U.uCut.value = z; U.uUp.value = z - this.mid; U.uSink.value = U.uBack.value = 0;
       r.setRenderTarget(this.mask); r.setClearColor(0, 1); r.clear(); if (l) r.render(this.behind, this.dummy); U.uMask.value = this.mask.texture; U.uHigh.value = this.maps.high.depthTexture; U.uNow.value = this.p.resin ? Math.round(z / this.p.step) : l; this.open.visible = l > 0; this.open.matrixWorld.elements[14] = z; this.open.material = this.mat('open', FLAT, OPEN, n); U.uUp.value = 0; U.uCut.value = l ? this.mid : -1;
     }
-    U.uSink.value = beads ? this.sink : 0; U.uBack.value = beads ? 0.15 : 0; U.uSteps.value = beads ? 0 : 1; for (const o of this.beads) if (o.view.visible) o.view.material = this.mat(o.what, o.what === 'body' ? BODY : DOTS, PLASTIC, n); for (const o of this.skins) o.view.material = o.cast ? this.mat('resin', SKIN, RESIN, n) : this.mat('plain', SKIN, PLAIN, n, { side: FRONT }); this.table.material = this.mat('cloth', FLAT, CLOTH, n); this.wall.material = this.mat('wall', AROUND, BACKDROP, n, { depthTest: false, depthWrite: false });
+    U.uSink.value = beads ? this.sink : 0; U.uBack.value = beads ? 0.15 : 0; U.uSteps.value = beads ? 0 : 1; for (const o of this.beads) if (o.view.visible) o.view.material = this.mat(o.what, o.what === 'body' ? BODY : DOTS, PLASTIC, n); for (const o of this.skins) o.view.material = o.cast ? this.mat('resin', SKIN, RESIN, n, { defines: { CAST: 1 } }) : this.mat('plain', SKIN, PLAIN, n, { side: FRONT }); this.table.material = this.mat('cloth', FLAT, CLOTH, n); this.wall.material = this.mat('wall', AROUND, BACKDROP, n, { depthTest: false, depthWrite: false });
     r.setRenderTarget(to); r.setClearColor(0x000000, 1); r.clear(); r.render(this.view, this.dummy); U.uMask.value = U.uHigh.value = null;
   }
 

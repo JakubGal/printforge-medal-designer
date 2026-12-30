@@ -33,7 +33,7 @@ export function around(rings) {
 }
 /** The piece in the viewer, ready to be drawn or packed: { shape, size, top, rim, back, outer: the outline around 0/0, edge: the colour of the side at every corner, map: a canvas, z: heights in mm (-1 outside), w, h: how many of them }. A picture of several tiles also has parts and edges: outline and colours of every tile. lit: false saves the time for the soft light, which only the small picture `thumb` needs. */
 export async function taken(viewer, { px = 1024, lit = true } = {}) {
-  const { lay, apart } = viewer; if (!lay) throw new Error('nothing to show'); if (apart) { viewer.lift = null; viewer.spread(0); } const a = viewer.above({ px, lit }); if (apart) viewer.spread(apart); return cutOut(await a, lay);      // tiles that are shown apart come together for the moment of the picture
+  if (!viewer.lent) await viewer.setting; const { lay, apart } = viewer; if (!lay) throw new Error('nothing to show'); if (apart) { viewer.lift = null; viewer.spread(0); } const a = viewer.above({ px, lit }); if (apart) viewer.spread(apart); return cutOut(await a, lay);      // tiles that are shown apart come together for the moment of the picture
 }
 /** Makes a piece of what viewer.above() gives. */
 export function cutOut(a, lay) {

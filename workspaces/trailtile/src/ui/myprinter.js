@@ -2,11 +2,14 @@
 import { el, icon, toast, undoable, Tap } from './dom.js';
 import { tx, num, filament } from './lang.js';
 import { Controls } from './controls.js';
-import { DETAIL, FILAMENTS, filamentName } from '../core/design.js';
+import { DETAIL, FILAMENTS, filamentName, looks, spoolOf } from '../core/design.js';
 import { BY_NAME, nozzleOf, tooWide, tooHigh, highOn, lower, fit } from '../core/printers.js';
 import { stepsOf } from '../core/tiles.js';
 
 const KEY = 'trailtile.mine', isHex = h => /^#[0-9a-f]{6}$/.test(h), heard = new Set();
+// The list had other colours until the end of 2026. Who chose some of them then finds the nearest real spool chosen now; a colour that somebody mixed stays.
+const WAS = new Set('ffffff f4f0e6 cbc6b8 d1d3d5 9b9ea0 606565 5b6579 454a50 2e3038 17181a f3e3d8 e8dbb7 c9ba93 d3b7a7 ae835b b15533 8b4a23 643f30 3f2a20 e63328 a82a32 f2664b ff6a13 f99963 f3b99e c98935 f7c331 f7e04a b9d14a b7d097 5fb36b 058c6d 82803f 68724d 40604d 24402f 93a68a 9fd8c4 1f9aa8 2f6170 a3d8e1 bdd5ea 86a3b8 7db1dc 53cdf3 258dfc 2b6ea6 1f4a85 10305c ae96d4 5e43b7 5b3f78 33244c 6a2650 9a4f66 cb8c9b ebb9c9 ff3d7f c8a14b a87b1f c98256 a6a9aa 847d48 dcc8a0 c09a66 9a5f3f 5a4030 e3e0da'.split(' '));
+const now = h => WAS.has(h.slice(1)) ? FILAMENTS.map(f => [looks(f[1], h), f[1]]).sort((a, b) => a[0] - b[0])[0][1] : h;
 /**
  * printer: its name, '' for another one, null when nobody said it; plate: [width, depth] in mm, or null; nozzles: of 'standard' and 'fine'; many: filaments at once, 0 = any number;
  * colors: the filaments, as hex; use: maps are made of nothing else; always: every new map is made to fit.
@@ -14,7 +17,7 @@ const KEY = 'trailtile.mine', isHex = h => /^#[0-9a-f]{6}$/.test(h), heard = new
 export function mine() {
   let q = null; try { q = JSON.parse(localStorage.getItem(KEY)); } catch { /* a private window remembers nothing */ } if (!q || typeof q !== 'object') q = {};
   const side = v => Math.round(Math.max(80, Math.min(1200, +v || 256))), known = BY_NAME.find(p => p[0] === q.printer), other = !known && (q.printer === '' || Array.isArray(q.plate));
-  return { printer: known ? known[0] : other ? '' : null, plate: known ? known.slice(1) : other ? [side(q.plate?.[0]), side(q.plate?.[1])] : null, nozzles: ['standard', 'fine'].filter(n => q.nozzles?.includes(n)).concat(q.nozzles?.length ? [] : ['standard']), many: [0, 1, 4, 8, 16].includes(q.many) ? q.many : 4, colors: [...new Set((Array.isArray(q.colors) ? q.colors : []).filter(isHex))].slice(0, 24), use: q.use !== false, always: q.always !== false };
+  return { printer: known ? known[0] : other ? '' : null, plate: known ? known.slice(1) : other ? [side(q.plate?.[0]), side(q.plate?.[1])] : null, nozzles: ['standard', 'fine'].filter(n => q.nozzles?.includes(n)).concat(q.nozzles?.length ? [] : ['standard']), many: [0, 1, 4, 8, 16].includes(q.many) ? q.many : 4, colors: [...new Set((Array.isArray(q.colors) ? q.colors : []).filter(isHex).map(now))].slice(0, 40), use: q.use !== false, always: q.always !== false };
 }
 const keep = m => { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { /* it is only for this map then */ } heard.forEach(f => f()); };
 /** Calls f when somebody has said which printer or which filaments it is. */
@@ -65,8 +68,8 @@ export function ownSwitch(p) {
   const i = el('input', { type: 'checkbox', role: 'switch', onchange: () => { open = i.checked; keep({ ...mine(), use: open }); use(open ? mine().colors : []); show(); } });
   /** The list that is kept changes too, unless this map came with the filaments of somebody else. */
   const change = (next, more) => { const m = mine().colors, own = m.length < 2 || String([...m].sort()) === String([...have()].sort()); open = true; if (own) keep({ ...mine(), colors: next, ...more }); use(next); show(); };
-  const flip = h => { const l = have(); change(l.includes(h) ? l.filter(v => v !== h) : [...l, h].slice(0, 24), { use: true }); };
-  const grid = el('div.filaments.many', FILAMENTS.map(([n, h]) => el('button', { type: 'button', title: filament(n), 'aria-label': filament(n), 'data-c': h, style: { background: h }, onclick: () => flip(h) }))), list = el('p.hint', { role: 'status' });
+  const flip = h => { const l = have(); change(l.includes(h) ? l.filter(v => v !== h) : [...l, h].slice(0, 40), { use: true }); };
+  const grid = el('div.filaments.many', FILAMENTS.map(([n, h]) => el('button', { type: 'button', title: `${filament(n)}, ${spoolOf(h)}`, 'aria-label': filament(n), 'data-c': h, style: { background: h }, onclick: () => flip(h) }))), list = el('p.hint', { role: 'status' });
   const other = el('input', { type: 'color', value: '#7a5cff', 'aria-label': tx('Another colour') }), box = el('div.stack', list, grid, el('div.own', other, el('button.link', { type: 'button', onclick: () => flip(other.value.toLowerCase()) }, tx('Add this colour'))));
   let was = ''; const show = () => {
     const l = have(), on = store.d.only.length > 1 || open && l.length < 2, key = JSON.stringify([on, l]); if (key === was) return; was = key; i.checked = on; box.hidden = !on; for (const b of grid.children) b.setAttribute('aria-pressed', l.includes(b.dataset.c));

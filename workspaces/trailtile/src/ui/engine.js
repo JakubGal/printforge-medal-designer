@@ -28,8 +28,8 @@ export class Engine {
   }
   /** The page has thrown its parts away, so the worker sends all of them again, also those that stay the same. What still comes of the map before would stand in the wrong one. */
   forget() { this.past = this.id; this.post({ type: 'forget' }); }
-  /** again: "Try again" was pressed, so servers that did not answer are asked once more. */
-  build(design, paintSize, few, again = false) { this.busy = true; this.last = { type: 'build', id: ++this.id, design, paintSize, few, again }; this.post(this.last); }
+  /** again: "Try again" was pressed, so servers that did not answer are asked once more. hand: somebody holds the own brush, so its stencil is needed too. */
+  build(design, paintSize, few, again = false, hand = false) { this.busy = true; this.last = { type: 'build', id: ++this.id, design, paintSize, few, again, hand }; this.post(this.last); }
   ask(type, data, progress) { const id = 'j' + ++this.n; return new Promise((ok, fail) => { this.jobs.set(id, { ok, fail, progress }); this.post({ words: lang, ...data, type, id }); }); }
   n = 0; past = 0;
 }

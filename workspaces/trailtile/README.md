@@ -1,6 +1,6 @@
-# Trailtile
+# Zdoláno
 
-[Slovensky](README.sk.md) | [Open Trailtile](https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/) | one of the studios of [PrintForge](../../README.md)
+[Slovensky](README.sk.md) | [Open Zdoláno](https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/) | one of the studios of [PrintForge](../../README.md)
 
 A website that turns a run, a hike, a city, a single building or any place into a 3D map for a 3D printer. Type a place, upload a run or draw a route. The first map is ready in seconds; change its look, colours, text and size, see it on a wall at home, then order it or download the print file.
 
@@ -18,7 +18,10 @@ It is a static website: no server program, no database, no account, no key. The 
 - **Route:** upload a run (GPX, FIT, TCX, KML, KMZ, GeoJSON, or a zip with such a file), draw a route that follows paths, pick a marked trail, or show a place without a route. Distance, climb, time and date come from the file and can be typed over, for example with the official 42.195 km of a marathon. What took several days gets a first and a last day, like 3–8 AUG 2026; a recording that goes on for days, or one file for every day, brings both along. The start and finish can be hidden, on the map and in every link to it.
 - **Ready maps:** about 500 finished maps of well-known runs, hikes, easy walks, long trails and buildings in Slovakia, Czechia, Poland, Hungary, Austria, Germany and around the world. The start page shows those of the visitor's own country first, without asking for a position, and every other country is one click away. Open one, write your name, time and date, and it is ready to order. Your own recording of the same run can take the place of the drawn line.
 - **No file yet?** Choose your app or watch, and the site opens the right page there and shows where to click. It knows 21 of them, among them Strava, Garmin Connect, Polar, Suunto, COROS, Apple Watch and Samsung Health. You sign in on their own pages; this site never sees your password.
-- **Look:** 16 ready looks and 28 palettes, shown on your own map, five ways to draw the land (mountains, city, layers, facets, just the line), and every colour on its own. In natural colours the tops are white only where there is snow, and a desert begins in red rock and sand.
+- **Look:** 16 ready looks and 28 palettes, shown on your own map, five ways to draw the land (mountains, city, layers, facets, just the line), and every colour on its own. All of them are real filaments, 32 spools of PLA by Bambu Lab, and wherever colours are listed, for you or for whoever prints, each has the name and number of its spool. In natural colours the tops are white only where there is snow, and a desert begins in red rock and sand.
+- **Painted by hand:** the print is only the base, in one colour or in those of the map, and a real brush does the rest. The site paints your map by itself, stroke by stroke, in twelve ways, from first snow to an old atlas. Quick is enough for a run: a few strokes on the peaks, the heights and the route. Detailed is for towns: every roof and every window. Or take the brush and paint on the map yourself. More about it [below](#painted-by-hand).
+
+  ![Český Krumlov, painted like a picture in a storybook](assets/home/painted-krumlov.webp)
 - **Buildings:** click any building, or find it by its name or address, to give it its own colour and name, make it bigger or leave it out. A tourist map does this by itself for the buildings people know. A map can be as small as one house, down to 10 metres across; then the houses get their roofs, windows and chimneys, and trees, stairs and walls stand around them.
 - **Famous buildings as they really look:** if somebody has made a free 3D model of a building, the site finds it by itself, sets it on its outline and makes it printable. The big churches and castles of Bratislava and Prague and more castles in western Slovakia come from official 3D scans, and houses in Slovakia and Czechia have measured heights. All other buildings are made from the map: real outlines and, where the map knows them, real heights and roofs. Neither the scans nor the map know the windows, so these are drawn where windows usually are.
 - **Countries, regions and national parks:** the site knows their outline. Only the land itself rises out of a flat base, or its border is a raised line with the neighbours and their borders around it. The names go to its own towns and peaks first. The largest countries fit too, on one tile or on several.
@@ -32,20 +35,20 @@ It is a static website: no server program, no database, no account, no key. The 
 - **As printed:** the browser slices the map and shows it like a photo of the finished print, with every layer and line. A slider builds it up layer by layer, and the picture can be saved.
 
   ![A map of a cathedral as a finished print](docs/printed.jpg)
-- **Guide:** "How it works" leads through the real page, one small step after the other: a run in the city, an ultra in the mountains, one building, a home town as a present, several tiles. "How it was made" does the same for every example. You do each step yourself or let the page do it.
+- **Guide:** "How it works" leads through the real page, one small step after the other: a run in the city, an ultra in the mountains, one building, a home town as a present, a map painted by hand, several tiles. "How it was made" does the same for every example. You do each step yourself or let the page do it.
 - **Languages:** English and Slovak, with a switch in the top bar.
 
 ## Start it on your computer
 
 With all of PrintForge: run `pnpm run dev` in the main folder and open <http://127.0.0.1:4173/workspaces/trailtile/>.
 
-Trailtile alone needs only [Node.js](https://nodejs.org) 20 or newer, nothing to install or build: run `node scripts/serve.mjs` in this folder and open <http://localhost:8321/>.
+Zdoláno alone needs only [Node.js](https://nodejs.org) 20 or newer, nothing to install or build: run `node scripts/serve.mjs` in this folder and open <http://localhost:8321/>.
 
 Started like this, a run needs no upload. Click **Strava**, **Garmin** or **Another app** on the start page: while the steps are on the screen, the small server looks into your downloads folder and opens every new run file on the page. `node scripts/serve.mjs --no-downloads` turns that off. On the internet, a website may not look into that folder; there, choose the file or drop it onto the page.
 
 ## How it gets online
 
-Every push to `main` publishes PrintForge, and Trailtile with it, at <https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/>. `sync-static.mjs` in the main folder copies the page, `assets`, `src` and `vendor` into `public` and packs the two files for Claude. Tests, scripts and documents stay here.
+Every push to `main` publishes PrintForge, and Zdoláno with it, at <https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/>. `sync-static.mjs` in the main folder copies the page, `assets`, `src` and `vendor` into `public` and packs the two files for Claude. Tests, scripts and documents stay here.
 
 `config.js`, `llms.txt` and the files for Claude contain this address. If the site moves, for example to a domain of its own, run these two commands in this folder and commit the result:
 
@@ -58,7 +61,7 @@ node scripts/llms.mjs
 
 Everything you may want to change is in [`config.js`](config.js).
 
-- **Prices are example numbers.** Set your own before you take orders. A price is made of a base amount, grams of filament, hours of printing and the number of colours, with separate rates for standard, fine and resin detail.
+- **Prices are example numbers.** Set your own before you take orders. A price is made of a base amount, grams of filament, hours of printing and the number of colours, with separate rates for standard, fine and resin detail. Painting by hand comes on top of that, by the hour and with an amount for the paint (`hand`).
 - **Orders:** fill in `orderEmail` and visitors get an "Order by email" button. It opens their mail program with the details of the map and a link that opens exactly this map for you. The address is public then. While it is empty, visitors can download the files or copy the link.
 - The site takes no payments.
 
@@ -83,6 +86,18 @@ The 3D view shows what the chosen printer can print. Smaller things are made wid
 
 Times are estimates for Bambu Lab printers (A2L for standard, H2S for fine and for the largest pieces) with 10 % infill. In 34 comparisons with Bambu Studio they were within 8 %, mostly within 5 %; see [`test/README.md`](test/README.md). Other printers take a different time.
 
+## Painted by hand
+
+The painting is made for the very map that is open: the program looks where the ridges, the hollows, the woods, the roofs and the walls are, and lays one stroke after the other as a person would, from the first thin wash to the last highlight. Every stroke has a paint that can be bought, a brush that exists and a width that a hand can hold, and it stays on what it belongs to.
+
+- **The base** is printed in one colour for most of the twelve ways, which is quicker and often cheaper than a print in many colours. Five of them can also go on a map in its own colours, and "Light and shadow" always does.
+- **The painting plan** is for whoever holds the brush. It lists the paints, the brushes and what else is needed, says how to prepare the print, and shows the map after each step. It can be printed, with the map from above as a guide.
+- **The own brush** has a brush, a pen, dabs, a fill for whole roofs, walls or meadows, and a tool that keeps a place free of paint. The strokes are part of the map, so they are in its link, in the basket and in the plan.
+- **Hours and prices are estimates.** How long somebody paints is worked out from the length of the strokes, the number of windows and the changes of the brush, with speeds that are in [`src/core/effort.js`](src/core/effort.js). Paint one map, look at the clock and correct them, before you take orders.
+- **The paints** are 38 of the range Vallejo Model Color, with their numbers. Names and numbers are those of the maker. The colours on the screen are not measured: each is a mix of the filament colours of the site, chosen by the name of the paint, so the real paint looks a little different. Paints of another maker do as well; the list is in [`src/core/paints.js`](src/core/paints.js), and a click on a paint in the editor takes another one.
+
+What each way does is in [`src/core/kinds.js`](src/core/kinds.js), a few lines for each.
+
 ## Use it with Claude
 
 GitHub Pages only hands out files, so it can't run an MCP server. The MCP server is part of this folder instead and runs on the computer of the person who uses it. There are three ways; **Use with Claude** on the site shows the right text to copy.
@@ -90,10 +105,10 @@ GitHub Pages only hands out files, so it can't run an MCP server. The MCP server
 | Where | How |
 | --- | --- |
 | Any Claude chat that can open web pages | "Read `https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/llms.txt` and make me a 3D map of …" Claude answers with a link that opens the finished map. |
-| Claude Code | `claude mcp add --scope user trailtile -- npx -y https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/mcp/trailtile.tgz`, or, from a copy of this folder, `claude mcp add --scope user trailtile -- node "FULL/PATH/TO/mcp/server.mjs"` |
+| Claude Code | `claude mcp add --scope user zdolano -- npx -y https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/mcp/trailtile.tgz`, or, from a copy of this folder, `claude mcp add --scope user zdolano -- node "FULL/PATH/TO/mcp/server.mjs"` |
 | Claude Desktop | Download the extension from the site (`mcp/trailtile.mcpb`), open it and choose **Install**. |
 
-With the server, Claude can read a run file, find places and marked trails, make and change a map, look at pictures of it and save the print file. The server needs only Node.js.
+With the server, Claude can read a run file, find places and marked trails, make and change a map, have it painted by hand, look at pictures of it and save the print file. Its pictures show the print without the paint; the link shows both. The server needs only Node.js.
 
 Assistants that work inside a browser can call `await trailtile.make({ via: ['Štrbské Pleso', 'Rysy'], way: 'return' })` on the page. The words are listed in [`llms.txt`](llms.txt).
 
@@ -178,7 +193,9 @@ The walks are in [`src/ui/tours.js`](src/ui/tours.js). The examples need no work
 | `scripts` | local server, the scripts that build `llms.txt`, the files for Claude, the letter files and the list of Slovak names |
 | `test` | tests and example run files |
 
-After a change, run `npm test` in this folder (about five minutes, needs the internet). If `config.js` or the words for Claude changed, also run `node scripts/llms.mjs`; PrintForge's own tests tell you when it was forgotten. The two files for Claude are packed fresh whenever PrintForge is built. `npm run build` makes them here, for Trailtile alone.
+The folders, the commands and the stored settings keep the working name `trailtile` on purpose: maps that people have saved, links they have shared and the connection to Claude depend on it.
+
+After a change, run `npm test` in this folder (about five minutes, needs the internet). If `config.js` or the words for Claude changed, also run `node scripts/llms.mjs`; PrintForge's own tests tell you when it was forgotten. The two files for Claude are packed fresh whenever PrintForge is built. `npm run build` makes them here, for Zdoláno alone.
 
 The page was tried in Chrome and Firefox on Windows, also in the size of a phone. Safari, iPhones and Android phones have not been tried on real devices yet.
 

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Lets Claude make 3D maps on your computer. It is an MCP server without any packages to install:
-//   claude mcp add --scope user trailtile -- node <this folder>/mcp/server.mjs
+//   claude mcp add --scope user zdolano -- node <this folder>/mcp/server.mjs
 // It uses the same engine as the website, talks over stdin and stdout, and understands the MCP versions from 2024 to 2026.
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
 console.log = console.info = console.debug = (...a) => console.error(...a);          // stdout belongs to the protocol
 const { TOOLS, text } = await import('./tools.mjs');
-const ME = { name: 'trailtile', title: 'Trailtile', version: JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version }, VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
-const HELP = `Trailtile makes 3D maps of runs, hikes and places for a 3D printer: real mountains or city buildings, the route, names, and a frame with the title, distance, climb, time and date.
+const ME = { name: 'trailtile', title: 'Zdoláno', version: JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version }, VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
+const HELP = `Zdoláno makes 3D maps of runs, hikes and places for a 3D printer: real mountains or city buildings, the route, names, and a frame with the title, distance, climb, time and date.
 Start with make_map. Look at the picture it returns before you answer, and fix what looks wrong with change_map (for example names that hide the route, or a title that was cut).
 Then give the person the link: it opens the finished map in 3D in their browser, where they can turn it and change everything by hand. Tell them size, price and print time in a sentence.
 Change an existing map with change_map instead of making a new one. Save a file with save_map only when the person wants the file. Prices are examples from the settings of the site.`;

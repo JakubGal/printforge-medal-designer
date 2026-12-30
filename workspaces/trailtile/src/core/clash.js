@@ -1,5 +1,5 @@
 // Colours that somebody chose and that can hardly be told from what they touch: the route from the land, names from the ground, letters from the frame. For each one there is one way out.
-import { DETAIL, FILAMENTS, colorsOf, contrast, inResin, lab, looks, oneColour, palette } from './design.js';
+import { DETAIL, FILAMENTS, colorsOf, contrast, inResin, lab, looks, onOne, oneColour, palette } from './design.js';
 
 /** What the route runs over, by the names that people have for it. */
 const PARTS = { water: ['water', 'stream'], wood: ['forest', 'forest2', 'green'], ground: ['ground', 'low', 'mid', 'high', 'peak', 'bare'], road: ['road'], roof: ['roof', 'flat'], house: ['wall'], resin: ['resin'] };
@@ -18,7 +18,9 @@ function closest(now, own, passes, up = 0, have = PLAIN) {
  * used: {role: share of the picture} of the finished map. Only colours chosen by hand count: a palette is right as it is, and in a piece of one colour everything is meant to look the same.
  */
 export function clashes(d, used) {
-  const c = colorsOf(d); if (!used || oneColour(c)) return []; const own = palette(d.palette).colors, hand = r => r in d.colors, resin = !!DETAIL[d.detail].resin, cast = resin ? inResin(d) : [], have = d.only?.length > 1 ? d.only : PLAIN, out = [];
+  const c = colorsOf(d); if (!used || oneColour(c)) return [];
+  if (onOne(d)) { if (!used.label || contrast(c.label, c.frame) >= 2.6) return []; const q = closest(c.label, c.label, h => contrast(h, c.frame) >= 3.7, 0, d.only?.length > 1 ? d.only : PLAIN); return [{ what: 'label', on: 'frame', roles: ['label', 'names', 'frame'], fix: q && { part: 'label', roles: ['label'], color: q.color, how: q.how } }]; }      // a print in one colour, for somebody who paints: only its letters have to be read
+  const own = palette(d.palette).colors, hand = r => r in d.colors, resin = !!DETAIL[d.detail].resin, cast = resin ? inResin(d) : [], have = d.only?.length > 1 ? d.only : PLAIN, out = [];
   if (used.route && !cast.includes('route')) {
     const all = Object.values(PARTS).flat().filter(r => r === 'resin' ? resin : used[r] > TINY && !cast.includes(r)), far = r => looks(c.route, c[r]), lost = all.filter(r => (hand('route') || hand(r)) && far(r) < ALIKE);
     if (lost.length) {

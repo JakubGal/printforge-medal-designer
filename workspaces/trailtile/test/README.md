@@ -1,6 +1,6 @@
 # Tests
 
-`npm test` runs everything, three tests at a time, in about five minutes. Only `print.mjs`, `resin.mjs`, `again.mjs`, `words.mjs`, `mcp.mjs`, `first.mjs`, `names.mjs` and `seams.mjs` need the internet, for the map data.
+`npm test` runs everything, three tests at a time, in about five minutes. Only `print.mjs`, `resin.mjs`, `painting.mjs`, `again.mjs`, `words.mjs`, `mcp.mjs`, `first.mjs`, `names.mjs` and `seams.mjs` need the internet, for the map data.
 
 | File | What it checks |
 | --- | --- |
@@ -32,6 +32,7 @@
 | `surface.mjs` | measured heights, without the internet: the file formats of the land survey offices, houses that get their true height and roof, a church out of laser points as a closed solid with straight walls and without the crane above it, and what happens when a server is busy, silent or answers nonsense |
 | `inlays.mjs` | the coloured parts that are glued into a resin map: room all around, nothing too thin, nothing that touches |
 | `resin.mjs` | builds real maps for a resin printer and checks the body, the pockets and the parts |
+| `painting.mjs` | painting a print by hand: what a design remembers of it, own strokes that stay on their place in the world, hours and prices, and all twelve kinds in both levels on a map of mountains, a town, a map in layers, one that shows only the line, and a country: strokes that a hand can paint, real paints, a name for every step in both languages, always the same painting |
 | `again.mjs` | a map that is changed step by step is the same as one built from the beginning |
 | `print.mjs` | builds real maps and checks the print files: closed solids, no real overlaps, flat on the plate, land colours that change only between two layers, every colour in the 3MF and STL files |
 | `slices.mjs` | the slicer behind the view "As printed", without the internet: known shapes give the right layers, line widths, filled tops and colours, no line stands out of its solid, and from above every spot has the layer and the colour of the solid |

@@ -12,6 +12,7 @@ import { nameOf } from '../src/core/find.js';
 import { blank, pack, unpack } from '../src/core/design.js';
 import { EXAMPLES } from '../src/ui/examples.js';
 import { arrangements, whyNoMore } from '../src/core/tiles.js';
+import { BELOW, PAINTED, LEVELS } from '../src/core/handmade.js';
 
 const at = p => new URL(`../src/${p}`, import.meta.url), source = p => readFile(at(p), 'utf8'), files = async d => (await readdir(at(d))).filter(f => f.endsWith('.js')).map(f => d + f);
 /** The string that starts at i, and where it ends. In a template every ${value} becomes "7"; one with a condition inside is marked. */
@@ -34,10 +35,14 @@ function given(s, calls) {
 }
 const holes = t => [...new Set(t.match(/\{\w+\}/g) || [])].sort().join(), few = l => `${l.length}: ${l.slice(0, 6).map(t => JSON.stringify(t)).join(', ')}`;
 
-const page = new Set(); for (const f of [...await files('ui/'), 'core/files.js', 'core/kit.js', 'core/tilekit.js', 'core/basket.js']) for (const l of given(await source(f), /(?<![\w.$])(?:tx|rich)\(/g)) page.add(l.text);
+const page = new Set(); for (const f of [...await files('ui/'), 'core/files.js', 'core/kit.js', 'core/tilekit.js', 'core/basket.js', 'core/handmade.js', 'core/effort.js']) for (const l of given(await source(f), /(?<![\w.$])(?:tx|rich)\(/g)) page.add(l.text);
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8'); for (const re of [/<title>(.*?)</g, /name="description" content="(.*?)"/g, /class="skip"[^>]*>(.*?)</g, /aria-label="(.*?)"/g]) for (const m of html.matchAll(re)) page.add(m[1]);
 for (const l of [...Object.keys(SHAPES).map(sizesOf), STYLES, SHAPES, FRAMES, SIGNS, DETAIL, RESIN_PRINTERS, PALETTES, LOOKS].flatMap(Object.values)) { page.add(l.label); if (l.hint) page.add(l.hint); }
 for (const t of [...Object.values(GLUED), ...Object.values(FONTS), ...Object.values(ROLES), 'Border', 'Base', 'Frame and base', ...Object.values(GROUPS), ...FILAMENTS.map(f => f[0]), ...Object.values(FLAGS).map(f => f[0]), ...EXAMPLES.flatMap(e => [e.title, e.note]), 'Light {colour}', 'Dark {colour}']) page.add(t);
+// painting by hand: the kinds, what is printed below, the tools of the own brush, and the steps, which are named where they are painted
+for (const l of [PAINTED, LEVELS].flatMap(Object.values)) for (const t of [l.label, l.hint, l.town]) if (t) page.add(t); for (const t of Object.values(BELOW)) page.add(t);
+const [kinds, painting, bar] = await Promise.all(['core/kinds.js', 'core/painting.js', 'ui/handbrush.js'].map(source)), steps = [...[kinds, painting].flatMap(s => given(s, /\bc\.(?:brush|coat|dabs|dots|pen|rims|rings|scribble|trees|wash)\(/g)), ...given(painting, /(?<![\w.])(?:layer|line)\(/g)].map(l => /^(height|band) \d$/.test(l.text) ? l.text.replace(/\d/, '{n}') : l.text).filter(t => t !== 'eraser'), tools = [...bar.slice(bar.indexOf('const TOOLS = {')).split('\n')[0].matchAll(/: \['([^']+)'/g)].map(m => m[1]);
+check('the steps of a painting and the tools of the brush are found', steps.length > 60 && steps.includes('roofs and trees') && steps.includes('height {n}') && tools.length === 5, `${new Set(steps).size} steps, ${tools}`); for (const t of [...steps, ...tools, 'Undo', 'Redo']) page.add(t);
 for (const shape in SHAPES) for (const a of arrangements({ ...blank(), shape })) page.add(a.label); for (const shape of ['circle', 'hexagon', 'square']) page.add(whyNoMore({ shape, tiles: Array.from({ length: 99 }, (_, i) => [i, 0]) }));
 for (const t of ['aria-label', 'Heights: {a}']) page.delete(t);      // code and a comment in lang.js
 
@@ -70,7 +75,7 @@ for (const id of ['sk']) {
   console.warn = warn; check(`${id}: nothing was asked for in vain`, !heard.length, few(heard)); heard = [];
   if (id === 'sk') {
     check('one, a few and many in Slovak', [1, 2, 4, 5, 21].map(n => tx('{n} filaments instead of {m}', { n, m: 9 })).join() === '1 filament namiesto 9,2 filamenty namiesto 9,4 filamenty namiesto 9,5 filamentov namiesto 9,21 filamentov namiesto 9');
-    const s = [said('The line drawn is 26.3 km long, so its climb would not fit 30.5 km. It was left off the frame; give "climb" to print one.'), said('Fits printers like the Bambu Lab A1, P1 and X1 or the Bambu Lab A2L and H2D, and bigger ones.'), kind('place_of_worship'), kind('something_new'), filament('Dark ocean blue 2')]; check('sentences of the engine in Slovak', s[0].includes('26,3\u00a0km') && s[0].includes('30,5\u00a0km') && s[1] === 'Zmestí sa na tlačiarne ako Bambu Lab A1, P1 a\u00a0X1 alebo Bambu Lab A2L a\u00a0H2D a\u00a0na väčšie.' && s[2] === 'kostol' && s[3] === 'miesto' && s[4] === 'Tmavšia oceánska modrá 2', s.join(' | '));
+    const s = [said('The line drawn is 26.3 km long, so its climb would not fit 30.5 km. It was left off the frame; give "climb" to print one.'), said('Fits printers like the Bambu Lab A1, P1 and X1 or the Bambu Lab A2L and H2D, and bigger ones.'), kind('place_of_worship'), kind('something_new'), filament('Dark marine blue 2')]; check('sentences of the engine in Slovak', s[0].includes('26,3\u00a0km') && s[0].includes('30,5\u00a0km') && s[1] === 'Zmestí sa na tlačiarne ako Bambu Lab A1, P1 a\u00a0X1 alebo Bambu Lab A2L a\u00a0H2D a\u00a0na väčšie.' && s[2] === 'kostol' && s[3] === 'miesto' && s[4] === 'Tmavšia morská modrá 2', s.join(' | '));
     const top = { name: 'Babia Góra / Babia hora', 'name:pl': 'Babia Góra', 'name:sk': 'Babia hora' }, stones = { name: 'Śląskie Kamienie / Dívčí kameny', 'name:pl': 'Śląskie Kamienie', 'name:cs': 'Dívčí kameny' }, two = [nameOf(top, ''), nameOf(top, '', 'sk'), nameOf(top, 'pl', 'sk'), nameOf(stones, '', 'sk'), nameOf({ name: 'Vahrn - Varna' }, '', 'sk'), nameOf({ name: 'Wien', 'name:sk': 'Viedeň' }, '', 'sk')].join('|');
     const kept = { ...blank(), names: { ...blank().names, maker: 'sk' } }; check('a place with two names gets the Slovak one, then the Czech one', two === 'Babia Góra|Babia hora|Babia Góra|Dívčí kameny|Vahrn|Wien' && unpack(pack(kept)).names.maker === 'sk' && blank().names.maker === '', two);
     const mixed = ['\u1403\u1483\u1431\u140a\u1550\u152a\u1483 Arctic Bay', 'F\u00e8s \u2d3c\u2d30\u2d59 \u0641\u0627\u0633', '\u0426\u0440\u043d\u0430 \u0413\u043e\u0440\u0430 / Crna Gora', '\u02bbIolani Palace', '\u0126al Qormi', '\u00c5'].map(name => nameOf({ name }, '')).join('|'); check('of a name in several scripts the letters stay that can be printed', mixed === 'Arctic Bay|F\u00e8s|Crna Gora|\u02bbIolani Palace|\u0126al Qormi|\u00c5', mixed);

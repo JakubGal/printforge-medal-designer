@@ -4,7 +4,7 @@ import { decodeImage } from './core/images.js';
 import { lean } from './core/data.js';
 import { Whole, joined } from './core/whole.js';
 import { hold } from './core/tiles.js';
-import { ROLE_IDS, clean } from './core/design.js';
+import { ROLE_IDS, clean, colorsOf, onOne, painted } from './core/design.js';
 import { colourPlan, usedRoles } from './core/picture.js';
 import { estimate, savings, tileOf } from './core/estimate.js';
 import { makeFile } from './core/files.js';
@@ -18,7 +18,7 @@ import { CREASE, edges, shore, soft } from './ui/normals.js';
 import { CONFIG } from '../config.js';
 
 const readAsset = async path => { const r = await fetch(new URL('../' + path, import.meta.url)); if (!r.ok) throw new Error('A file of this site is missing: ' + path); return new Uint8Array(await r.arrayBuffer()); };
-let K = null, builder = null, running = null, sent = new Map(), town, laid;
+let K = null, builder = null, running = null, sent = new Map(), town, laid, last = null, artist = null;
 
 async function start(paintSize, few = false) { if (!builder) { if (few) lean(); K = await kernel(readAsset); builder = new Whole({ K, readAsset, decodeImage, fine: true, paintSize, few, crew: makeCrew(async () => K) }); } return builder; }
 
@@ -57,7 +57,13 @@ function cleared({ share, all }, t) {
   for (const k of [...sent.keys()]) { const [name, of] = k.split(' '); if (name === 'buildings' && other || all && /^(names|places)$/.test(k) || of && (all ? all.some(q => q.id === of) : !t.with.includes(of) || name === 'resin' && of === t.id || /^(route|buildings)$/.test(name) && moved)) sent.delete(k); }
 }
 
-async function build({ id, design, paintSize, few, again }) {
+/** Paints maps. It is only there once somebody asks for it. */
+const painter = async () => new (await import('./core/atelier.js')).Atelier();
+/** What a painting depends on, apart from the map itself. */
+const kindOf = d => JSON.stringify([d.paint.kind, d.paint.level, d.paint.swap, d.paint.base, d.routeWidth, onOne(d) ? 0 : colorsOf(d)]);
+const loose = p => [...new Set([p.ground.data, p.heads, p.pts, p.walls?.list, ...p.layers.flatMap(l => [l.want, l.fill?.pos, l.fill?.tint, l.fill?.way])].filter(Boolean).map(q => q.buffer))];
+
+async function build({ id, design, paintSize, few, again, hand }) {
   side = null; const b = await start(paintSize, few), d = clean(design), stop = new AbortController(); running = { id, stop };
   const emit = (name, v, t) => {
     if (stop.signal.aborted) return; const own = t && !v?.all ? ' ' + t.id : '', k = name + own; if (name === 'blocks') sent.delete('buildings' + own); else { if (sent.get(k) === v && v !== undefined) return; sent.set(k, v); }
@@ -65,7 +71,13 @@ async function build({ id, design, paintSize, few, again }) {
     made = []; const value = (view[name] || (q => q))(v, t); if (name === 'land') cleared(value, t); if (t) placed(value, t.at); postMessage({ id, part: name, value, tile: t?.id }, [...new Set(made)]); made = [];
   };
   const ready = (r, later = false) => { const plan = colourPlan(d, r); postMessage({ id, done: true, later, rough: !!r.late, used: usedRoles(r), estimate: Object.fromEntries(['standard', 'fine', 'resin'].map(k => [k, estimate(d, r, CONFIG, k)])), savings: savings(d, r, CONFIG), colours: plan.groups.length, credits: r.credits, measured: r.measured, real: r.real, coarse: r.coarse }); };
-  ready(await b.build(d, { emit, again, sketch: true, signal: stop.signal, first: r => ready(r, true), progress: (text, f, q) => postMessage({ id, progress: text, value: f, ...q }) }));      // later: the map is there, real 3D models are still on their way
+  // the painting comes last. Is it the same as before, on the same map, it is not sent again
+  const brush = async r => {
+    if (stop.signal.aborted) return; last = { r, few }; if (!painted(d) && !hand) { if (sent.get('paint')) { sent.delete('paint'); postMessage({ id, part: 'paint', value: null }); } return; }
+    const key = kindOf(d), was = sent.get('paint'), P = artist ||= await painter(), see = P.see(r, few); if (was?.key === key && was.see === see && (was.own || !hand && !d.paint.own.length)) return; const own = hand || d.paint.own.length > 0, p = P.paint(d, r, { few, own }); sent.set('paint', { key, see, own }); postMessage({ id, part: 'paint', value: p }, loose(p));
+  };
+  const r = await b.build(d, { emit, again, sketch: true, signal: stop.signal, first: r => ready(r, true), progress: (text, f, q) => postMessage({ id, progress: text, value: f, ...q }) });      // later: the map is there, real 3D models are still on their way
+  await brush(r); ready(r);
 }
 
 const buffers = (v, out = new Set()) => { if (ArrayBuffer.isView(v)) out.add(v.buffer); else if (v && typeof v === 'object') for (const q of Object.values(v)) buffers(q, out); return out; };
@@ -75,6 +87,7 @@ async function other({ id, design, paintSize, one = false, rough = 0 }) {
   await start(paintSize); clearTimeout(idle); made = []; const d = clean(design), stop = new AbortController(), parts = {}; running = { id, stop, extra: true }; if (one && d.tiles.length > 1) { hold(d); d.tiles = [[0, 0]]; }
   const own = rough && side?.env.rough === rough ? side : new Whole({ ...builder.env, paintSize, rough }); own.real = builder.real; if (rough) side = own; const put = (n, v) => { if (n !== 'blocks') parts[n] = (view[n] || (q => q))(v); }, r = await own.build(d, { signal: stop.signal, progress: (t, f) => postMessage({ id, progress: t, value: f }), emit: (n, v, t) => { if (!t) put(n, v); } });
   if (r.tiles) { const j = joined(r); for (const [n, k] of [['land', 'land'], ['route', 'route'], ['buildings', 'city'], ['resin', 'resin']]) put(n, j[k]); }      // drawn like a single piece
+  if (painted(d) && !rough) parts.paint = (await painter()).paint(d, r, { few: true });
   postMessage({ id, parts, used: usedRoles(r), estimate: rough ? null : estimate(d, r, CONFIG, d.detail) }, [...(rough ? new Set(made) : buffers(parts))]); made = []; if (rough) idle = setTimeout(() => { side = null; }, 20000);
 }
 
@@ -87,8 +100,8 @@ async function make({ id, design, what, title, tile, words = 'en' }) {
 
 /** The solids of the print file, for the view "As printed". */
 async function solid({ id, design, tile }) {
-  const b = await start(1800), d = clean(design), r = await b.build(d, { progress: (t, f, q) => postMessage({ id, progress: t, value: f * 0.4, ...q }) }), q = tileOf(d, r, tile), print = pieces(K, q.d, q.b, (t, f) => postMessage({ id, progress: t, value: 0.4 + f * 0.6 }));
-  postMessage({ id, print }, [...buffers(print)]);
+  const b = await start(1800), d = clean(design), r = await b.build(d, { progress: (t, f, q) => postMessage({ id, progress: t, value: f * 0.4, ...q }) }), q = tileOf(d, r, tile), print = pieces(K, q.d, q.b, (t, f) => postMessage({ id, progress: t, value: 0.4 + f * 0.6 })), at = q.at || [0, 0], plan = painted(d) ? (artist ||= await painter()).paint(d, r, { few: last?.few }) : null;
+  if (plan) print.paint = { plan, mine: [print.mid[0] + at[0], print.mid[1] + at[1]] }; const move = [...buffers({ ...print, paint: null })]; postMessage({ id, print }, plan ? [...move, ...loose(plan)] : move);
 }
 
 /** Heights of a new route, and the style that suits it. */
@@ -97,12 +110,15 @@ async function look({ id, design, style: wanted = true }) {
   const heights = need ? heightsAlong(lines, env) : null, [h, style] = await Promise.all([heights?.catch(() => null), wanted ? guessStyle(d, env, undefined, heights).catch(() => null) : null]); postMessage({ id, style, climb: h?.climb ?? null, ele: h?.ele ?? null });
 }
 
+/** The map on the screen with another painting. brief: only how long that takes and which paints. */
+async function paint({ id, design, brief, hand }) { if (!last) throw Object.assign(new Error('stopped'), { name: 'AbortError' }); const p = (artist ||= await painter()).paint(clean(design), last.r, { few: last.few, brief, own: hand }); postMessage({ id, plan: p }, brief ? [] : loose(p)); }
+
 const queue = []; let working = false;
 async function next() {
   if (working) return; working = true;
   while (queue.length) {
     const job = queue.shift();
-    try { await ({ make, other, pieces: solid }[job.type] || build)(job); }
+    try { await ({ make, other, paint, pieces: solid }[job.type] || build)(job); }
     catch (e) { if (e.name !== 'AbortError') { console.error(e); sent = new Map(); postMessage({ id: job.id, error: say(e), broken: broken(e) }); } else postMessage({ id: job.id, stopped: true }); }
     running = null;
   }
@@ -118,6 +134,6 @@ onmessage = e => {
   if (m.type === 'look') { look(m).catch(err => postMessage({ id: m.id, error: say(err) })); return; }
   if (m.type === 'pick' || m.type === 'models') { (async () => postMessage({ id: m.id, ...(builder ? await builder[m.type](m) : { place: null, found: [], more: [] }) }))().catch(err => postMessage({ id: m.id, error: say(err) })); return; }
   if (m.type === 'build' || running?.extra) running?.stop.abort();
-  if (m.type === 'build') for (let i = queue.length - 1; i >= 0; i--) if (!/make|pieces/.test(queue[i].type)) { const [q] = queue.splice(i, 1); if (q.type === 'other') postMessage({ id: q.id, stopped: true }); }
+  if (m.type === 'build') for (let i = queue.length - 1; i >= 0; i--) if (!/make|pieces/.test(queue[i].type)) { const [q] = queue.splice(i, 1); if (/other|paint/.test(q.type)) postMessage({ id: q.id, stopped: true }); }
   queue.push(m); next();
 };

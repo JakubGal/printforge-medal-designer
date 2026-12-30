@@ -17,9 +17,9 @@ Clearing site data can erase locally stored projects. Export project JSON for a
 portable backup. Browser storage belongs to the exact origin, so data does not
 automatically move between localhost, a preview hostname, and the final domain.
 
-## Trailtile and public map services
+## Zdoláno and public map services
 
-Trailtile reads the file of a run in the visitor's browser and does not send it
+Zdoláno reads the file of a run in the visitor's browser and does not send it
 anywhere. The current map, the chosen language, and a country that the visitor
 picks for the ready maps are kept in localStorage. A link that a visitor shares
 contains the route and the texts of the map. What the visitor hid around the
@@ -42,7 +42,7 @@ sees the visitor's IP address, the address of the PrintForge site, and this:
 These services are run by other people and have privacy terms of their own.
 
 The guide **Find my run** only opens pages of Strava, Garmin Connect, and other
-running apps in a new tab. Visitors sign in there, and Trailtile sees neither
+running apps in a new tab. Visitors sign in there, and Zdoláno sees neither
 their password nor anything else from those accounts.
 
 ## Local/desktop AI companion
