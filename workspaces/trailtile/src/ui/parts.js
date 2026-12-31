@@ -25,6 +25,7 @@ import { putButton } from './basket.js';
 import { looksBox, palettesBox } from './looks.js';
 import { readyRoom } from './ready.js';
 import { paintPart, paintWord, workText } from './painter.js';
+import { painting } from './hidden.js';
 import { clashNote } from './clash.js';
 import { CONFIG } from '../../config.js';
 
@@ -44,7 +45,7 @@ export const PARTS = [
   ['detail', tx('Quality'), 'fine', tx('detail, finest, resolution, nozzle, resin, one colour, price')],
   ['back', tx('Back side'), 'gift', tx('message, present, dedication, hang, nail, magnets, stand')],
   ['get', tx('Order, print'), 'basket', tx('order, buy, price, print, download, file, 3MF, STL, picture, link, share, Claude')],
-];
+].filter(([id]) => painting || id !== 'paint');
 
 const KM = 1.609344;
 /** A number the way people write it: 42.2, 42,195, 1 523 m. Whether "1,523" means thousands is decided by the number it should be `like`. */

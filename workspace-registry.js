@@ -25,7 +25,7 @@ export const WORKSPACES = Object.freeze([
     id: 'trailtile',
     name: 'Zdoláno',
     category: 'Runs & places',
-    description: 'Turn a run, a hike, a city, or a single building into a 3D map for the wall. Upload the file from your watch or draw a route, choose colors and a frame, or a way to paint it by hand, and see every detail.',
+    description: 'Turn a run, a hike, a city, or a single building into a 3D map for the wall. Upload the file from your watch or draw a route, choose colors and a frame, and see every detail that will print.',
     href: './workspaces/trailtile/',
     status: 'ready',
     action: 'Open studio',

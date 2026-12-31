@@ -1,4 +1,5 @@
 // Ties the page together: the design, the engine in its worker, the 3D view and the settings.
+import './hidden.js';      // before everything that opens a design
 import { mine as printer } from './myprinter.js';
 import { HIGHEST, fit, lower, tooHigh } from '../core/printers.js';
 import { el, icon, copy, save, toast, debounce, narrow, touch, Tap } from './dom.js';

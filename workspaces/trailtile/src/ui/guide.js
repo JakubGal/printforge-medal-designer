@@ -2,6 +2,7 @@
 import { el, icon, toast } from './dom.js';
 import { tx, comma } from './lang.js';
 import { appNames } from './findrun.js';
+import { painting } from './hidden.js';
 
 let styled = null;
 /** Loads the look of the walks and of their window. */
@@ -17,11 +18,11 @@ const WISHES = [
   ['paint', tx('Painted by hand'), tx('Twelve ways to paint your map, or take the brush yourself'), 2],
   ['tiles', tx('One picture of several tiles'), tx('As wide as your sofa, joined at the back'), 1],
   ['around', tx('A look around the editor'), tx('The five things that everybody needs'), 1],
-];
+].filter(([id]) => painting || id !== 'paint');
 
 /** Starts a walk: one of these, or the id of an example. Any other name leads to the window with all of them. */
 export async function startWalk(app, id) {
-  try { const { walk } = await import('./tours.js'), w = await walk(app, id); if (!w) guideBox(app); return w; } catch (e) { console.error(e); toast(tx('This could not be opened. Reload the page and try again.'), { bad: true }); return null; }
+  if (id === 'paint' && !painting) id = ''; try { const { walk } = await import('./tours.js'), w = await walk(app, id); if (!w) guideBox(app); return w; } catch (e) { console.error(e); toast(tx('This could not be opened. Reload the page and try again.'), { bad: true }); return null; }
 }
 /** The small button below the card of an example. */
 export const howMade = (app, e) => el('button.link.how', { type: 'button', 'aria-label': tx('How \u201c{title}\u201d was made', { title: tx(e.title) }), onclick: () => startWalk(app, e.id) }, tx('How it was made'));

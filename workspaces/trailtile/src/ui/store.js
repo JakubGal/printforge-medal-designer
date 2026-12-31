@@ -1,6 +1,8 @@
 // The design being edited: changes, undo, saving between visits and links.
 import { blank, clean, pack, unpack } from '../core/design.js';
 import { forOthers } from '../core/layout.js';
+import { painted } from '../core/handmade.js';
+import { addressFor } from './hidden.js';
 
 const KEY = 'trailtile.last';
 export class Store {
@@ -29,4 +31,4 @@ export function lastDesign() { try { const s = localStorage.getItem(KEY); return
 /** Changes the design that is kept from the last visit. */
 export function amendLast(change) { const d = lastDesign(); if (d) try { localStorage.setItem(KEY, pack(change(d))); } catch { /* it stays as it is */ } }
 /** A link that opens this map, for sharing and for orders. */
-export const linkTo = d => `${location.origin}${location.pathname}#d=${pack(forOthers(d))}`;
+export const linkTo = d => `${addressFor(painted(d))}#d=${pack(forOthers(d))}`;

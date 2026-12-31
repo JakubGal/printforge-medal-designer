@@ -19,8 +19,6 @@ If a person asks you for a 3D map, write a link like the ones below and give it 
 - A tourist map, with the sights bigger than they are and their names: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#place=Starom%C4%9Bstsk%C3%A9%20n%C3%A1m%C4%9Bst%C3%AD,%20Praha&width=2&title=Praha&style=city&detail=fine&tourist=1.6
 - A mountain range as one large picture of seven hexagons that are printed one by one: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#place=Gerlachovsk%C3%BD%20%C5%A1t%C3%ADt&width=20&title=Vysok%C3%A9%20Tatry&tiles=flower7&size=150
 - A city run with one building in its own colour: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#via=Brandenburger%20Tor|Reichstag|Siegess%C3%A4ule&near=Berlin&title=Berlin&style=city&detail=fine&mark=Brandenburger%20Tor%20x2
-- A summit that is printed in one dark colour and then painted by hand, with white peaks: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#via=%C5%A0trbsk%C3%A9%20Pleso|Rysy&way=return&title=Rysy&paint=snow
-- An old town, painted by hand in detail, every house in another colour: https://jakubgal.github.io/printforge-medal-designer/workspaces/trailtile/#place=%C4%8Cesk%C3%BD%20Krumlov&width=1.6&title=%C4%8Cesk%C3%BD%20Krumlov&style=city&paint=story&paint_detail=fine
 
 ## Ready maps
 
@@ -34,7 +32,6 @@ About 500 famous runs, hikes, walks, long trails and buildings are finished alre
 - Mountains: `style=relief` with `detail=standard`. Cities: `style=city` with `detail=fine` and 1.5 to 4 km across, so houses stay visible. For a resin (SLA) printer: `style=city` with `detail=resin` and 1 to 2 km across, so that windows show.
 - A country, a region or a national park: `place` alone is enough, the width, the border and the names of its towns come by themselves. With `border=line` the land around it is there as well, and the borders of the neighbouring countries.
 - One building: `place` with its name and town, `style=city`, `detail=fine` or `resin`, and a `width` of about twice the building. The roofs, towers, trees and stairs around it come by themselves, and for many famous buildings a real 3D model.
-- For a present or a special race: `paint` has the print painted by hand afterwards. That costs the hours of a person, and every piece is a little different. The person can also take a brush on the page and paint on the map.
 - You can't see the result from a link, so tell the person what you chose and offer to change it. To change it, write the link again with other values.
 
 ## Words
@@ -74,11 +71,6 @@ About 500 famous runs, hikes, walks, long trails and buildings are finished alre
 - `filaments`: At most this many colours, 1 to 12. Fewer colours print faster and cost less.
 - `height`: Height of the mountains or buildings: 1 = normal, 0.3 to 2.5.
 - `turn`: Degrees the map is turned, 0 = north up.
-
-### Painted by hand
-- `paint`: Once it is printed, somebody paints it by hand with a brush and acrylic paint. The site paints the map by itself, stroke by stroke, and writes a plan with the paints, the brushes and every step. snow = a dark print, brushed lighter and lighter up to white peaks; nature = woods, meadows, rock and snow as they are outside; water = thin paint that runs, on a white print; glow = warm light on one side, blue shade on the other; ink = black ink and a little colour, as if drawn on the way; night = moonlight on the slopes, lamps in the streets and light behind the windows; story = friendly colours, and a little fir tree for every wood; gold = a black print with fine golden ridges; layers = every height in its own colour, from night blue to yellow; atlas = fine brown strokes, like a map from two hundred years ago; thick = bright, thick strokes like an oil painting; shade = dark hollows, light ridges and white peaks on your own colours. Left out: none, it stays as it is printed
-- `paint_detail`: Only with paint: quick = a few fast strokes on peaks, heights and the route, enough for most runs; fine = fine strokes everywhere, and in towns every roof and window, which takes a few hours. Default: fine for towns, quick for everything else
-- `paint_base`: Only with paint: one = everything below the paint is printed in one colour, quicker and cheaper; own = it is printed in the colours of the palette, and the paint gives them light and shadow, only for snow, glow, ink, gold, atlas, shade. Left out: what suits the kind of painting
 
 ### Piece
 - `shape`: Outline of the piece. A poster has room for a height profile and more text. Default: hexagon One of: hexagon, circle, square, poster.

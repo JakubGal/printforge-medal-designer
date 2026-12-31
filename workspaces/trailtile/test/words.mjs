@@ -1,7 +1,9 @@
 // Maps from words: a few requests, all links in llms.txt, and messages for mistakes.  node test/words.mjs   (needs the internet)
 import { readFile } from 'node:fs/promises';
 import { check, rejects, end } from './check.mjs';
-import { designFrom, WORDS } from '../src/core/words.js';
+import { designFrom, wordsNow } from '../src/core/words.js';
+import { offered } from '../src/core/handmade.js';
+import { CONFIG } from '../config.js';
 import { candidates } from '../src/core/names.js';
 import { layout } from '../src/core/layout.js';
 import { loadArea } from '../src/core/scene.js';
@@ -10,7 +12,7 @@ import { blank, clean } from '../src/core/design.js';
 import { layoutsOf } from '../src/core/tiles.js';
 import { bounds } from '../src/core/layout.js';
 
-const text = await readFile(new URL('../llms.txt', import.meta.url), 'utf8'), links = [...text.matchAll(/^- [^:]+: (http\S+#\S+)$/gm)].map(m => Object.fromEntries(new URLSearchParams(m[1].split('#')[1]))); check('llms.txt has examples', links.length >= 4); check('llms.txt explains every word', Object.keys(WORDS).every(k => text.includes(`\`${k}\``)));
+offered.painting = !!CONFIG.painting; const text = await readFile(new URL('../llms.txt', import.meta.url), 'utf8'), links = [...text.matchAll(/^- [^:]+: (http\S+#\S+)$/gm)].map(m => Object.fromEntries(new URLSearchParams(m[1].split('#')[1]))); check('llms.txt has examples', links.length >= 4); check('llms.txt explains every word', Object.keys(wordsNow()).every(k => text.includes(`\`${k}\``)));
 for (const q of links) { const r = await designFrom(q), d = r.design; check(`link for ${q.title || q.place}`, d.title === (q.title || r.places[0].name) && (q.place ? d.area && !d.route : d.route?.km > 2) && !d.border === !/^Slovensko$/.test(q.place) && (!q.mark || d.marks.length === 1 && d.marks[0].big === 2) && (!q.tourist || d.tour.on) && (!q.km || d.route.km === +q.km) && (!q.time || d.route.seconds > 0), `${r.places.map(p => p.name).join(' > ')}${d.route ? `, ${d.route.km} km` : `, ${d.area.width} m wide`}`); }
 const base = (await designFrom({ place: 'Zermatt', width: 8, names: ['Matterhorn'], colors: 'route:#ff3300|water:#112233' })).design; check('own names and colours', base.names.own.length === 1 && base.colors.route === '#ff3300');
 const c = (await designFrom({ title: '', hide: ['Matterhorn'], colors: [], palette: 'night', message: 'For Dad', runs: ['2024 4:12:07', '17 May 2025 3:59:01', '2026'] }, { base })).design; check('changes and takes away', c.title === '' && !c.names.own.length && !Object.keys(c.colors).length && c.palette === 'night' && c.message === 'For Dad' && JSON.stringify(c.frame.runs) === '[["2024","4:12:07"],["17 May 2025","3:59:01"],["2026",""]]', JSON.stringify(c.frame.runs));

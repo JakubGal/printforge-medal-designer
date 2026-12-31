@@ -9,6 +9,7 @@ import { DETAIL, colorsOf, filamentName, rollOf } from '../core/design.js';
 import { isLoose } from '../core/border.js';
 import { there, free } from './looks.js';
 import { money } from './parts.js';
+import { hide, secret } from './hidden.js';
 
 document.head.append(el('link', { rel: 'stylesheet', href: new URL('./painter.css', import.meta.url).href }));
 const W = 164, H = 123, FILL = 1.14, KEEP = 72, LAME = 4000;      // the small pictures, and how much of them the map fills; how many are kept; a computer that needs so many ms for one of them only shows the ready ones
@@ -29,7 +30,8 @@ export function paintPart(p) {
   const { c, app } = p, { store } = app, on = d => !!d.paint.kind, only = (box, test = on) => { c.follow(d => { box.hidden = !test(d); }); return box; };
   const says = el('p.hint'), kinds = kindsBox(p); c.follow(d => { says.textContent = on(d) ? hintOf(d.paint.kind, d) : tx('{Tap} a picture, and your map is painted in this way.', { Tap }); });
   const play = c.button(tx('Watch it being painted'), () => app.watchPainting(), 'play', 'quiet watch'), off = c.button(tx('Without paint'), () => store.change(d => paintAs(d, '')), 'close', 'quiet');
-  return [el('p.hint', tx('It is printed first, then painted by hand with a brush and acrylic paint. The strokes you see on your map are the ones that get painted.')), kinds, says, only(el('div.btns', play, off)), only(levels(p)), only(beneath(p)), ownBox(p), only(pots(p), painted)];
+  return [el('p.hint', tx('It is printed first, then painted by hand with a brush and acrylic paint. The strokes you see on your map are the ones that get painted.')), kinds, says, only(el('div.btns', play, off)), only(levels(p)), only(beneath(p)), ownBox(p), only(pots(p), painted),
+    secret && el('p.hint', tx('Visitors do not see this part, it is switched on in this browser only. When you hide it, the open map loses its paint; a map in the basket keeps it for the next time.'), ' ', el('button.link', { type: 'button', onclick: hide }, tx('Hide it here too')))];
 }
 
 // ------------------------------------------------------------------ the kinds, as pictures of this map

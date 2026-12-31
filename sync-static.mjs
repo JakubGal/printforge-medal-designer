@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 
 const root = process.cwd();
 const destination = join(root, 'public');
-const releaseTag = '20261230-release55';
+const releaseTag = '20261231-release56';
 const rootFiles = [
   'index.html',
   '404.html',

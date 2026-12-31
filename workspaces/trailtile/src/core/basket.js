@@ -7,7 +7,7 @@ import { wholeOf, layoutsOf } from './tiles.js';
 import { factText } from './route.js';
 import { fileName, slug } from './files.js';
 import { printersFor } from './printers.js';
-import { PAINTED, onOne, paintNote, painted, paintedText } from './handmade.js';
+import { PAINTED, offered, onOne, paintNote, painted, paintedText } from './handmade.js';
 import { PAINTS } from './paints.js';
 import { workText } from './effort.js';
 import { magnets } from './back.js';
@@ -19,8 +19,8 @@ const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += S
 const raw = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), squeeze = x => b64(deflateSync(strToU8(JSON.stringify(x)), { level: 9 })), unsqueeze = (s, o) => JSON.parse(strFromU8(inflateSync(raw(s), o)));
 /** A design with everything that a later version of this site may do in another way: what stands at its default, and the colours that its palette has today. */
 const inks = d => colorsOf({ ...d, detail: 'fine' }), whole = x => { const d = clean(x); return { ...d, inks: inks(d) }; };
-/** The same design again. Where the palette has other colours by now, the ones of that day become colours of its own. */
-const again = x => { const d = clean(x), was = x?.inks; let now = was && inks(d); for (const r in was ? ROLES : {}) if (/^#[0-9a-f]{6}$/.test(was[r]) && was[r] !== now[r]) { dye(d, r, was[r]); now = inks(d); } return d; };
+/** The same design again. Where the palette has other colours by now, the ones of that day become colours of its own. What lay below a painting that is hidden now does not count: the plain print has the colours of its palette. */
+const again = x => { const d = clean(x), was = onOne(x || {}) && !onOne(d) ? null : x?.inks; let now = was && inks(d); for (const r in was ? ROLES : {}) if (/^#[0-9a-f]{6}$/.test(was[r]) && was[r] !== now[r]) { dye(d, r, was[r]); now = inks(d); } return d; };
 /** A design as a text for the device. */
 export const freeze = d => squeeze(whole(d));
 export const thaw = s => again(unsqueeze(s));
@@ -40,8 +40,9 @@ export const factsOf = f => { const price = between(f?.price, 0, 1e6), hours = b
  * Anything in, a safe piece out, or null when there is no design in it.
  * d: the design (frozen), name: what somebody calls it in the basket ('' = the title of the map), n: how many prints, at and changed: when it was put in and last changed,
  * of: for a map that was left without saving: the piece that it is another version of.
+ * A price with hours of painting in it is not the price of the plain print, so it is worked out again where nobody paints.
  */
-export const piece = x => !x || typeof x.d !== 'string' || !x.d ? null : { id: typeof x.id === 'string' && /^[\w-]{1,40}$/.test(x.id) ? x.id : newId(), d: x.d, name: tidy(x.name), n: times(x.n), at: between(x.at, 0, 1e14) ?? 0, changed: between(x.changed, 0, 1e14) ?? 0, facts: factsOf(x.facts), ...typeof x.of === 'string' && /^[\w-]{1,40}$/.test(x.of) && { of: x.of } };
+export const piece = x => !x || typeof x.d !== 'string' || !x.d ? null : { id: typeof x.id === 'string' && /^[\w-]{1,40}$/.test(x.id) ? x.id : newId(), d: x.d, name: tidy(x.name), n: times(x.n), at: between(x.at, 0, 1e14) ?? 0, changed: between(x.changed, 0, 1e14) ?? 0, facts: offered.painting || !x.facts?.hand ? factsOf(x.facts) : null, ...typeof x.of === 'string' && /^[\w-]{1,40}$/.test(x.of) && { of: x.of } };
 
 const seen = new Map();
 /** Opens the design of a piece. Every page asks for it again and again, so it is done only once. */
@@ -84,8 +85,11 @@ export function unpackBasket(text) {
   const [, v, s] = /^(\d+)\.([\w-]+)$/.exec(text) || []; if (v !== '1') throw new SyntaxError('basket'); const { p } = unsqueeze(s, { out: new Uint8Array(Math.min(1 << 24, 65536 + s.length * 400)) }); if (!Array.isArray(p)) throw new SyntaxError('basket');
   return p.slice(0, KINDS).map(q => { const [d, n, name, f] = Array.isArray(q) ? q : []; return d && typeof d === 'object' ? piece({ d: freeze(again(d)), n, name, facts: Array.isArray(f) && { price: f[0], hours: f[1], grams: f[2], ml: f[3], colours: f[4], rate: f[5], most: f[6], hand: f[7] } }) : null; }).filter(Boolean);
 }
-/** base: the address of this site without the part after #. */
-export const linksOf = (base, list) => ({ each: list.map(p => { const d = shown(p); return d ? `${base}#d=${once('l' + p.d, () => pack(d))}` : ''; }), all: `${base}#basket=${once(hash(JSON.stringify(list.map(p => [p.d, p.n, p.name, p.facts]))), () => packBasket(list))}` });
+/** base: the address of this site without the part after #, or a function that gives it: base(whether somebody paints a map in this link). */
+export function linksOf(base, list) {
+  const to = l => typeof base === 'function' ? base(l.some(d => !!d && painted(d))) : base, all = list.map(shown);
+  return { each: all.map((d, i) => d ? `${to([d])}#d=${once('l' + list[i].d, () => pack(d))}` : ''), all: `${to(all)}#basket=${once(hash(JSON.stringify(list.map(p => [p.d, p.n, p.name, p.facts]))), () => packBasket(list))}` };
+}
 
 // ------------------------------------------------------------------ the order
 const detailText = (d, { tx, number }) => { const what = { standard: tx('Simple'), fine: tx('Fine#quality'), resin: tx('Finest, one colour') }[d.detail]; return DETAIL[d.detail].resin ? tx('Quality: {what} (resin printer, coloured parts with a {n} mm nozzle)', { what, n: number(DETAIL[d.resin.nozzle].nozzle) }) : tx('Quality: {what} ({n} mm nozzle)', { what, n: number(DETAIL[d.detail].nozzle) }); }, coloursOf = (p, { filament }) => { const l = p.facts?.colours || []; return filamentNames(l).map((n, i) => filament(n) + (codeOf(l[i]) && ` (${codeOf(l[i])})`)); };      // with the number of the spool, so that the maker takes the right one

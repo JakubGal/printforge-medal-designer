@@ -5,6 +5,7 @@ import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CONFIG } from '../config.js';
 
 const tmp = await mkdtemp(join(tmpdir(), 'trailtile-')), pics = process.argv[2], server = fileURLToPath(new URL('../mcp/server.mjs', import.meta.url)), run = fileURLToPath(new URL('files/run.gpx', import.meta.url)), run2 = fileURLToPath(new URL('files/run-2025.gpx', import.meta.url));
 const p = spawn(process.execPath, [server], { env: { ...process.env, TRAILTILE_MAPS: join(tmp, 'maps'), TRAILTILE_PORT: '8390', TRAILTILE_SITE: '' }, stdio: ['pipe', 'pipe', 'inherit'] }), wait = new Map(), notes = []; let n = 0, bad = 0;
@@ -18,6 +19,7 @@ const hello = await ask('initialize', { protocolVersion: '2025-06-18', capabilit
 const V = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} }, d = await ask('server/discover', { _meta: V }); check('discover', d.result?.supportedVersions?.includes('2026-07-28') && d.result.resultType === 'complete' && d.result.ttlMs > 0);
 check('unknown version', (await ask('server/discover', { _meta: { ...V, 'io.modelcontextprotocol/protocolVersion': '1999-01-01' } })).error?.code === -32022); check('unknown method', (await ask('nonsense', {})).error?.code === -32601); check('unknown tool', (await use('nonsense', {})).error?.code === -32602);
 const tools = (await ask('tools/list', { _meta: V })).result; check('tools', tools.tools.length === 6 && tools.resultType === 'complete' && tools.tools.every(t => t.inputSchema.type === 'object' && t.description), JSON.stringify(tools).length + ' characters');
+check('painting by hand is offered only where visitors see it, too', /"paint":/.test(JSON.stringify(tools)) === CONFIG.painting);
 
 const a = await use('make_map', { run_file: [run, run2], palette: 'nordic', size: 160 }, { progressToken: 'p1' }); await keep(a); console.log(a.text); check('map from two run files', !a.isError && a.pics.length === 1 && /2025 .*2026 /.test(a.text) && /Snowdon/.test(a.text), `${a.ms} ms, picture ${Math.round(a.pics[0]?.data.length / 1366)} kB`);
 const prog = notes.filter(m => m.method === 'notifications/progress').map(m => m.params.progress); check('progress grows', prog.length > 3 && prog.every((v, i) => !i || v > prog[i - 1]), prog.length + ' messages');

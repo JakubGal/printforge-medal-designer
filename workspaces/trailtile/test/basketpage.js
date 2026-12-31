@@ -1,7 +1,7 @@
 // Does anything on the page of the basket lie over a text, stick out of its box or get cut off? Only a browser knows, so this is not part of all.mjs: start scripts/serve.mjs, open the site
 // with an empty basket and type into the console of the browser:  await (await import('/test/basketpage.js')).sizes()
 // It puts maps into the basket, looks at them in windows of all usual sizes and takes them out again. An empty list of faults is good.
-import { basket, RATE } from '../src/ui/basket.js';
+import { basket, rateOf } from '../src/ui/basket.js';
 import { piece, freeze, packBasket } from '../src/core/basket.js';
 import { unpack } from '../src/core/design.js';
 import { EXAMPLES } from '../src/ui/examples.js';
@@ -35,7 +35,7 @@ export function faults(doc = document) {
   scroll.scrollTop = 0; return [...out];
 }
 
-const costs = (price, hours, n) => ({ facts: { price, hours, grams: 400, most: 5, rate: RATE, colours: ['#a7b89c', '#d5d7d8', '#dcc79a', '#ffffff', '#8aa6bd', '#33373b', '#b15533', '#e8dbb7', '#93a68a', '#10305c'].slice(0, n) } });
+const costs = (price, hours, n) => ({ facts: { price, hours, grams: 400, most: 5, rate: rateOf(), colours: ['#a7b89c', '#d5d7d8', '#dcc79a', '#ffffff', '#8aa6bd', '#33373b', '#b15533', '#e8dbb7', '#93a68a', '#10305c'].slice(0, n) } });
 const map = (id, change = () => {}, more = {}) => { const d = unpack(EXAMPLES.find(e => e.id === id).design); change(d); return piece({ d: freeze(d), at: Date.now(), ...more }); };
 /** What somebody could put in: a large round map with a long message, names without an end, many of one, a resin building, an ordinary one, and a picture of three tiles. Two of them have no price yet. */
 export const maps = () => [

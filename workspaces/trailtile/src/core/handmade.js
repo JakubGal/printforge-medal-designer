@@ -32,6 +32,8 @@ export const LEVELS = { quick: { label: 'Quick', hint: 'a few fast strokes on pe
 export const TOOLS = ['brush', 'pen', 'dab', 'fill', 'walls', 'off'];
 const MOST = 400, LONG = 1500;      // own strokes in a design, and signs of one of them
 
+/** Whether painting is offered here. Where it is not, every design that is opened loses its paint and shows the print in its own colours. The page sets this in ui/hidden.js, and the tools for Claude do it with `painting` in config.js. */
+export const offered = { painting: true };
 export const blankPaint = () => ({
   kind: '', level: 'quick', base: 'one',      // kind: one of PAINTED, '' = nobody paints. base: see PAINTED
   print: {},                                  // {base, text, line}: other colours for what is printed below
@@ -41,7 +43,7 @@ export const blankPaint = () => ({
 const num = (v, a, b, d) => { v = v === null || typeof v === 'object' ? NaN : Number(v); return Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d; }, hex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v), one = (v, l, d) => l.includes(v) ? v : d;
 /** Any object in, a safe one out. */
 export function cleanPaint(x) {
-  const b = blankPaint(); if (!x || typeof x !== 'object') return b; const kind = one(x.kind, PAINTED_IDS, ''), on = PAINTED[kind]?.on || ['one', 'own'], P = x.print && typeof x.print === 'object' ? x.print : {}, S = x.swap && typeof x.swap === 'object' ? x.swap : {}, F = Array.isArray(x.from) && x.from.length === 4 ? [num(x.from[0], -180, 180, NaN), num(x.from[1], -84, 84, NaN), num(x.from[2], 1e-8, 1e4, NaN), num(x.from[3], -180, 180, NaN)] : null, from = F?.every(Number.isFinite) ? F : null;
+  const b = blankPaint(); if (!offered.painting || !x || typeof x !== 'object') return b; const kind = one(x.kind, PAINTED_IDS, ''), on = PAINTED[kind]?.on || ['one', 'own'], P = x.print && typeof x.print === 'object' ? x.print : {}, S = x.swap && typeof x.swap === 'object' ? x.swap : {}, F = Array.isArray(x.from) && x.from.length === 4 ? [num(x.from[0], -180, 180, NaN), num(x.from[1], -84, 84, NaN), num(x.from[2], 1e-8, 1e4, NaN), num(x.from[3], -180, 180, NaN)] : null, from = F?.every(Number.isFinite) ? F : null;
   const own = from ? (Array.isArray(x.own) ? x.own : []).slice(0, MOST).filter(s => s && typeof s.l === 'string' && s.l.length > 1 && s.l.length <= LONG && /^[?-~]+$/.test(s.l)).map(s => ({ p: one(s.p, PAINT_IDS, 'white'), w: Math.round(num(s.w, 0.2, 12, 1.5) * 10) / 10, k: one(s.k, TOOLS, 'brush'), l: s.l, ...s.f && { f: 1 } })) : [];
   return { kind, level: one(x.level, Object.keys(LEVELS), b.level), base: one(x.base, on, on[0]), print: Object.fromEntries(['base', 'text', 'line'].filter(k => hex(P[k])).map(k => [k, P[k].toLowerCase()])), swap: Object.fromEntries(Object.keys(S).slice(0, 60).filter(k => PAINT_IDS.includes(k) && PAINT_IDS.includes(S[k]) && S[k] !== k).map(k => [k, S[k]])), own, from: own.length ? from : null };
 }

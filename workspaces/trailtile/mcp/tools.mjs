@@ -12,7 +12,7 @@ import { Whole, joined } from '../src/core/whole.js';
 import { hold, tilesOf, wholeOf } from '../src/core/tiles.js';
 import { within } from '../src/core/terrain.js';
 import { clean, pack, unpack, spoolOf, DETAIL, SHAPES, STYLES } from '../src/core/design.js';
-import { WORDS, designFrom, findPlaces } from '../src/core/words.js';
+import { wordsNow, designFrom, findPlaces } from '../src/core/words.js';
 import { runsIn, fmtTime, lineLength, unpackRoute } from '../src/core/route.js';
 import { fromRuns, titleIdeas } from '../src/core/begin.js';
 import { FLAGS } from '../src/core/flags.js';
@@ -20,12 +20,14 @@ import { heightsAlong, guessStyle } from '../src/core/guess.js';
 import { lookUp, findTrails, trailsIn, trailInfo, pool } from '../src/core/data.js';
 import { estimate, savings, printersFor } from '../src/core/estimate.js';
 import { colourPlan, picture } from '../src/core/picture.js';
-import { painted, paintedText } from '../src/core/handmade.js';
+import { offered, painted, paintedText } from '../src/core/handmade.js';
 import { handPrice, likelyHours, ownHours, workText } from '../src/core/effort.js';
 import { heightAt } from '../src/core/scene.js';
 import { busiest } from '../src/core/spot.js';
 import { findInMap } from '../src/core/find.js';
 import { fileName, makeFile, slug } from '../src/core/files.js';
+
+offered.painting = !!CONFIG.painting;
 
 // ------------------------------------------------------------------ the maps on this computer
 const money = v => `${CONFIG.currency}${v}`, hours = h => h < 1 ? 'under 1 h' : `${Math.round(h)} h`, num = (v, n = 0) => (+v).toLocaleString('en-US', { maximumFractionDigits: n });
@@ -91,7 +93,7 @@ async function report(d, r, id, notes = []) {
 }
 
 // ------------------------------------------------------------------ the tools
-const kind = w => ({ ...(w.list ? { type: 'array', items: { type: 'string' } } : w.number ? { type: 'number' } : w.of ? { type: 'string', enum: w.of } : { type: 'string' }), description: w.say }), PROPS = Object.fromEntries(Object.entries(WORDS).map(([k, w]) => [k, kind(w)]));
+const kind = w => ({ ...(w.list ? { type: 'array', items: { type: 'string' } } : w.number ? { type: 'number' } : w.of ? { type: 'string', enum: w.of } : { type: 'string' }), description: w.say }), PROPS = Object.fromEntries(Object.entries(wordsNow()).map(([k, w]) => [k, kind(w)]));
 const MAP = { map: { type: 'string', description: 'Id of the map from make_map, or a link the person copied with the Share button. Left out: the newest map.' } }, shape = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false }), home = p => resolve(String(p).replace(/^file:\/\/\/?/, m => process.platform === 'win32' ? '' : '/').replace(/^~(?=[\\/]|$)/, homedir()).replace(/^"(.*)"$/, '$1'));
 const list = v => Array.isArray(v) ? v : v ? [v] : [];
 
