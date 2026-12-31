@@ -9,6 +9,7 @@ const jobs = [
   ['days'],
   ['lang'],
   ['basket'],
+  ['hidden'],
   ['ready'],
   ['finished'], ['placing'],
   ['prices'],

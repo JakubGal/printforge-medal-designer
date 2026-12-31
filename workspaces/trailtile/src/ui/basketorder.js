@@ -3,7 +3,8 @@ import { el, icon, copy, save, touch } from './dom.js';
 import { tx } from './lang.js';
 import { basket } from './basket.js';
 import { painted } from '../core/handmade.js';
-import { words, here, copiedBy } from './basketpage.js';
+import { words, copiedBy } from './basketpage.js';
+import { addressFor } from './hidden.js';
 import { designOf, titleOf, orderText, orderMail, ownModels, readyText, tomorrow, fileOf, sheet, zipName } from '../core/basket.js';
 import { fileName } from '../core/files.js';
 import { ownName } from '../core/own.js';
@@ -25,7 +26,7 @@ export async function orderBox(page) {
   /** A day that has passed is only spoken of when somebody leaves the field: while a year is being typed, it is always one from long ago. */
   const check = left => { const bad = !by.validity.valid; if (bad && !left) return; when.classList.toggle('bad', bad); when.textContent = bad ? tx('Choose a day from tomorrow on.') : usual; };
   const narrow = matchMedia('(max-width: 860px)').matches, paper = el('div.bk-paper', { tabIndex: 0, role: 'region', 'aria-label': tx('The text of your order') }), said = el('p.hint.bk-after', { role: 'status', hidden: true });
-  const o = () => ({ ...typed(), base: here(), own, to, site: CONFIG.name, room: ROOM }), full = () => { const each = orderText(list, words, o()); return each.length < 60000 ? each : orderText(list, words, { ...o(), links: 'all' }); };
+  const o = () => ({ ...typed(), base: addressFor, own, to, site: CONFIG.name, room: ROOM }), full = () => { const each = orderText(list, words, o()); return each.length < 60000 ? each : orderText(list, words, { ...o(), links: 'all' }); };
   let whole = false;      // the links are shown short, unless somebody has to copy the text by hand
   function show() { try { sessionStorage.setItem(KEEP, JSON.stringify(typed())); } catch { /* it stays until the window closes */ } if (whole) paper.textContent = full(); else paper.replaceChildren(...full().split('\n').map(l => /^https?:\S+$/.test(l) ? el('a', { href: l, target: '_blank', rel: 'noopener' }, l.replace(/^https?:\/\//, '').replace(/(#\w+=.{10}).*/s, '$1\u2026')) : el('p', l || '\u00a0'))); }
   const tell = t => { said.hidden = false; said.textContent = t; }, take = async e => { const b = e.currentTarget; if (await copied()) copiedBy(b); }, copied = async () => { const ok = await copy(full()); if (!ok) { whole = text.open = true; show(); getSelection().selectAllChildren(paper); } tell(ok ? to ? tx('The order is copied. Paste it into an email to {email}.', { email: to }) : tx('The order is copied. Paste it into an email or a message to whoever prints for you.') : tx('It could not be copied by itself. The text is selected: press Ctrl+C or choose Copy.')); return ok; };

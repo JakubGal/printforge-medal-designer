@@ -18,7 +18,10 @@ export const CONFIG = {
     fine: { base: 16, perGram: 0.04, perHour: 1.3, perColour: 0.8, atLeast: 29 },
     // a resin map: its frame and coloured parts are added at the prices of their nozzle, and base includes washing and gluing
     resin: { base: 28, perMl: 0.09, perHour: 1.5, atLeast: 45 },
-    // painting a print by hand: an hour of work, and the paint for one map; it comes on top of the print
+    // painting a print by hand, where it is offered (see `painting`): an hour of work, and the paint for one map; it comes on top of the print
     hand: { perHour: 14, paints: 3 },
   },
+  // Painting a print by hand. false = visitors see nothing of it, and a map that somebody painted opens as the plain print. true = everybody can choose it.
+  // For your own browser alone, open the page once with ?painting=on at the end of its address; ?painting=off hides it there again.
+  painting: false,
 };

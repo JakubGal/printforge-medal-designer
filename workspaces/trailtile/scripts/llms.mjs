@@ -1,12 +1,14 @@
 // Writes llms.txt, the guide that any Claude (or another assistant) reads to make maps with links:  node scripts/llms.mjs [address of the site]
 // With --check it writes nothing and only says whether the file is up to date.
 import { readFile, writeFile } from 'node:fs/promises';
-import { WORDS } from '../src/core/words.js';
+import { wordsNow } from '../src/core/words.js';
+import { offered } from '../src/core/handmade.js';
 import { CONFIG } from '../config.js';
 
+offered.painting = !!CONFIG.painting; const WORDS = wordsNow(), hand = t => offered.painting ? t : '';      // hand: what is only said where painting by hand is offered
 const args = process.argv.slice(2), online = args.find(a => !a.startsWith('--')) || CONFIG.site, site = (online || 'http://localhost:8321/').replace(/\/?$/, '/'), link = o => `${site}#${Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v).replace(/%7C/g, '|').replace(/%2C/g, ',').replace(/%3A/g, ':')}`).join('&')}`;
 const row = ([k, w]) => `- \`${k}\`${w.list ? ' (several, separated by |)' : ''}: ${w.say}${w.of && !w.of.every(o => w.say.includes(o)) ? ` One of: ${w.of.join(', ')}.` : ''}`, pick = (...ks) => ks.map(k => row([k, WORDS[k]])).join('\n');
-const used = [['via', 'way', 'trail', 'near', 'line', 'place', 'width', 'border', 'neighbours'], ['title', 'subtitle', 'km', 'climb', 'time', 'date', 'until', 'runs', 'frame', 'font', 'caps', 'facts', 'units', 'format', 'flag'], ['style', 'palette', 'colors', 'filaments', 'height', 'turn'], ['shape', 'size', 'tiles', 'detail', 'gap', 'printer', 'back', 'message'], ['names', 'count', 'hide', 'signs', 'lang'], ['trim'], ['mark', 'tourist'], ['paint', 'paint_detail', 'paint_base']], left = Object.keys(WORDS).filter(k => !used.flat().includes(k)); if (left.length) throw new Error(`llms.mjs does not mention: ${left.join(', ')}`);
+const used = [['via', 'way', 'trail', 'near', 'line', 'place', 'width', 'border', 'neighbours'], ['title', 'subtitle', 'km', 'climb', 'time', 'date', 'until', 'runs', 'frame', 'font', 'caps', 'facts', 'units', 'format', 'flag'], ['style', 'palette', 'colors', 'filaments', 'height', 'turn'], ['shape', 'size', 'tiles', 'detail', 'gap', 'printer', 'back', 'message'], ['names', 'count', 'hide', 'signs', 'lang'], ['trim'], ['mark', 'tourist'], offered.painting ? ['paint', 'paint_detail', 'paint_base'] : []], left = Object.keys(WORDS).filter(k => !used.flat().includes(k)); if (left.length) throw new Error(`llms.mjs does not mention: ${left.join(', ')}`);
 
 const text = `# ${CONFIG.name}
 
@@ -29,9 +31,9 @@ If a person asks you for a 3D map, write a link like the ones below and give it 
 - A tourist map, with the sights bigger than they are and their names: ${link({ place: 'Staroměstské náměstí, Praha', width: '2', title: 'Praha', style: 'city', detail: 'fine', tourist: '1.6' })}
 - A mountain range as one large picture of seven hexagons that are printed one by one: ${link({ place: 'Gerlachovský štít', width: '20', title: 'Vysoké Tatry', tiles: 'flower7', size: '150' })}
 - A city run with one building in its own colour: ${link({ via: 'Brandenburger Tor|Reichstag|Siegessäule', near: 'Berlin', title: 'Berlin', style: 'city', detail: 'fine', mark: 'Brandenburger Tor x2' })}
-- A summit that is printed in one dark colour and then painted by hand, with white peaks: ${link({ via: 'Štrbské Pleso|Rysy', way: 'return', title: 'Rysy', paint: 'snow' })}
+${hand(`- A summit that is printed in one dark colour and then painted by hand, with white peaks: ${link({ via: 'Štrbské Pleso|Rysy', way: 'return', title: 'Rysy', paint: 'snow' })}
 - An old town, painted by hand in detail, every house in another colour: ${link({ place: 'Český Krumlov', width: '1.6', title: 'Český Krumlov', style: 'city', paint: 'story', paint_detail: 'fine' })}
-
+`)}
 ## Ready maps
 
 About 500 famous runs, hikes, walks, long trails and buildings are finished already, most of them in Slovakia, Czechia, Poland, Hungary, Austria and Germany. \`${site}#ready=ID\` opens one of them; the person only writes the name, the time and the date. All IDs with their names are in ${site}assets/ready/names.json. \`${site}#popular=sk\` shows the maps of a country: sk, cz, pl, hu, at, de or world. Look there first when somebody asks for a well-known race or summit, because its course is already the right one.
@@ -44,8 +46,8 @@ About 500 famous runs, hikes, walks, long trails and buildings are finished alre
 - Mountains: \`style=relief\` with \`detail=standard\`. Cities: \`style=city\` with \`detail=fine\` and 1.5 to 4 km across, so houses stay visible. For a resin (SLA) printer: \`style=city\` with \`detail=resin\` and 1 to 2 km across, so that windows show.
 - A country, a region or a national park: \`place\` alone is enough, the width, the border and the names of its towns come by themselves. With \`border=line\` the land around it is there as well, and the borders of the neighbouring countries.
 - One building: \`place\` with its name and town, \`style=city\`, \`detail=fine\` or \`resin\`, and a \`width\` of about twice the building. The roofs, towers, trees and stairs around it come by themselves, and for many famous buildings a real 3D model.
-- For a present or a special race: \`paint\` has the print painted by hand afterwards. That costs the hours of a person, and every piece is a little different. The person can also take a brush on the page and paint on the map.
-- You can't see the result from a link, so tell the person what you chose and offer to change it. To change it, write the link again with other values.
+${hand(`- For a present or a special race: \`paint\` has the print painted by hand afterwards. That costs the hours of a person, and every piece is a little different. The person can also take a brush on the page and paint on the map.
+`)}- You can't see the result from a link, so tell the person what you chose and offer to change it. To change it, write the link again with other values.
 
 ## Words
 
@@ -58,10 +60,10 @@ ${pick(...used[1])}
 ### Look
 ${pick(...used[2])}
 
-### Painted by hand
+${hand(`### Painted by hand
 ${pick(...used[7])}
 
-### Piece
+`)}### Piece
 ${pick(...used[3])}
 
 ### Buildings that stand out

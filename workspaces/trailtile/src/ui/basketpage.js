@@ -5,7 +5,8 @@ import { tx, said, num, filament, lang, comma, other, speak, LANGS } from './lan
 import { money, level, hoursText, FREE } from './parts.js';
 import { EXAMPLES } from './examples.js';
 import { lastDesign } from './store.js';
-import { basket, openPiece, pictures, current, follow, making, glimpse, sweep, nap, RATE } from './basket.js';
+import { basket, openPiece, pictures, current, follow, making, glimpse, sweep, nap, rateOf } from './basket.js';
+import { addressFor } from './hidden.js';
 import { redraw } from './basketshots.js';
 import { designOf, textOf, keyFor, titleOf, sizeText, sizeOf, backText, backLines, piecesText, timeText, handText, paintText, readyText, dayText, sum, sketch, linksOf, unpackBasket, piece, newId, freeze, MOST } from '../core/basket.js';
 import { SHAPES, DETAIL, colorsOf, filamentNames } from '../core/design.js';
@@ -16,7 +17,6 @@ import { CONFIG } from '../../config.js';
 /** What the texts of src/core/basket.js need to know about the language of the page. */
 export const words = { tx, said, filament, money, number: v => num(v, 2), day: iso => dayText(iso, lang) };
 /** The address of this site without the part after #, for links. */
-export const here = () => location.origin + location.pathname;
 const path = () => location.pathname + location.search, BEHIND = 'trailtile.behind', open = () => /^#basket\b/.test(location.hash);
 const line = (l, close) => 'M' + l.map(p => `${p[0].toFixed(1)} ${(-p[1]).toFixed(1)}`).join('L') + (close ? 'Z' : '');
 let clips = 0;
@@ -108,7 +108,7 @@ class Page {
     this.asked = true; if (this.working) return; this.working = true; const { app } = this;
     try {
       while (this.alive && this.asked) {
-        this.asked = false; const list = this.pieces().filter(p => designOf(p) && !this.failed.has(keyFor(p))), need = []; for (const p of list) { const v = await current(keyFor(p)), known = v?.facts?.rate === RATE; if (known && (p.facts?.rate !== RATE || this.guest && p.facts.price !== v.facts.price)) this.know(p, v.facts); else if (!v || !(known || p.facts?.rate === RATE)) need.push(p); } if (!need.length) continue; this.asked = true;
+        this.asked = false; const list = this.pieces().filter(p => designOf(p) && !this.failed.has(keyFor(p))), need = []; for (const p of list) { const v = await current(keyFor(p)), rate = rateOf(designOf(p)), known = v?.facts?.rate === rate; if (known && (p.facts?.rate !== rate || this.guest && p.facts.price !== v.facts.price)) this.know(p, v.facts); else if (!v || !(known || p.facts?.rate === rate)) need.push(p); } if (!need.length) continue; this.asked = true;
         const p = need.find(q => making(q.id)) || need.find(q => this.cards.get(q.id)?.seen()) || need[0], card = () => this.cards.get(p.id); if (this.busy) { await nap(400); continue; }
         if (making(p.id)) { const done = follow(app, p.id).then(() => true); do card()?.say(...far(app)); while (this.alive && await Promise.race([done, nap(200)]) !== true); if (basket.get(p.id)?.facts && await current(keyFor(p))) { card()?.paint(); continue; } } if (app.state.busy || app.state.looking) { card()?.say(); await nap(250); continue; }
         try { await redraw(app, p, (t, v) => card()?.say(t, v)); this.know(p, (await pictures(keyFor(p))).facts); for (const c of this.cards.values()) if (c.key === keyFor(p)) c.paint(); this.render(); }
@@ -128,7 +128,7 @@ class Page {
     const next = this.cards.get(list[i + 1] || list[i - 1]), on = () => (next ? next.name : this.box.querySelector('#bk-title')).focus(), undo = keys && toasts().querySelector('.toast:last-child button'); if (undo) { undo.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); on(); } }); undo.focus(); } else on();
   }
   /** The link that opens all of them on another device. */
-  address() { return this.guest ? here() + '#basket=' + this.link : linksOf(here(), basket.list()).all; }
+  address() { return this.guest ? addressFor(this.guest.some(p => painted(designOf(p) || {}))) + '#basket=' + this.link : linksOf(addressFor, basket.list()).all; }
   async copyLink() {
     const u = this.address(), ok = await copy(u); this.byHand.hidden = this.told.hidden = ok; if (!ok) { this.byHand.value = u; this.byHand.focus(); this.told.textContent = tx('It could not be copied by itself. The text is selected: press Ctrl+C or choose Copy.'); return; } copiedBy(this.taker);
   }

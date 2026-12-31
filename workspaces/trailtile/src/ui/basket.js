@@ -12,11 +12,13 @@ import { EXAMPLES } from './examples.js';
 import { lastDesign } from './store.js';
 import { unpack } from '../core/design.js';
 import { freeze, hash, newId, piece, designOf, textOf, keyFor, factsOf, times, tidy, sum, KINDS } from '../core/basket.js';
+import { painted } from '../core/handmade.js';
 import { CONFIG } from '../../config.js';
 
 const KEY = 'trailtile.basket', TIE = 'trailtile.piece', DRAFTS = 8, DAY = 864e5;
-/** Prices belong to a price list. When that changes, they are worked out again. */
-export const RATE = hash(JSON.stringify([CONFIG.price, CONFIG.currency]));
+/** Prices belong to a price list. When that changes, they are worked out again; so is that of a map which is painted now and was not before, or the other way round (hidden.js). */
+const LIST = hash(JSON.stringify([CONFIG.price, CONFIG.currency]));
+export const rateOf = d => LIST + (d && painted(d) ? '+' : '');
 export const nap = ms => new Promise(ok => setTimeout(ok, ms));
 
 // ------------------------------------------------------------------ the database of the browser
@@ -122,7 +124,7 @@ function keep(d, old = {}) {
 }
 
 /** The price and the colours of the open map, once it is built. */
-const facts = app => { const e = app.estimate(app.store.d.detail), p = app.plan(); return e?.exact && e.paint?.sure !== false && p ? { ...e, hand: e.paint?.hours, colours: p.groups.map(g => g.color), rate: RATE } : null; };
+const facts = app => { const e = app.estimate(app.store.d.detail), p = app.plan(); return e?.exact && e.paint?.sure !== false && p ? { ...e, hand: e.paint?.hours, colours: p.groups.map(g => g.color), rate: rateOf(app.store.d) } : null; };
 const waiting = new Map();
 /** Whether the map of this piece is being built right now. */
 export const making = id => waiting.has(id);

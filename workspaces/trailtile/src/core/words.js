@@ -4,7 +4,7 @@ import { blank, clean, roofIsEnough, BORDERS, STYLES, SHAPES, FRAMES, FONTS, SIG
 import { lookUp, isBuilding, spanOf, pool, routeOnFoot, trailInfo, trailLine, trailsIn, findTrails } from './data.js';
 import { plain } from './find.js';
 import { FLAGS, FLAG_ROLES, flagCode } from './flags.js';
-import { PAINTED, PAINTED_IDS, LEVELS, onOne, paintAs } from './handmade.js';
+import { PAINTED, PAINTED_IDS, LEVELS, offered, onOne, paintAs } from './handmade.js';
 import { inOne } from './printers.js';
 import { packRoute, lineLength, unpackRoute, parseTime, dates } from './route.js';
 import { distM, decodeLine } from './geo.js';
@@ -69,6 +69,11 @@ export const WORDS = {
   trim: { number: true, say: 'The line is hidden this many metres around the start and the finish, so nobody sees where someone lives.' },
 };
 
+/** Painting by hand has words of its own. Where it is not offered, they mean as little as any other strange word. */
+const HAND = ['paint', 'paint_detail', 'paint_base'], strange = k => !Object.hasOwn(WORDS, k) || !offered.painting && HAND.includes(k);
+/** The words that this site understands today. */
+export const wordsNow = () => Object.fromEntries(Object.entries(WORDS).filter(([k]) => !strange(k)));
+
 const list = v => (Array.isArray(v) ? v : String(v ?? '').split('|')).map(s => String(s).trim()).filter(Boolean);
 const number = (v, what) => { const n = Number(String(v).replace(',', '.').replace(/[^\d.+-]/g, '')); if (!Number.isFinite(n)) throw new Error(`"${v}" is not a number (${what}).`); return n; };
 const oneOf = (v, o, what) => { const s = String(v).trim().toLowerCase(), keys = Array.isArray(o) ? o : Object.keys(o); const hit = keys.find(k => k === s) || keys.find(k => o[k]?.label?.toLowerCase() === s || String(o[k]).toLowerCase() === s); if (!hit) throw new Error(`"${v}" is not a ${what}. Choose from: ${keys.join(', ')}.`); return hit; };
@@ -115,7 +120,7 @@ async function findTrail(name, middle, signal) {
  * speak: the language for the names of the places. guess: whether the style still has to be found out, because the map data did not come in time.
  */
 export async function designFrom(q, { on = () => {}, base = null, start = null, signal, speak: lang } = {}) {
-  const known = Object.keys(WORDS), odd = Object.keys(q).filter(k => !known.includes(k) && q[k] !== undefined && q[k] !== ''), notes = []; let d = structuredClone(base || blank()), guess = false;
+  const odd = Object.keys(q).filter(k => strange(k) && q[k] !== undefined && q[k] !== ''), notes = []; q = Object.fromEntries(Object.entries(q).filter(([k]) => !strange(k))); let d = structuredClone(base || blank()), guess = false;
   const laid = stepsOf(d); if (laid.length > 1 && ['place', 'via', 'trail', 'line', 'width'].some(k => k in q)) d.tiles = [[0, 0]];      // width and place speak of the whole picture: it is chosen for one tile and laid out again below
   const none = k => k in q && q[k] !== undefined && q[k] !== null && /^\s*-?\s*$/.test(String(q[k])), has = k => q[k] !== undefined && q[k] !== null && !none(k);      // '' or '-' takes something away again
   if (odd.length) notes.push(`Not understood: ${odd.join(', ')}.`);

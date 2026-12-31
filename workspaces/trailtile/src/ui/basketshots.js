@@ -1,5 +1,5 @@
 // Pictures of the pieces in the basket: one of the whole map for its card, one straight from the front, cut out along its edge, and what a room needs to hang it on its wall.
-import { LOOK, RATE, keepPictures } from './basket.js';
+import { LOOK, rateOf, keepPictures } from './basket.js';
 import { bake } from './bake.js';
 import { colorsOf, filaments, ROLE_IDS } from '../core/design.js';
 import { designOf, keyFor, factsOf } from '../core/basket.js';
@@ -21,5 +21,5 @@ export const snap = app => shoot(app.viewer);
 export async function redraw(app, p, on) {
   const d = designOf(p), v = app.viewer, m = await app.engine.ask('other', { design: d, paintSize: 1500 }, on), plan = filaments(colorsOf(d), m.used, d.maxColors || 99), was = [v.colors, v.facets];
   v.setColors(Object.fromEntries(ROLE_IDS.map(r => [r, plan.colorOf(r)]))); v.facets = ['facets', 'steps'].includes(d.style); let shot; try { shot = v.lend(m.parts, () => shoot(v)); } finally { v.facets = was[1]; if (was[0]) v.setColors(was[0]); }
-  const { prices } = app.state, { hand } = m.parts.paint || {}; if (d.paint.kind && hand) prices.counted(d, hand); const e = prices.whole(d, m.estimate), facts = factsOf({ ...e, hand: e.paint?.hours, colours: plan.groups.map(g => g.color), rate: RATE }); await keepPictures(keyFor(p), { ...await shot, facts });
+  const { prices } = app.state, { hand } = m.parts.paint || {}; if (d.paint.kind && hand) prices.counted(d, hand); const e = prices.whole(d, m.estimate), facts = factsOf({ ...e, hand: e.paint?.hours, colours: plan.groups.map(g => g.color), rate: rateOf(d) }); await keepPictures(keyFor(p), { ...await shot, facts });
 }

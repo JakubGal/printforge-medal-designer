@@ -184,6 +184,10 @@ ephemeral `?qa=` fixtures for repeatable interaction tests.
   without a route works.
 - [ ] Style, colors, frame, names, size, and detail change the 3D view, the
   price, and the print time; Undo and Redo restore them.
+- [ ] Nothing on the site speaks of painting a map by hand, and a link to a painted
+  map opens the plain print in its own colors.
+- [ ] Opened once with `?painting=on` at the end of the address, the editor has the
+  part **Painting**, and `?painting=off` hides it again.
 - [ ] **Painting** offers twelve styles. One of them paints the map stroke by
   stroke, **Quick** and **Detailed** differ, **Watch it being painted** shows the
   layers, a stroke of one's own can be undone, and the price, the print time, and

@@ -10,6 +10,7 @@ import { blank, colorsOf, filaments, filamentNames, PALETTES, GROUPS, ROLE_IDS }
 import { palette, oneColour } from '../core/palettes.js';
 import { PAINTED, isTown, onOne, paintAs, paintedFor } from '../core/handmade.js';
 import { timesWider } from '../core/tiles.js';
+import { painting } from './hidden.js';
 
 document.head.append(el('link', { rel: 'stylesheet', href: new URL('./looks.css', import.meta.url).href }));
 /** Other words that lead to the black, white and grey colours in the search. */
@@ -82,7 +83,7 @@ export function looksBox(panel) {
       const t0 = performance.now(); try { const pics = await built(app, next[0].want, next.map(q => q.colors), W, H); if (performance.now() - t0 > LONG) tired = performance.now() + 60000; last = next[0].cast; next.forEach((q, i) => { keep(q.key, pics[i]); if (store.d === d) show(q.t, pics[i], q.key, at); }); } catch (e) { if (e.name !== 'AbortError') { failed.add(at + next[0].f); console.error(e); } } soon(80);
     } finally { going = false; if (store.d !== d) soon(300); }
   }
-  panel.when(() => soon(120)); return c.group(tx('Ready looks'), choice, says, more, byHand(panel));
+  panel.when(() => soon(120)); return c.group(tx('Ready looks'), choice, says, more, painting && byHand(panel));
 }
 
 /** The way to the paintings: three of them, as they come out on a map like this. */

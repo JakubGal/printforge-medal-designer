@@ -149,9 +149,6 @@ step. [Its own README](./workspaces/trailtile/README.md) describes it in detail.
   a 0.2 mm nozzle, or of a resin printer with colored parts that are glued in.
   The 3D view shows the parts that will be printed, with mountains, water,
   forests, streets, and buildings.
-- Or have the page work out how to paint a one-color print by hand: twelve styles,
-  quick or detailed down to every window, a brush for strokes of your own, and a
-  plan with the paints, the brushes, and a picture after every step.
 - Mark, name, enlarge, or leave out any building, or make a map of just one
   house. Famous buildings use free 3D models and official scans where there are
   any, and a tourist map makes them stand out by itself.
